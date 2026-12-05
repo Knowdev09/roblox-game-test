@@ -7,6 +7,12 @@ workspace_members = ["test_packages"]
 [target]
 environment = "roblox"
 
+# Where packages sit in the place. Server-only packages (ProfileStore, a dependency of
+# DataServiceTyped) install into roblox_server_packages/.
+[place]
+shared = "game.ReplicatedStorage.Packages"
+server = "game.ServerScriptService.ServerPackages"
+
 [scripts]
 roblox_sync_config_generator = ".pesde/scripts/roblox_sync_config_generator.luau"
 sourcemap_generator = ".pesde/scripts/sourcemap_generator.luau"
@@ -20,6 +26,11 @@ default = "https://github.com/UpliftGames/wally-index"
 [dependencies]
 ModuleLoader = { wally = "crusherfire/module-loader", version = "=4.0.1" }
 vide = { name = "centau/vide", version = "^0.4.0" }
+DataServiceTyped = { wally = "leifstout/dataservicetyped", version = "=1.1.0" }
+Networker = { wally = "leifstout/networker", version = "=0.3.1" }
+TopbarPlus = { wally = "1foreverhd/topbarplus", version = "=3.5.0" }
+Signal = { wally = "sleitnick/signal", version = "=2.0.3" }
+Janitor = { wally = "1foreverhd/janitor", version = "=1.18.15" }
 
 [dev_dependencies]
 scripts = { name = "pesde/scripts_rojo", version = "^0.2.0", target = "lune" }

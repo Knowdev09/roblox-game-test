@@ -1,5 +1,6 @@
 {
   "name": "my-game",
+  "servePlaceIds": [94174389458111],
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
@@ -10,7 +11,10 @@
     },
     "ServerScriptService": {
       "$className": "ServerScriptService",
-      "$path": "src/ServerScriptService"
+      "$path": "src/ServerScriptService",
+      "ServerPackages": {
+        "$path": "../../roblox_server_packages"
+      }
     },
     "StarterPlayer": {
       "$className": "StarterPlayer",
