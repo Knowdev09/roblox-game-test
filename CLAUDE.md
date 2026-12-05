@@ -26,7 +26,7 @@ folder name instead):
 ```
 rojo build places/main/default.project.json -o game.rbxl
 rojo sourcemap places/main/default.project.json -o sourcemap.json --absolute
-luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json --definitions:@roblox=globalTypes.None.d.luau --ignore="**/roblox_packages/**" places/main/src
+luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json --definitions:@roblox=globalTypes.None.d.luau --ignore="**/roblox_packages/**" --ignore="**/roblox_server_packages/**" places/main/src
 selene places tools
 stylua --check places tools
 ```
