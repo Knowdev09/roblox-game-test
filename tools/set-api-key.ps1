@@ -17,16 +17,32 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $secure = Read-Host -AsSecureString "Paste the Open Cloud API key (it stays hidden), then press Enter"
-$key = [System.Net.NetworkCredential]::new("", $secure).Password.Trim()
+$key = [System.Net.NetworkCredential]::new("", $secure).Password
+# A terminal in bracketed paste mode wraps pasted text in these invisible
+# markers, and a hidden prompt keeps them as part of the input.
+$key = $key -replace "\e\[20[01]~", ""
+# Keys hold no whitespace, so any found came from wrapping where the key was copied.
+$key = $key -replace "\s", ""
 if ($key.Length -eq 0) {
 	throw "No key was entered, so nothing was stored."
 }
-if ($key -match "\s") {
-	throw "The key contains spaces or line breaks. Copy it again from the Creator Dashboard."
+if ($key -notmatch "^[\x21-\x7E]+$") {
+	# Only the codes of the rejected characters are shown, never the key.
+	$codes = ($key.ToCharArray() | Where-Object { [int]$_ -lt 0x21 -or [int]$_ -gt 0x7E } |
+		ForEach-Object { "U+{0:X4}" -f [int]$_ } | Select-Object -Unique) -join ", "
+	throw "The key ($($key.Length) characters) contains characters a key can't hold: $codes. Copy it again from the Creator Dashboard."
 }
 
-$key | gh secret set ROBLOX_API_KEY
-if ($LASTEXITCODE -ne 0) {
+# Piping a string to a native command appends a line break that gh stores as part
+# of the secret, so the key is written to gh's input directly instead.
+$startInfo = [System.Diagnostics.ProcessStartInfo]::new("gh", "secret set ROBLOX_API_KEY")
+$startInfo.RedirectStandardInput = $true
+$startInfo.UseShellExecute = $false
+$process = [System.Diagnostics.Process]::Start($startInfo)
+$process.StandardInput.Write($key)
+$process.StandardInput.Close()
+$process.WaitForExit()
+if ($process.ExitCode -ne 0) {
 	throw "gh secret set failed, so the key wasn't stored."
 }
 Write-Host "Stored ROBLOX_API_KEY. GitHub only ever shows its name from now on."

@@ -19,13 +19,19 @@ fi
 printf "Paste the Open Cloud API key (it stays hidden), then press Enter: "
 IFS= read -rs key
 echo
+# A terminal in bracketed paste mode wraps pasted text in these invisible
+# markers, and a hidden prompt keeps them as part of the input.
+key=${key//$'\e[200~'/}
+key=${key//$'\e[201~'/}
+# Keys hold no whitespace, so any found came from wrapping where the key was copied.
+key=${key//[[:space:]]/}
 if [ -z "$key" ]; then
 	echo "No key was entered, so nothing was stored." >&2
 	exit 1
 fi
 case "$key" in
-*[[:space:]]*)
-	echo "The key contains spaces or line breaks. Copy it again from the Creator Dashboard." >&2
+*[![:graph:]]*)
+	echo "The key contains spaces, line breaks, or hidden characters. Copy it again from the Creator Dashboard." >&2
 	exit 1
 	;;
 esac
