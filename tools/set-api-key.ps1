@@ -17,12 +17,15 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $secure = Read-Host -AsSecureString "Paste the Open Cloud API key (it stays hidden), then press Enter"
-$key = [System.Net.NetworkCredential]::new("", $secure).Password.Trim()
+$key = [System.Net.NetworkCredential]::new("", $secure).Password
+# A terminal in bracketed paste mode wraps pasted text in these invisible
+# markers, and a hidden prompt keeps them as part of the input.
+$key = ($key -replace "\e\[20[01]~", "").Trim()
 if ($key.Length -eq 0) {
 	throw "No key was entered, so nothing was stored."
 }
-if ($key -match "\s") {
-	throw "The key contains spaces or line breaks. Copy it again from the Creator Dashboard."
+if ($key -notmatch "^[\x21-\x7E]+$") {
+	throw "The key contains spaces, line breaks, or hidden characters. Copy it again from the Creator Dashboard."
 }
 
 # Piping a string to a native command appends a line break that gh stores as part
