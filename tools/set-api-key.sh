@@ -23,7 +23,8 @@ echo
 # markers, and a hidden prompt keeps them as part of the input.
 key=${key//$'\e[200~'/}
 key=${key//$'\e[201~'/}
-key=${key//$'\r'/}
+# Keys hold no whitespace, so any found came from wrapping where the key was copied.
+key=${key//[[:space:]]/}
 if [ -z "$key" ]; then
 	echo "No key was entered, so nothing was stored." >&2
 	exit 1

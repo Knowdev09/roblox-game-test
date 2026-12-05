@@ -32,19 +32,20 @@ local function readEnv(name: string): string
 end
 
 --[[
-	A secret pasted into GitHub's web form often keeps the line break after
-	it, which Lune rejects as a header value with no hint of which header.
-	Surrounding whitespace is trimmed; anything left that a header can't hold
+	A secret pasted into GitHub's web form often keeps line breaks, after it
+	or inside it when the key was copied from a view that wrapped it. Lune
+	rejects those as a header value with no hint of which header. Keys hold no
+	whitespace, so all of it is removed; anything left that a header can't hold
 	means a mangled key. The error never includes the key.
 ]]
 local function readApiKey(): string
-	local key = string.match(readEnv("ROBLOX_API_KEY"), "^%s*(.-)%s*$") :: string
+	local key = string.gsub(readEnv("ROBLOX_API_KEY"), "%s", "")
 	if key == "" then
 		error("ROBLOX_API_KEY holds only whitespace. Store it again with tools/set-api-key.ps1.")
 	end
-	if string.find(key, "[%s%c]") then
+	if string.find(key, "%c") then
 		error(
-			"ROBLOX_API_KEY has spaces, line breaks, or control characters inside it. "
+			"ROBLOX_API_KEY has control characters inside it. "
 				.. "Store it again with tools/set-api-key.ps1 or tools/set-api-key.sh."
 		)
 	end
