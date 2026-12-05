@@ -25,8 +25,16 @@ if ($key -match "\s") {
 	throw "The key contains spaces or line breaks. Copy it again from the Creator Dashboard."
 }
 
-$key | gh secret set ROBLOX_API_KEY
-if ($LASTEXITCODE -ne 0) {
+# Piping a string to a native command appends a line break that gh stores as part
+# of the secret, so the key is written to gh's input directly instead.
+$startInfo = [System.Diagnostics.ProcessStartInfo]::new("gh", "secret set ROBLOX_API_KEY")
+$startInfo.RedirectStandardInput = $true
+$startInfo.UseShellExecute = $false
+$process = [System.Diagnostics.Process]::Start($startInfo)
+$process.StandardInput.Write($key)
+$process.StandardInput.Close()
+$process.WaitForExit()
+if ($process.ExitCode -ne 0) {
 	throw "gh secret set failed, so the key wasn't stored."
 }
 Write-Host "Stored ROBLOX_API_KEY. GitHub only ever shows its name from now on."
