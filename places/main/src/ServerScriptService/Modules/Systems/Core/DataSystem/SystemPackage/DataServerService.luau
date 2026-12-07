@@ -7,7 +7,7 @@ const DataTemplate = require("../Implementation/DataTemplate")
 const PROFILE_STORE_INDEX = "PlayerData"
 
 type Data = DataTemplate.Data
-export type DataValue = DataServiceTyped.Value<Data>
+type DataValue = DataServiceTyped.Value<Data>
 
 local Module = {}
 
