@@ -198,6 +198,19 @@ Signal = [{ wally = "wally#sleitnick/signal", version = ">=2.0.3, <3.0.0", index
 ref_ty = "wally"
 index_url = "https://github.com/UpliftGames/wally-index"
 
+[graph."wally#ryanlua/satchel@1.4.1 roblox"]
+direct = ["Satchel", { wally = "wally#ryanlua/satchel", version = "=1.4.1", index = "default" }, "standard"]
+
+[graph."wally#ryanlua/satchel@1.4.1 roblox".dependencies]
+topbarplus = ["wally#1foreverhd/topbarplus@3.5.0 roblox", "standard"]
+
+[graph."wally#ryanlua/satchel@1.4.1 roblox".pkg_ref]
+ref_ty = "wally"
+index_url = "https://github.com/UpliftGames/wally-index"
+
+[graph."wally#ryanlua/satchel@1.4.1 roblox".pkg_ref.dependencies]
+topbarplus = [{ wally = "wally#1foreverhd/topbarplus", version = ">=3.4.0, <4.0.0", index = "https://github.com/UpliftGames/wally-index" }, "standard"]
+
 [graph."wally#sleitnick/signal@2.0.3 roblox"]
 direct = ["Signal", { wally = "wally#sleitnick/signal", version = "=2.0.3", index = "default" }, "standard"]
 
