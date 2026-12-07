@@ -89,3 +89,13 @@ the staging experience**, and publishing a GitHub release publishes them to prod
   as files.
 - Each place's `src/ServerScriptService/Tests/Packages/default.project.json` mounts
   `test_packages/roblox_packages` at `Tests.Packages`. Keep it in place.
+
+## Game design vault
+
+The game's design notes, rules and references live in an Obsidian vault outside this repo:
+`C:/Users/Megaport/Desktop/Claude Roblox/vault/roblox main/Unamed Game/`.
+`.claude/settings.local.json` gives Claude access to it.
+
+Before doing anything else in every chat, read `00 Start Here.md` in that folder and follow its
+Rules. This file and the `roblox-dev` skills decide how code is written and laid out; the vault
+decides what to build, how UI looks, and what gets written down after each session.

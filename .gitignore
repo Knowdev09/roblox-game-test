@@ -15,3 +15,6 @@ globalTypes*.d.luau
 *.rbxlx
 *.rbxl.lock
 *.rbxlx.lock
+
+# Personal Claude Code settings (local paths)
+.claude/settings.local.json
