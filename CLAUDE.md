@@ -71,10 +71,13 @@ VS Code's luau-lsp types one place at a time, set by `luau-lsp.sourcemap.generat
 
 ## CI
 
-`.github/workflows` runs the checks above for every place and every place's specs (through Open
-Cloud, in the CI experience) on each pull request. **Merging to `main` publishes every place to
-the staging experience**, and publishing a GitHub release publishes them to production.
+`.github/workflows` runs the checks above on each push to `main` and each pull request. The CI and
+staging experiences are switched off (`null` in `places.json`), so specs run only in Studio and
+nothing publishes on a push. Publishing a GitHub release publishes every place to production.
 `tools/ci/README.md` covers the setup and what each failure means.
+
+Work goes straight to `main`: run the checks, commit, push. No branches or pull requests while one
+person works on the game.
 
 ## Project specifics
 
