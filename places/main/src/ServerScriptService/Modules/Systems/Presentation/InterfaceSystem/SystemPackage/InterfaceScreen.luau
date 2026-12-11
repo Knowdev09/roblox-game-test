@@ -48,6 +48,14 @@ function Module.viewport(): Vector2
 end
 
 --[[
+	Sets the screen size by hand, for story previews, where the screen is
+	the preview frame rather than the camera.
+]]
+function Module.setViewport(size: Vector2)
+	viewport(size)
+end
+
+--[[
 	A binding for the UIScale of a window's main frame, so the square fills
 	80% of the screen height without running off a narrow screen.
 ]]
