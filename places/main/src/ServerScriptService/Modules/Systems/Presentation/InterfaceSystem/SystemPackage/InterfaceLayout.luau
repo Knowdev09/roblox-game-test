@@ -9,6 +9,7 @@
 const RunService = game:GetService("RunService")
 const UserInputService = game:GetService("UserInputService")
 
+const Signal = require("@game/ReplicatedStorage/Packages/Signal")
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
 const InterfaceScreen = require("./InterfaceScreen")
@@ -59,6 +60,10 @@ export type ScreenProps = {
 
 local Module = {}
 
+-- Fires "Hover" or "Press" when the player touches an animated button, so
+-- sound can follow every button without each screen wiring it.
+Module.ButtonFeedback = Signal.new()
+
 local function joinPath(path: string, name: string): string
 	return if path == "" then name else `{path}/{name}`
 end
@@ -84,6 +89,7 @@ local function animateButton(properties: { [any]: any })
 		-- A tap has no hover, and the leave event that would undo it may not come.
 		if UserInputService.PreferredInput ~= Enum.PreferredInput.Touch then
 			isHovered(true)
+			Module.ButtonFeedback:Fire("Hover")
 		end
 	end
 	properties.MouseLeave = function()
@@ -92,6 +98,7 @@ local function animateButton(properties: { [any]: any })
 	end
 	properties.MouseButton1Down = function()
 		isPressed(true)
+		Module.ButtonFeedback:Fire("Press")
 	end
 	properties.MouseButton1Up = function()
 		isPressed(false)

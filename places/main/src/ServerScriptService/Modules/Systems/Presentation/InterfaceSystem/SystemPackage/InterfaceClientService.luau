@@ -3,6 +3,7 @@
 const Players = game:GetService("Players")
 const RunService = game:GetService("RunService")
 
+const Signal = require("@game/ReplicatedStorage/Packages/Signal")
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
 const mount = Vide.mount
@@ -29,12 +30,26 @@ Vide.strict = RunService:IsStudio()
 
 local Module = {}
 
+-- Fires with the window that opened, or nil when the last one closed.
+Module.WindowChanged = Signal.new()
+-- Fires with the kind of each toast as it shows.
+Module.Notified = Signal.new()
+-- Fires when the "Are you sure?" popup shows.
+Module.ConfirmShown = Signal.new()
+
 const openWindow = source(nil :: string?)
 const notifications = source({} :: { Notification })
 const confirmRequest = source(nil :: ConfirmRequest?)
 const pendingScreens: { () -> Instance } = {}
 local playerGui: Instance? = nil
 local nextNotificationId = 0
+
+local function setOpenWindow(name: string?)
+	if openWindow() ~= name then
+		openWindow(name)
+		Module.WindowChanged:Fire(name)
+	end
+end
 
 local function mountScreen(build: () -> Instance)
 	-- Each screen lasts the whole session, so its destroy function is not kept.
@@ -68,15 +83,15 @@ end
 	shows at a time.
 ]]
 function Module:OpenWindow(name: string)
-	openWindow(name)
+	setOpenWindow(name)
 end
 
 function Module:CloseWindow()
-	openWindow(nil)
+	setOpenWindow(nil)
 end
 
 function Module:ToggleWindow(name: string)
-	openWindow(if openWindow() == name then nil else name)
+	setOpenWindow(if openWindow() == name then nil else name)
 end
 
 --[[
@@ -112,6 +127,7 @@ function Module:Notify(kind: NotificationKind, text: string)
 		table.remove(shown, 1)
 	end
 	notifications(shown)
+	Module.Notified:Fire(kind)
 
 	task.delay(NOTIFICATION_SECONDS, function()
 		const remaining = table.clone(notifications())
@@ -139,6 +155,7 @@ function Module:Confirm(message: string, onConfirm: () -> ())
 		Message = message,
 		OnConfirm = onConfirm,
 	}))
+	Module.ConfirmShown:Fire()
 end
 
 --[[
