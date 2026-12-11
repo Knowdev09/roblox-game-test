@@ -77,10 +77,9 @@ local function animateButton(properties: { [any]: any })
 
 	properties.AnchorPoint = CENTER
 	properties.Position = CENTER_POSITION
-	properties.Size = function()
-		const size = scale()
-		return UDim2.fromScale(size, size)
-	end
+	-- A UIScale grows the icon and label with the button, around its center;
+	-- resizing the button would leave its pixel-placed contents behind.
+	table.insert(properties, create("UIScale")({ Scale = scale }))
 	properties.MouseEnter = function()
 		-- A tap has no hover, and the leave event that would undo it may not come.
 		if UserInputService.PreferredInput ~= Enum.PreferredInput.Touch then

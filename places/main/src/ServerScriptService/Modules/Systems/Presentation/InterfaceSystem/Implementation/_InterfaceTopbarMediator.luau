@@ -10,12 +10,14 @@ const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
 const DailyRewardsLayout =
 	require("@game/ServerScriptService/Modules/InterfaceLayouts/DailyRewards")
 const SettingsLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Settings")
+const TitlesLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Titles")
 
 -- Top bar buttons (HUD design): each opens the window of the same name and
 -- shows that window's header icon.
 const TOPBAR_WINDOWS = {
 	{ Name = "Settings", Caption = "Settings", Layout = SettingsLayout :: any },
 	{ Name = "DailyRewards", Caption = "Daily Rewards", Layout = DailyRewardsLayout :: any },
+	{ Name = "Titles", Caption = "Titles", Layout = TitlesLayout :: any },
 }
 
 local Module = {}

@@ -54,8 +54,14 @@ const WINDOWS: { [string]: Node } = {
 -- HUD column (in the design) for each window button.
 const HUD_BUTTONS: { [string]: { string } } = {
 	Left = { "Shop", "Rebirth", "Index" },
-	Right = { "Titles", "Codes", "Floors" },
+	Right = { "Codes", "Floors" },
 }
+-- Opened from the top bar instead (see _InterfaceTopbarMediator).
+const HIDDEN_HUD_BUTTONS = { "Right/Titles" }
+-- Top center, just under the top bar: the bottom corners belong to the
+-- touch thumbstick and jump button.
+const CASH_ANCHOR = Vector2.new(0.5, 0)
+const CASH_POSITION = UDim2.new(0.5, 0, 0, 8)
 
 const HUD_DISPLAY_ORDER = 0
 const WINDOW_DISPLAY_ORDER = 10
@@ -105,7 +111,14 @@ function Module.hud(cash: () -> number): Instance
 		},
 		-- The "!" shows only when a system has something new to point at.
 		["Left/Shop/Button/Badge"] = { Visible = false },
+		Cash = { AnchorPoint = CASH_ANCHOR, Position = CASH_POSITION },
+		-- The columns keep their design height, so fewer buttons stay centered.
+		["Left/UIListLayout"] = { VerticalAlignment = Enum.VerticalAlignment.Center },
+		["Right/UIListLayout"] = { VerticalAlignment = Enum.VerticalAlignment.Center },
 	}
+	for _, path in HIDDEN_HUD_BUTTONS do
+		bindings[path] = { Visible = false }
+	end
 	for column, names in HUD_BUTTONS do
 		for _, name in names do
 			bindings[`{column}/{name}/Button`] = {
