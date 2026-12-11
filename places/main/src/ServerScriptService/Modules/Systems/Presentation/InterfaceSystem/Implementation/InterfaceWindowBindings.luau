@@ -33,6 +33,10 @@ const TitleClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Social/TitleSystem/SystemPackage/TitleClientService"
 )
 
+const MarketplaceConfig = require(
+	"@game/ServerScriptService/Modules/Systems/Economy/MarketplaceSystem/Implementation/MarketplaceConfig"
+)
+
 const InterfaceClientService = require("../SystemPackage/InterfaceClientService")
 const InterfaceFormat = require("../SystemPackage/InterfaceFormat")
 const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
@@ -85,6 +89,7 @@ const GROUP_MESSAGES = {
 }
 
 type Bindings = InterfaceLayout.Bindings
+type Node = InterfaceLayout.Node
 type Reward = RewardTypes.Reward
 type Requirement = TitleSharedService.Requirement
 
@@ -132,6 +137,20 @@ local function formatRequirement(requirement: Requirement): string
 	return "Locked"
 end
 
+local function nodeAt(layout: Node, path: string): Node
+	const node = InterfaceLayout.find(layout, path)
+	if not node then
+		error(`Layout {layout.Name} has no part at "{path}"`)
+	end
+	return node
+end
+
+-- Where a state's look sits in the atlas, taken from a design part drawn in
+-- that state.
+local function rectOf(layout: Node, path: string): Vector2
+	return nodeAt(layout, path).Properties.ImageRectOffset :: Vector2
+end
+
 local function promptProduct(key: string)
 	if not MarketplaceClientService:PromptProduct(key) then
 		notify("Info", "Not for sale yet")
@@ -144,7 +163,7 @@ local function promptPass(key: string)
 	end
 end
 
-local function dailyRewards(layout: InterfaceLayout.Node): Bindings
+local function dailyRewards(layout: Node): Bindings
 	local function claimState()
 		const daily = field("DailyReward")
 		return DailyRewardSharedService.getClaimState(
@@ -178,20 +197,61 @@ local function dailyRewards(layout: InterfaceLayout.Node): Bindings
 			end,
 		},
 	}
+	const days = "DailyRewards/Window/Days"
+	-- The design draws day 2 claimed, day 3 as today and day 4 still to come.
+	const claimedNode = nodeAt(layout, `{days}/Day2/Background`)
+	const claimedRect = claimedNode.Properties.ImageRectOffset :: Vector2
+	const todayRect = rectOf(layout, `{days}/Day3/Background`)
+	const futureRect = rectOf(layout, `{days}/Day4/Background`)
+	const tickNode = nodeAt(layout, `{days}/Day2/Background/Claimed`)
+	-- The tick sits this far in from the card's right edge.
+	const tickInset = (nodeAt(layout, `{days}/Day2`).Properties.Size :: UDim2).X.Offset
+		- (tickNode.Properties.Position :: UDim2).X.Offset
+
 	const rewards = DailyRewardSharedService:GetSettings().Rewards
 	for day = 1, DAILY_DAYS do
-		const path = `DailyRewards/Window/Days/Day{day}/Background`
+		const path = `{days}/Day{day}/Background`
 		if rewards[day] then
 			bindings[`{path}/Reward`] = { Text = formatReward(rewards[day]) }
 		end
-		-- Only some days have a claimed mark in the design.
-		if InterfaceLayout.find(layout, `{path}/Claimed`) then
-			bindings[`{path}/Claimed`] = {
-				Visible = function()
-					return field("DailyReward") ~= nil and claimState().Claimed >= day
-				end,
-			}
+
+		local function isClaimed(): boolean
+			return field("DailyReward") ~= nil and day < claimState().NextDay
 		end
+		local function isToday(): boolean
+			return field("DailyReward") ~= nil and day == claimState().NextDay
+		end
+
+		const background: { [any]: any } = {}
+		-- A wider card (the last day) has its own art, which has no states.
+		if
+			nodeAt(layout, path).Properties.ImageRectSize == claimedNode.Properties.ImageRectSize
+		then
+			background.ImageRectOffset = function()
+				return if isClaimed()
+					then claimedRect
+					elseif isToday() then todayRect
+					else futureRect
+			end
+		end
+		if InterfaceLayout.find(layout, `{path}/Claimed`) then
+			bindings[`{path}/Claimed`] = { Visible = isClaimed }
+		else
+			const cardWidth = (nodeAt(layout, `{days}/Day{day}`).Properties.Size :: UDim2).X.Offset
+			table.insert(
+				background,
+				InterfaceLayout.render(tickNode, {
+					[""] = {
+						Position = UDim2.fromOffset(
+							cardWidth - tickInset,
+							(tickNode.Properties.Position :: UDim2).Y.Offset
+						),
+						Visible = isClaimed,
+					},
+				})
+			)
+		end
+		bindings[path] = background
 	end
 	return bindings
 end
@@ -306,8 +366,12 @@ local function rebirth(): Bindings
 	}
 end
 
-local function settings(): Bindings
+local function settings(layout: Node): Bindings
 	const bindings: Bindings = {}
+	-- The design draws Music on and Low Graphics off.
+	const list = "Settings/Window/List"
+	const onRect = rectOf(layout, `{list}/Music/Background/Toggle/Button`)
+	const offRect = rectOf(layout, `{list}/LowGraphics/Background/Toggle/Button`)
 	for _, key in SETTING_KEYS do
 		local function isOn(): boolean
 			const values = field("Settings")
@@ -317,6 +381,9 @@ local function settings(): Bindings
 		bindings[path] = {
 			Activated = function()
 				SettingsClientService:Set(key, not isOn())
+			end,
+			ImageRectOffset = function()
+				return if isOn() then onRect else offRect
 			end,
 		}
 		bindings[`{path}/Label`] = {
@@ -328,8 +395,16 @@ local function settings(): Bindings
 	return bindings
 end
 
-local function titles(): Bindings
+local function titles(layout: Node): Bindings
 	const bindings: Bindings = {}
+	-- The design draws title 1 equipped, title 2 ready to equip and title 4
+	-- locked (with a lock icon beside a narrower label).
+	const list = "Titles/Window/List"
+	const plainRect = rectOf(layout, `{list}/Title1/Background/Equip/Button`)
+	const equipRect = rectOf(layout, `{list}/Title2/Background/Equip/Button`)
+	const lockNode = nodeAt(layout, `{list}/Title4/Background/Equip/Button/Icon`)
+	const plainLabel = nodeAt(layout, `{list}/Title1/Background/Equip/Button/Label`).Properties
+	const lockedLabel = nodeAt(layout, `{list}/Title4/Background/Equip/Button/Label`).Properties
 	for row, title in TitleSharedService:GetTitles() do
 		if row > TITLE_ROWS then
 			break
@@ -353,16 +428,42 @@ local function titles(): Bindings
 				return if percent > 0 then `+{percent}% cash` else "No boost"
 			end,
 		}
-		bindings[`{path}/Equip/Button`] = {
+		local function isLocked(): boolean
+			return not isOwned()
+		end
+		const button: { [any]: any } = {
 			Activated = function()
 				if isOwned() and not isEquipped() then
 					TitleClientService:EquipAsync(title.Key)
 				end
 			end,
+			ImageRectOffset = function()
+				return if isOwned() and not isEquipped() then equipRect else plainRect
+			end,
 		}
+		if InterfaceLayout.find(layout, `{path}/Equip/Button/Icon`) then
+			bindings[`{path}/Equip/Button/Icon`] = { Visible = isLocked }
+		else
+			table.insert(
+				button,
+				InterfaceLayout.render(lockNode, { [""] = { Visible = isLocked } })
+			)
+		end
+		bindings[`{path}/Equip/Button`] = button
 		bindings[`{path}/Equip/Button/Label`] = {
 			Text = function()
 				return if isEquipped() then "Equipped" elseif isOwned() then "Equip" else "Locked"
+			end,
+			Position = function()
+				return if isLocked() then lockedLabel.Position else plainLabel.Position
+			end,
+			Size = function()
+				return if isLocked() then lockedLabel.Size else plainLabel.Size
+			end,
+			TextXAlignment = function()
+				return if isLocked()
+					then lockedLabel.TextXAlignment or Enum.TextXAlignment.Center
+					else plainLabel.TextXAlignment or Enum.TextXAlignment.Center
 			end,
 		}
 	end
@@ -407,6 +508,11 @@ local function shop(): Bindings
 				promptProduct(bundle)
 			end,
 		}
+		-- shortcut: shows the minimum payout; show minutes of the player's
+		-- income once the factory replicates its income to the client.
+		bindings[`{list}/CashRow/{bundle}/Background/Amount`] = {
+			Text = InterfaceFormat.formatCash(MarketplaceConfig.CashBundles[bundle].MinimumCash),
+		}
 	end
 	return bindings
 end
@@ -425,7 +531,7 @@ end
 	The bindings for a window, or nil when it has none yet. Call it inside a
 	vide scope.
 ]]
-function Module.forWindow(name: string, layout: InterfaceLayout.Node): Bindings?
+function Module.forWindow(name: string, layout: Node): Bindings?
 	if name == "DailyRewards" then
 		return dailyRewards(layout)
 	elseif name == "Codes" then
@@ -437,9 +543,9 @@ function Module.forWindow(name: string, layout: InterfaceLayout.Node): Bindings?
 	elseif name == "Rebirth" then
 		return rebirth()
 	elseif name == "Settings" then
-		return settings()
+		return settings(layout)
 	elseif name == "Titles" then
-		return titles()
+		return titles(layout)
 	elseif name == "Shop" then
 		return shop()
 	elseif name == "StarterPack" then

@@ -1479,7 +1479,7 @@ return {
 											Properties = {
 												BackgroundTransparency = 1,
 												LayoutOrder = 1,
-												Size = UDim2.fromOffset(290, 6),
+												Size = UDim2.fromOffset(290, 150),
 											},
 											Children = {
 												{
@@ -1488,8 +1488,8 @@ return {
 													Properties = {
 														BackgroundTransparency = 1,
 														Image = "rbxassetid://101262369605583",
-														ImageRectOffset = Vector2.new(110, 782),
-														ImageRectSize = Vector2.new(290, 6),
+														ImageRectOffset = Vector2.new(584, 522),
+														ImageRectSize = Vector2.new(290, 150),
 														Size = UDim2.fromScale(1, 1),
 													},
 													Children = {
@@ -1585,7 +1585,7 @@ return {
 																BackgroundTransparency = 1,
 																LayoutOrder = 4,
 																Position = UDim2.fromOffset(10, 94),
-																Size = UDim2.fromOffset(1, 1),
+																Size = UDim2.fromOffset(208, 46),
 															},
 															Children = {
 																{
@@ -1596,12 +1596,12 @@ return {
 																		BackgroundTransparency = 1,
 																		Image = "rbxassetid://101262369605583",
 																		ImageRectOffset = Vector2.new(
-																			694,
-																			782
+																			753,
+																			692
 																		),
 																		ImageRectSize = Vector2.new(
-																			1,
-																			1
+																			208,
+																			46
 																		),
 																		Size = UDim2.fromScale(
 																			1,
@@ -1689,7 +1689,7 @@ return {
 																	226,
 																	94
 																),
-																Size = UDim2.fromOffset(1, 1),
+																Size = UDim2.fromOffset(54, 46),
 															},
 															Children = {
 																{
@@ -1700,12 +1700,12 @@ return {
 																		BackgroundTransparency = 1,
 																		Image = "rbxassetid://101262369605583",
 																		ImageRectOffset = Vector2.new(
-																			694,
-																			782
+																			963,
+																			692
 																		),
 																		ImageRectSize = Vector2.new(
-																			1,
-																			1
+																			54,
+																			46
 																		),
 																		Size = UDim2.fromScale(
 																			1,
@@ -1754,7 +1754,7 @@ return {
 												BackgroundTransparency = 1,
 												LayoutOrder = 2,
 												Position = UDim2.fromOffset(302, 0),
-												Size = UDim2.fromOffset(290, 6),
+												Size = UDim2.fromOffset(290, 150),
 											},
 											Children = {
 												{
@@ -1763,9 +1763,11 @@ return {
 													Properties = {
 														BackgroundTransparency = 1,
 														Image = "rbxassetid://101262369605583",
-														ImageRectOffset = Vector2.new(402, 782),
-														ImageRectSize = Vector2.new(290, 6),
+														ImageRectOffset = Vector2.new(0, 522),
+														ImageRectSize = Vector2.new(290, 168),
+														ScaleType = Enum.ScaleType.Slice,
 														Size = UDim2.fromScale(1, 1),
+														SliceCenter = Rect.new(14, 14, 276, 154),
 													},
 													Children = {
 														{
@@ -1860,7 +1862,7 @@ return {
 																BackgroundTransparency = 1,
 																LayoutOrder = 4,
 																Position = UDim2.fromOffset(10, 94),
-																Size = UDim2.fromOffset(1, 1),
+																Size = UDim2.fromOffset(208, 46),
 															},
 															Children = {
 																{
@@ -1871,12 +1873,12 @@ return {
 																		BackgroundTransparency = 1,
 																		Image = "rbxassetid://101262369605583",
 																		ImageRectOffset = Vector2.new(
-																			694,
-																			782
+																			753,
+																			692
 																		),
 																		ImageRectSize = Vector2.new(
-																			1,
-																			1
+																			208,
+																			46
 																		),
 																		Size = UDim2.fromScale(
 																			1,
@@ -1964,7 +1966,7 @@ return {
 																	226,
 																	94
 																),
-																Size = UDim2.fromOffset(1, 1),
+																Size = UDim2.fromOffset(54, 46),
 															},
 															Children = {
 																{
@@ -1975,12 +1977,12 @@ return {
 																		BackgroundTransparency = 1,
 																		Image = "rbxassetid://101262369605583",
 																		ImageRectOffset = Vector2.new(
-																			694,
-																			782
+																			963,
+																			692
 																		),
 																		ImageRectSize = Vector2.new(
-																			1,
-																			1
+																			54,
+																			46
 																		),
 																		Size = UDim2.fromScale(
 																			1,
@@ -2080,7 +2082,7 @@ return {
 											Properties = {
 												BackgroundTransparency = 1,
 												LayoutOrder = 1,
-												Size = UDim2.fromOffset(1, 1),
+												Size = UDim2.fromOffset(592, 176),
 											},
 											Children = {
 												{
@@ -2089,9 +2091,11 @@ return {
 													Properties = {
 														BackgroundTransparency = 1,
 														Image = "rbxassetid://101262369605583",
-														ImageRectOffset = Vector2.new(694, 782),
-														ImageRectSize = Vector2.new(1, 1),
+														ImageRectOffset = Vector2.new(292, 522),
+														ImageRectSize = Vector2.new(290, 150),
+														ScaleType = Enum.ScaleType.Slice,
 														Size = UDim2.fromScale(1, 1),
+														SliceCenter = Rect.new(14, 14, 276, 136),
 													},
 													Children = {
 														{
@@ -2358,7 +2362,7 @@ return {
 																	396,
 																	118
 																),
-																Size = UDim2.fromOffset(1, 1),
+																Size = UDim2.fromOffset(126, 46),
 															},
 															Children = {
 																{
@@ -2369,16 +2373,23 @@ return {
 																		BackgroundTransparency = 1,
 																		Image = "rbxassetid://101262369605583",
 																		ImageRectOffset = Vector2.new(
-																			694,
-																			782
+																			753,
+																			692
 																		),
 																		ImageRectSize = Vector2.new(
-																			1,
-																			1
+																			208,
+																			46
 																		),
+																		ScaleType = Enum.ScaleType.Slice,
 																		Size = UDim2.fromScale(
 																			1,
 																			1
+																		),
+																		SliceCenter = Rect.new(
+																			10,
+																			10,
+																			198,
+																			36
 																		),
 																	},
 																	Children = {
@@ -2462,7 +2473,7 @@ return {
 																	530,
 																	118
 																),
-																Size = UDim2.fromOffset(1, 1),
+																Size = UDim2.fromOffset(54, 46),
 															},
 															Children = {
 																{
@@ -2473,12 +2484,12 @@ return {
 																		BackgroundTransparency = 1,
 																		Image = "rbxassetid://101262369605583",
 																		ImageRectOffset = Vector2.new(
-																			694,
-																			782
+																			963,
+																			692
 																		),
 																		ImageRectSize = Vector2.new(
-																			1,
-																			1
+																			54,
+																			46
 																		),
 																		Size = UDim2.fromScale(
 																			1,
@@ -2578,7 +2589,7 @@ return {
 											Properties = {
 												BackgroundTransparency = 1,
 												LayoutOrder = 1,
-												Size = UDim2.fromOffset(1, 1),
+												Size = UDim2.fromOffset(190, 176),
 											},
 											Children = {
 												{
@@ -2587,9 +2598,11 @@ return {
 													Properties = {
 														BackgroundTransparency = 1,
 														Image = "rbxassetid://101262369605583",
-														ImageRectOffset = Vector2.new(694, 782),
-														ImageRectSize = Vector2.new(1, 1),
+														ImageRectOffset = Vector2.new(584, 522),
+														ImageRectSize = Vector2.new(290, 150),
+														ScaleType = Enum.ScaleType.Slice,
 														Size = UDim2.fromScale(1, 1),
+														SliceCenter = Rect.new(14, 14, 276, 136),
 													},
 													Children = {
 														{
@@ -2685,7 +2698,7 @@ return {
 																	10,
 																	128
 																),
-																Size = UDim2.fromOffset(1, 1),
+																Size = UDim2.fromOffset(170, 38),
 															},
 															Children = {
 																{
@@ -2696,16 +2709,23 @@ return {
 																		BackgroundTransparency = 1,
 																		Image = "rbxassetid://101262369605583",
 																		ImageRectOffset = Vector2.new(
-																			694,
-																			782
+																			753,
+																			692
 																		),
 																		ImageRectSize = Vector2.new(
-																			1,
-																			1
+																			208,
+																			46
 																		),
+																		ScaleType = Enum.ScaleType.Slice,
 																		Size = UDim2.fromScale(
 																			1,
 																			1
+																		),
+																		SliceCenter = Rect.new(
+																			10,
+																			10,
+																			198,
+																			36
 																		),
 																	},
 																	Children = {
@@ -2790,7 +2810,7 @@ return {
 												BackgroundTransparency = 1,
 												LayoutOrder = 2,
 												Position = UDim2.fromOffset(201, 0),
-												Size = UDim2.fromOffset(1, 1),
+												Size = UDim2.fromOffset(190, 176),
 											},
 											Children = {
 												{
@@ -2799,9 +2819,11 @@ return {
 													Properties = {
 														BackgroundTransparency = 1,
 														Image = "rbxassetid://101262369605583",
-														ImageRectOffset = Vector2.new(694, 782),
-														ImageRectSize = Vector2.new(1, 1),
+														ImageRectOffset = Vector2.new(584, 522),
+														ImageRectSize = Vector2.new(290, 150),
+														ScaleType = Enum.ScaleType.Slice,
 														Size = UDim2.fromScale(1, 1),
+														SliceCenter = Rect.new(14, 14, 276, 136),
 													},
 													Children = {
 														{
@@ -2897,7 +2919,7 @@ return {
 																	10,
 																	128
 																),
-																Size = UDim2.fromOffset(1, 1),
+																Size = UDim2.fromOffset(170, 38),
 															},
 															Children = {
 																{
@@ -2908,16 +2930,23 @@ return {
 																		BackgroundTransparency = 1,
 																		Image = "rbxassetid://101262369605583",
 																		ImageRectOffset = Vector2.new(
-																			694,
-																			782
+																			753,
+																			692
 																		),
 																		ImageRectSize = Vector2.new(
-																			1,
-																			1
+																			208,
+																			46
 																		),
+																		ScaleType = Enum.ScaleType.Slice,
 																		Size = UDim2.fromScale(
 																			1,
 																			1
+																		),
+																		SliceCenter = Rect.new(
+																			10,
+																			10,
+																			198,
+																			36
 																		),
 																	},
 																	Children = {
@@ -3002,7 +3031,7 @@ return {
 												BackgroundTransparency = 1,
 												LayoutOrder = 3,
 												Position = UDim2.fromOffset(402, 0),
-												Size = UDim2.fromOffset(1, 1),
+												Size = UDim2.fromOffset(190, 176),
 											},
 											Children = {
 												{
@@ -3011,9 +3040,11 @@ return {
 													Properties = {
 														BackgroundTransparency = 1,
 														Image = "rbxassetid://101262369605583",
-														ImageRectOffset = Vector2.new(694, 782),
-														ImageRectSize = Vector2.new(1, 1),
+														ImageRectOffset = Vector2.new(584, 522),
+														ImageRectSize = Vector2.new(290, 150),
+														ScaleType = Enum.ScaleType.Slice,
 														Size = UDim2.fromScale(1, 1),
+														SliceCenter = Rect.new(14, 14, 276, 136),
 													},
 													Children = {
 														{
@@ -3109,7 +3140,7 @@ return {
 																	10,
 																	128
 																),
-																Size = UDim2.fromOffset(1, 1),
+																Size = UDim2.fromOffset(170, 38),
 															},
 															Children = {
 																{
@@ -3120,16 +3151,23 @@ return {
 																		BackgroundTransparency = 1,
 																		Image = "rbxassetid://101262369605583",
 																		ImageRectOffset = Vector2.new(
-																			694,
-																			782
+																			753,
+																			692
 																		),
 																		ImageRectSize = Vector2.new(
-																			1,
-																			1
+																			208,
+																			46
 																		),
+																		ScaleType = Enum.ScaleType.Slice,
 																		Size = UDim2.fromScale(
 																			1,
 																			1
+																		),
+																		SliceCenter = Rect.new(
+																			10,
+																			10,
+																			198,
+																			36
 																		),
 																	},
 																	Children = {

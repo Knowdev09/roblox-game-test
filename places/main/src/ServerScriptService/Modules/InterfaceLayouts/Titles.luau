@@ -889,7 +889,7 @@ return {
 										BackgroundTransparency = 1,
 										LayoutOrder = 5,
 										Position = UDim2.fromOffset(12, 372),
-										Size = UDim2.fromOffset(592, 54),
+										Size = UDim2.fromOffset(592, 80),
 									},
 									Children = {
 										{
@@ -984,7 +984,7 @@ return {
 														BackgroundTransparency = 1,
 														LayoutOrder = 4,
 														Position = UDim2.fromOffset(434, 14),
-														Size = UDim2.fromOffset(146, 40),
+														Size = UDim2.fromOffset(146, 50),
 													},
 													Children = {
 														{
@@ -995,12 +995,12 @@ return {
 																BackgroundTransparency = 1,
 																Image = "rbxassetid://138345576674538",
 																ImageRectOffset = Vector2.new(
-																	0,
-																	886
+																	594,
+																	830
 																),
 																ImageRectSize = Vector2.new(
 																	146,
-																	40
+																	50
 																),
 																Size = UDim2.fromScale(1, 1),
 															},
