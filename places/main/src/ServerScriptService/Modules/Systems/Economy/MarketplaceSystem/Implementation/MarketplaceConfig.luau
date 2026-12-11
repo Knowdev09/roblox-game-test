@@ -1,7 +1,7 @@
 --!strict
 
--- PLACEHOLDER: every id is 0 until the passes and products are made on the
--- Creator Dashboard. Ids also go in the vault's Asset Registry.
+-- Every pass and product costs 1 Robux for testing until G sets prices.
+-- Ids also go in the vault's Asset Registry.
 const RewardTypes =
 	require("@game/ServerScriptService/Modules/Systems/Core/RewardSystem/SystemPackage/RewardTypes")
 
@@ -19,28 +19,28 @@ type Config = {
 
 const CONFIG: Config = {
 	Passes = {
-		VIP = 0,
-		DoubleCash = 0,
-		DoubleLuck = 0,
-		Masters = 0,
-		Steal = 0,
+		VIP = 2117444638,
+		DoubleCash = 2117564894,
+		DoubleLuck = 2117108610,
+		Masters = 2116526704,
+		Steal = 2118158637,
 	},
 
 	Products = {
-		CashPotion15 = 0,
-		CashPotion30 = 0,
-		LuckPotion15 = 0,
-		LuckPotion30 = 0,
-		Cash5 = 0,
-		Cash30 = 0,
-		Cash120 = 0,
-		StarterPack = 0,
-		OfflineEarnings2x = 0,
-		GiftVIP = 0,
-		GiftDoubleCash = 0,
-		GiftDoubleLuck = 0,
-		GiftMasters = 0,
-		GiftSteal = 0,
+		CashPotion15 = 3743331065,
+		CashPotion30 = 3743331069,
+		LuckPotion15 = 3743331074,
+		LuckPotion30 = 3743331076,
+		Cash5 = 3743331081,
+		Cash30 = 3743331085,
+		Cash120 = 3743331091,
+		StarterPack = 3743331093,
+		OfflineEarnings2x = 3743331102,
+		GiftVIP = 3743331105,
+		GiftDoubleCash = 3743331109,
+		GiftDoubleLuck = 3743331113,
+		GiftMasters = 3743331117,
+		GiftSteal = 3743331121,
 	},
 
 	-- Owning a bundle pass counts as owning each pass listed.
