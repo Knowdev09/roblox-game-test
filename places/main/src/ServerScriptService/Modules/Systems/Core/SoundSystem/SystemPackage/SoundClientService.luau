@@ -106,22 +106,32 @@ function Module:SetEffectsEnabled(isEnabled: boolean)
 end
 
 --[[
-	Loops soundId as background music while music is on.
+	Plays soundIds as background music, one after another and around again,
+	while music is on.
 ]]
-function Module:SetMusic(soundId: string, volume: number)
-	if not RunService:IsRunning() then
+function Module:SetMusic(soundIds: { string }, volume: number)
+	if not RunService:IsRunning() or #soundIds == 0 then
 		return
 	end
-	if not music then
-		const sound = Instance.new("Sound")
-		sound.Name = "Music"
-		sound.Looped = true
-		sound.Parent = SoundService
-		music = sound
+	if music then
+		music:Destroy()
 	end
-	const sound = music :: Sound
-	sound.SoundId = soundId
+	const sound = Instance.new("Sound")
+	sound.Name = "Music"
+	sound.Looped = #soundIds == 1
 	sound.Volume = volume
+	sound.SoundId = soundIds[1]
+	sound.Parent = SoundService
+	music = sound
+
+	local trackIndex = 1
+	sound.Ended:Connect(function()
+		trackIndex = trackIndex % #soundIds + 1
+		sound.SoundId = soundIds[trackIndex]
+		-- Changing SoundId keeps the old position, which can end the next track at once.
+		sound.TimePosition = 0
+		sound:Play()
+	end)
 	if isMusicEnabled then
 		sound:Play()
 	end

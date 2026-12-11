@@ -24,5 +24,13 @@ const CUES: { [string]: SoundClientService.Cue } = {
 
 return {
 	Cues = CUES,
-	Music = { SoundId = "rbxassetid://15675069601", Volume = 0.25 },
+	-- Played in order, then from the top again.
+	Music = {
+		SoundIds = {
+			"rbxassetid://17422163655", -- Generic - Cloud Blitz (Roblox)
+			"rbxassetid://104670917670609", -- Lobby Shop Theme (AlexZedTech)
+			"rbxassetid://15689444712", -- Generic - Lobby Theme (Roblox)
+		},
+		Volume = 0.25,
+	},
 }

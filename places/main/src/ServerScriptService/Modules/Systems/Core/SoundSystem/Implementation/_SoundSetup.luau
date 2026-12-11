@@ -25,7 +25,7 @@ function Module:Start()
 			SoundClientService:SetMusicEnabled(data.Settings.Music())
 		end
 		apply()
-		SoundClientService:SetMusic(SoundConfig.Music.SoundId, SoundConfig.Music.Volume)
+		SoundClientService:SetMusic(SoundConfig.Music.SoundIds, SoundConfig.Music.Volume)
 		data.Settings.Changed(apply)
 	end)
 end
