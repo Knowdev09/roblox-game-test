@@ -1,0 +1,156 @@
+--!strict
+
+const Players = game:GetService("Players")
+const RunService = game:GetService("RunService")
+
+const Vide = require("@game/ReplicatedStorage/Packages/vide")
+
+const mount = Vide.mount
+const source = Vide.source
+
+-- Long enough to read a short message, short enough not to pile up.
+const NOTIFICATION_SECONDS = 3
+const MAX_NOTIFICATIONS = 4
+
+export type NotificationKind = "Success" | "Error" | "Mutation" | "Info"
+
+export type Notification = {
+	Id: number,
+	Kind: NotificationKind,
+	Text: string,
+}
+
+export type ConfirmRequest = {
+	Message: string,
+	OnConfirm: () -> (),
+}
+
+Vide.strict = RunService:IsStudio()
+
+local Module = {}
+
+const openWindow = source(nil :: string?)
+const notifications = source({} :: { Notification })
+const confirmRequest = source(nil :: ConfirmRequest?)
+const pendingScreens: { () -> Instance } = {}
+local playerGui: Instance? = nil
+local nextNotificationId = 0
+
+local function mountScreen(build: () -> Instance)
+	-- Each screen lasts the whole session, so its destroy function is not kept.
+	mount(build, playerGui :: Instance)
+end
+
+function Module:Init()
+	task.spawn(function()
+		playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+		for _, build in pendingScreens do
+			mountScreen(build)
+		end
+		table.clear(pendingScreens)
+	end)
+end
+
+--[[
+	Builds a ScreenGui with vide and puts it in the player's PlayerGui, once
+	that exists. The builder runs inside a vide scope.
+]]
+function Module:MountScreen(build: () -> Instance)
+	if playerGui then
+		mountScreen(build)
+	else
+		table.insert(pendingScreens, build)
+	end
+end
+
+--[[
+	Opens a window by name, closing whichever window was open: only one
+	shows at a time.
+]]
+function Module:OpenWindow(name: string)
+	openWindow(name)
+end
+
+function Module:CloseWindow()
+	openWindow(nil)
+end
+
+function Module:ToggleWindow(name: string)
+	openWindow(if openWindow() == name then nil else name)
+end
+
+--[[
+	The open window's name, or nil. Read inside a binding to follow it.
+]]
+function Module:GetOpenWindow(): string?
+	return openWindow()
+end
+
+--[[
+	A binding that is true while the named window is open.
+]]
+function Module:IsWindowOpen(name: string): () -> boolean
+	return function()
+		return openWindow() == name
+	end
+end
+
+--[[
+	Shows a toast for a few seconds. The oldest goes when too many show.
+]]
+function Module:Notify(kind: NotificationKind, text: string)
+	nextNotificationId += 1
+	const notification: Notification = table.freeze({
+		Id = nextNotificationId,
+		Kind = kind,
+		Text = text,
+	})
+
+	const shown = table.clone(notifications())
+	table.insert(shown, notification)
+	if #shown > MAX_NOTIFICATIONS then
+		table.remove(shown, 1)
+	end
+	notifications(shown)
+
+	task.delay(NOTIFICATION_SECONDS, function()
+		const remaining = table.clone(notifications())
+		const index = table.find(remaining, notification)
+		if index then
+			table.remove(remaining, index)
+			notifications(remaining)
+		end
+	end)
+end
+
+--[[
+	The toasts showing now, oldest first. Read inside a binding to follow it.
+]]
+function Module:GetNotifications(): { Notification }
+	return notifications()
+end
+
+--[[
+	Asks "Are you sure?" with the message, over any open window. Calls
+	onConfirm only if the player presses Yes.
+]]
+function Module:Confirm(message: string, onConfirm: () -> ())
+	confirmRequest(table.freeze({
+		Message = message,
+		OnConfirm = onConfirm,
+	}))
+end
+
+--[[
+	The question waiting for an answer, or nil. Read inside a binding to
+	follow it.
+]]
+function Module:GetConfirmRequest(): ConfirmRequest?
+	return confirmRequest()
+end
+
+function Module:CloseConfirm()
+	confirmRequest(nil)
+end
+
+return Module

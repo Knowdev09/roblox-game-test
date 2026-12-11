@@ -1,0 +1,276 @@
+--!strict
+
+--[[
+	Builds UI from the layout modules in Modules/InterfaceLayouts (made from
+	the Studio designs by tools/ui/import-designs.luau) and lets screen code
+	bind values, events and extra children to parts of it by path.
+]]
+
+const RunService = game:GetService("RunService")
+const UserInputService = game:GetService("UserInputService")
+
+const Vide = require("@game/ReplicatedStorage/Packages/vide")
+
+const InterfaceScreen = require("./InterfaceScreen")
+
+const create = Vide.create
+const source = Vide.source
+const spring = Vide.spring
+
+const BUTTON_NAME = "Button"
+const HOVER_SCALE = 1.06
+const PRESS_SCALE = 0.92
+const BUTTON_SPRING_PERIOD = 0.25
+const BUTTON_SPRING_DAMPING = 0.6
+const CENTER = Vector2.new(0.5, 0.5)
+const CENTER_POSITION = UDim2.fromScale(0.5, 0.5)
+const WINDOW_CLOSED_OFFSET = UDim2.fromScale(0, 0.06)
+const WINDOW_SPRING_PERIOD = 0.3
+
+export type Node = {
+	ClassName: string,
+	Name: string,
+	Properties: { [string]: any },
+	Children: { Node },
+}
+
+--[[
+	Values for parts of a layout, keyed by path: child names joined with "/"
+	from below the root, such as "Confirm/Window/Close/Button". The root
+	itself is "". String keys set properties or connect events, as in
+	vide's create; number keys add children.
+]]
+export type Bindings = { [string]: { [any]: any } }
+
+export type WindowProps = {
+	Layout: Node,
+	IsOpen: () -> boolean,
+	Close: () -> (),
+	Bindings: Bindings?,
+	DisplayOrder: number?,
+}
+
+export type ScreenProps = {
+	Layout: Node,
+	Visible: (() -> boolean)?,
+	Bindings: Bindings?,
+	DisplayOrder: number?,
+}
+
+local Module = {}
+
+local function joinPath(path: string, name: string): string
+	return if path == "" then name else `{path}/{name}`
+end
+
+--[[
+	UI rule 1: every animated button is an ImageButton named Button that
+	fills a holder frame, so it can grow and shrink without moving the
+	neighbors in a list layout.
+]]
+local function animateButton(properties: { [any]: any })
+	const isHovered = source(false)
+	const isPressed = source(false)
+	const scale = spring(function()
+		return if isPressed() then PRESS_SCALE elseif isHovered() then HOVER_SCALE else 1
+	end, BUTTON_SPRING_PERIOD, BUTTON_SPRING_DAMPING)
+
+	properties.AnchorPoint = CENTER
+	properties.Position = CENTER_POSITION
+	properties.Size = function()
+		const size = scale()
+		return UDim2.fromScale(size, size)
+	end
+	properties.MouseEnter = function()
+		-- A tap has no hover, and the leave event that would undo it may not come.
+		if UserInputService.PreferredInput ~= Enum.PreferredInput.Touch then
+			isHovered(true)
+		end
+	end
+	properties.MouseLeave = function()
+		isHovered(false)
+		isPressed(false)
+	end
+	properties.MouseButton1Down = function()
+		isPressed(true)
+	end
+	properties.MouseButton1Up = function()
+		isPressed(false)
+	end
+end
+
+local function build(
+	node: Node,
+	path: string,
+	bindings: Bindings,
+	usedPaths: { [string]: boolean }
+): Instance
+	const properties: { [any]: any } = table.clone(node.Properties)
+	properties.Name = node.Name
+	if node.ClassName == "ImageButton" and node.Name == BUTTON_NAME then
+		animateButton(properties)
+	end
+	for _, child in node.Children do
+		table.insert(properties, build(child, joinPath(path, child.Name), bindings, usedPaths))
+	end
+
+	const binding = bindings[path]
+	if binding then
+		usedPaths[path] = true
+		for key, value in binding do
+			if typeof(key) == "number" then
+				table.insert(properties, value)
+			else
+				properties[key] = value
+			end
+		end
+	end
+
+	-- vide types create by class name, which a layout only knows at runtime.
+	return (create :: any)(node.ClassName)(properties)
+end
+
+local function mergeBindings(defaults: Bindings, overrides: Bindings?): Bindings
+	const merged = table.clone(defaults)
+	for path, binding in overrides or {} :: Bindings do
+		const combined = table.clone(merged[path] or {})
+		for key, value in binding do
+			if typeof(key) == "number" then
+				table.insert(combined, value)
+			else
+				combined[key] = value
+			end
+		end
+		merged[path] = combined
+	end
+	return merged
+end
+
+--[[
+	Builds a layout node and everything under it. Call it inside a vide scope.
+	In Studio, warns about binding paths the layout does not have.
+]]
+function Module.render(node: Node, bindings: Bindings?): Instance
+	const usedPaths = {}
+	const instance = build(node, "", bindings or {}, usedPaths)
+	if bindings and RunService:IsStudio() then
+		for path in bindings do
+			if not usedPaths[path] then
+				warn(`Layout {node.Name} has no part at "{path}"`)
+			end
+		end
+	end
+	return instance
+end
+
+--[[
+	Returns the node at a path below the given node, or nil.
+]]
+function Module.find(node: Node, path: string): Node?
+	local current: Node? = node
+	for name in string.gmatch(path, "[^/]+") do
+		if not current then
+			return nil
+		end
+		local found: Node? = nil
+		for _, child in current.Children do
+			if child.Name == name then
+				found = child
+				break
+			end
+		end
+		current = found
+	end
+	return current
+end
+
+--[[
+	Returns a copy of the layout where the node at the path keeps only its
+	layout objects (UIListLayout, UIPadding, ...), so code can fill a list
+	whose design holds sample items.
+]]
+function Module.withoutItems(node: Node, path: string): Node
+	const names = string.split(path, "/")
+
+	local function strip(current: Node, depth: number): Node
+		const copy = table.clone(current)
+		copy.Children = {}
+		if depth > #names then
+			for _, child in current.Children do
+				if string.sub(child.ClassName, 1, 2) == "UI" then
+					table.insert(copy.Children, child)
+				end
+			end
+			return copy
+		end
+		for _, child in current.Children do
+			if child.Name == names[depth] then
+				table.insert(copy.Children, strip(child, depth + 1))
+			else
+				table.insert(copy.Children, child)
+			end
+		end
+		return copy
+	end
+
+	return strip(node, 1)
+end
+
+local function mainFrameOf(layout: Node): Node
+	for _, child in layout.Children do
+		if child.ClassName == "Frame" then
+			return child
+		end
+	end
+	error("A window layout needs a main frame")
+end
+
+--[[
+	A window screen (UI rules 3 to 5): its centered square main frame fills
+	80% of the screen height and slides up as it opens. The red X closes it.
+]]
+function Module.window(props: WindowProps): Instance
+	const main = mainFrameOf(props.Layout)
+	const designSize = (main.Properties.Size :: UDim2).Y.Offset
+	const position = spring(function()
+		return if props.IsOpen() then CENTER_POSITION else CENTER_POSITION + WINDOW_CLOSED_OFFSET
+	end, WINDOW_SPRING_PERIOD)
+
+	const defaults: Bindings = {
+		[""] = {
+			Enabled = props.IsOpen,
+			DisplayOrder = props.DisplayOrder,
+		},
+		[main.Name] = { Position = position },
+		[`{main.Name}/UIScale`] = { Scale = InterfaceScreen.windowScale(designSize) },
+	}
+	const closePath = `{main.Name}/Window/Close/Button`
+	if Module.find(props.Layout, closePath) then
+		defaults[closePath] = { Activated = props.Close }
+	end
+
+	return Module.render(props.Layout, mergeBindings(defaults, props.Bindings))
+end
+
+--[[
+	A full-screen UI (the HUD, toasts, the tutorial): each top-level part
+	keeps its anchor and grows with the screen height.
+]]
+function Module.screen(props: ScreenProps): Instance
+	const defaults: Bindings = {
+		[""] = {
+			Enabled = props.Visible or true,
+			DisplayOrder = props.DisplayOrder,
+		},
+	}
+	for _, part in props.Layout.Children do
+		const scalePath = `{part.Name}/UIScale`
+		if Module.find(props.Layout, scalePath) then
+			defaults[scalePath] = { Scale = InterfaceScreen.partScale }
+		end
+	end
+
+	return Module.render(props.Layout, mergeBindings(defaults, props.Bindings))
+end
+
+return Module

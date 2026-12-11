@@ -1,0 +1,76 @@
+--!strict
+
+const RunService = game:GetService("RunService")
+
+const Vide = require("@game/ReplicatedStorage/Packages/vide")
+
+const source = Vide.source
+
+const FALLBACK_VIEWPORT = Vector2.new(1920, 1080)
+-- Designs are drawn for a 1080 pixel tall screen.
+const REFERENCE_HEIGHT = 1080
+-- A window's square main frame fills 80% of the screen height (UI rule 5).
+const WINDOW_HEIGHT_SHARE = 0.8
+const WINDOW_WIDTH_SHARE = 0.95
+-- Below this, HUD buttons get too small to press on a phone.
+const MINIMUM_PART_SCALE = 0.6
+const MAXIMUM_PART_SCALE = 3
+
+local Module = {}
+
+const viewport = source(FALLBACK_VIEWPORT)
+local viewportConnection: RBXScriptConnection? = nil
+
+local function refresh()
+	const camera = workspace.CurrentCamera
+	-- ViewportSize can read (1, 1) before the first frame.
+	if camera and camera.ViewportSize.X > 1 and camera.ViewportSize.Y > 1 then
+		viewport(camera.ViewportSize)
+	end
+end
+
+local function watchCamera()
+	if viewportConnection then
+		viewportConnection:Disconnect()
+	end
+	const camera = workspace.CurrentCamera
+	if camera then
+		viewportConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(refresh)
+	end
+	refresh()
+end
+
+--[[
+	The screen size in real pixels. Read it inside a binding to follow it.
+]]
+function Module.viewport(): Vector2
+	return viewport()
+end
+
+--[[
+	A binding for the UIScale of a window's main frame, so the square fills
+	80% of the screen height without running off a narrow screen.
+]]
+function Module.windowScale(designSize: number): () -> number
+	return function()
+		const size = viewport()
+		return math.min(size.Y * WINDOW_HEIGHT_SHARE, size.X * WINDOW_WIDTH_SHARE) / designSize
+	end
+end
+
+--[[
+	The UIScale for each part of a full-screen UI (the HUD, toasts, the
+	tutorial box), which is drawn for a 1080 pixel tall screen.
+]]
+function Module.partScale(): number
+	return math.clamp(viewport().Y / REFERENCE_HEIGHT, MINIMUM_PART_SCALE, MAXIMUM_PART_SCALE)
+end
+
+if RunService:IsRunning() then
+	watchCamera()
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
+else
+	refresh()
+end
+
+return Module
