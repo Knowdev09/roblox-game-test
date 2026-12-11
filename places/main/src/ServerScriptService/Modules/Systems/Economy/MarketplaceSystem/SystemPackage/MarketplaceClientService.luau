@@ -10,6 +10,7 @@ const MarketplaceSharedService = require("./MarketplaceSharedService")
 local Module = setmetatable({}, MarketplaceSharedService)
 
 local network: Networker.Client? = nil
+const prices: { [string]: number? } = {}
 
 local function getNetwork(): Networker.Client
 	if not network then
@@ -44,6 +45,31 @@ function Module:PromptProduct(key: string): boolean
 	end
 	MarketplaceService:PromptProductPurchase(Players.LocalPlayer, id)
 	return true
+end
+
+--[[
+	The Robux price of a pass or product, or nil when it isn't set up, isn't
+	for sale, or Roblox can't be reached. Remembered once known.
+]]
+function Module:GetPriceAsync(kind: "Pass" | "Product", key: string): number?
+	const cacheKey = `{kind}:{key}`
+	if prices[cacheKey] then
+		return prices[cacheKey]
+	end
+	const id = if kind == "Pass" then Module:GetPassId(key) else Module:GetProductId(key)
+	if not id then
+		return nil
+	end
+	-- GetProductInfo errors when Roblox's web API is down or throttled.
+	const ok, info = pcall(function()
+		return MarketplaceService:GetProductInfo(
+			id,
+			if kind == "Pass" then Enum.InfoType.GamePass else Enum.InfoType.Product
+		)
+	end)
+	const price = if ok and info then info.PriceInRobux else nil
+	prices[cacheKey] = price
+	return price
 end
 
 --[[

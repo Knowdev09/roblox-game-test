@@ -11,6 +11,7 @@ const Vide = require("@game/ReplicatedStorage/Packages/vide")
 const InterfaceClientService = require("../SystemPackage/InterfaceClientService")
 const InterfaceFormat = require("../SystemPackage/InterfaceFormat")
 const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
+const InterfaceScreen = require("../SystemPackage/InterfaceScreen")
 
 const CodesLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Codes")
 const ConfirmLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Confirm")
@@ -60,7 +61,10 @@ const HIDDEN_HUD_BUTTONS = { "Right/Titles" }
 -- Top center, just under the top bar: the bottom corners belong to the
 -- touch thumbstick and jump button.
 const CASH_ANCHOR = Vector2.new(0.5, 0)
-const CASH_POSITION = UDim2.new(0.5, 0, 0, 8)
+const CASH_GAP = 8
+-- The side columns end above this share of the screen height, where the
+-- touch thumbstick and jump button start on short (phone) screens.
+const COLUMN_BOTTOM_SHARE = 0.74
 
 const HUD_DISPLAY_ORDER = 0
 const WINDOW_DISPLAY_ORDER = 10
@@ -110,7 +114,12 @@ function Module.hud(cash: () -> number): Instance
 		},
 		-- The "!" shows only when a system has something new to point at.
 		["Left/Shop/Button/Badge"] = { Visible = false },
-		Cash = { AnchorPoint = CASH_ANCHOR, Position = CASH_POSITION },
+		Cash = {
+			AnchorPoint = CASH_ANCHOR,
+			Position = function()
+				return UDim2.new(0.5, 0, 0, InterfaceScreen.topbarHeight() + CASH_GAP)
+			end,
+		},
 		-- The columns keep their design height, so fewer buttons stay centered.
 		["Left/UIListLayout"] = { VerticalAlignment = Enum.VerticalAlignment.Center },
 		["Right/UIListLayout"] = { VerticalAlignment = Enum.VerticalAlignment.Center },
@@ -119,6 +128,21 @@ function Module.hud(cash: () -> number): Instance
 		bindings[path] = { Visible = false }
 	end
 	for column, names in HUD_BUTTONS do
+		const node = InterfaceLayout.find(HudLayout :: any, column) :: Node
+		const designPosition = node.Properties.Position :: UDim2
+		const halfHeight = (node.Properties.Size :: UDim2).Y.Offset / 2
+		bindings[column] = {
+			-- Centered, unless that runs under the top bar or into the thumbstick.
+			Position = function()
+				const height = InterfaceScreen.viewport().Y
+				const half = halfHeight * InterfaceScreen.partScale()
+				const center = math.max(
+					InterfaceScreen.topbarHeight() + half,
+					math.min(height / 2, height * COLUMN_BOTTOM_SHARE - half)
+				)
+				return UDim2.new(designPosition.X, UDim.new(0, center))
+			end,
+		}
 		for _, name in names do
 			bindings[`{column}/{name}/Button`] = {
 				Activated = function()

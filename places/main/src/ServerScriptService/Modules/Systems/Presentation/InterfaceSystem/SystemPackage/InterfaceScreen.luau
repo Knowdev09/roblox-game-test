@@ -1,5 +1,6 @@
 --!strict
 
+const GuiService = game:GetService("GuiService")
 const RunService = game:GetService("RunService")
 
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
@@ -13,12 +14,15 @@ const REFERENCE_HEIGHT = 1080
 const WINDOW_HEIGHT_SHARE = 0.8
 const WINDOW_WIDTH_SHARE = 0.95
 -- Below this, HUD buttons get too small to press on a phone.
-const MINIMUM_PART_SCALE = 0.6
+const MINIMUM_PART_SCALE = 0.55
+-- Roblox reserves this much at the top until the engine reports its own.
+const FALLBACK_TOPBAR_HEIGHT = 58
 const MAXIMUM_PART_SCALE = 3
 
 local Module = {}
 
 const viewport = source(FALLBACK_VIEWPORT)
+const topbarHeight = source(FALLBACK_TOPBAR_HEIGHT)
 local viewportConnection: RBXScriptConnection? = nil
 
 local function refresh()
@@ -45,6 +49,14 @@ end
 ]]
 function Module.viewport(): Vector2
 	return viewport()
+end
+
+--[[
+	The height of Roblox's top bar in real pixels, which can change. Read it
+	inside a binding to follow it.
+]]
+function Module.topbarHeight(): number
+	return topbarHeight()
 end
 
 --[[
@@ -77,6 +89,13 @@ end
 if RunService:IsRunning() then
 	watchCamera()
 	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
+	local function refreshTopbar()
+		if GuiService.TopbarInset.Height > 0 then
+			topbarHeight(GuiService.TopbarInset.Height)
+		end
+	end
+	refreshTopbar()
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(refreshTopbar)
 else
 	refresh()
 end

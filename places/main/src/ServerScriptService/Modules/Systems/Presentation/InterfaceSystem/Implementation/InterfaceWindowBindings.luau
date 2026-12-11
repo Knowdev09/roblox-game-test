@@ -33,6 +33,8 @@ const TitleClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Social/TitleSystem/SystemPackage/TitleClientService"
 )
 
+const TitlesLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Titles")
+
 const MarketplaceConfig = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/MarketplaceSystem/Implementation/MarketplaceConfig"
 )
@@ -102,6 +104,21 @@ for _, field in MIRRORED_FIELDS do
 end
 -- os.time, ticking every second, for countdowns.
 const now = source(os.time())
+-- Robux prices by "Pass:Key" or "Product:Key", filled in by connect().
+const prices = source({} :: { [string]: number })
+
+const PRICED_PASSES = { "VIP", "DoubleCash", "DoubleLuck", "Steal", "Masters" }
+const PRICED_PRODUCTS = {
+	"CashPotion15",
+	"CashPotion30",
+	"LuckPotion15",
+	"LuckPotion30",
+	"Cash5",
+	"Cash30",
+	"Cash120",
+	"StarterPack",
+	"OfflineEarnings2x",
+}
 
 local function field(name: string): any
 	return fields[name]()
@@ -109,6 +126,14 @@ end
 
 local function notify(kind: "Success" | "Error" | "Info", text: string)
 	InterfaceClientService:Notify(kind, text)
+end
+
+-- A price label's text: the Robux price once known, "..." until then.
+local function priceText(kind: "Pass" | "Product", key: string): () -> string
+	return function()
+		const price = prices()[`{kind}:{key}`]
+		return if price then tostring(price) else "..."
+	end
 end
 
 local function formatDuration(seconds: number): string
@@ -174,8 +199,31 @@ local function dailyRewards(layout: Node): Bindings
 		)
 	end
 
+	-- The Daily Rewards design has no waiting look for Claim, so it borrows
+	-- the gray button of the Titles design, stretched by its middle.
+	const claimNode = nodeAt(layout, "DailyRewards/Window/Claim/Button").Properties
+	const grayNode =
+		nodeAt(TitlesLayout, "Titles/Window/List/Title1/Background/Equip/Button").Properties
+	const graySize = grayNode.ImageRectSize :: Vector2
+	local function isWaiting(): boolean
+		return field("DailyReward") ~= nil and not claimState().CanClaim
+	end
+
 	const bindings: Bindings = {
 		["DailyRewards/Window/Claim/Button"] = {
+			Image = function()
+				return if isWaiting() then grayNode.Image else claimNode.Image
+			end,
+			ImageRectOffset = function()
+				return if isWaiting() then grayNode.ImageRectOffset else claimNode.ImageRectOffset
+			end,
+			ImageRectSize = function()
+				return if isWaiting() then graySize else claimNode.ImageRectSize
+			end,
+			ScaleType = function()
+				return if isWaiting() then Enum.ScaleType.Slice else Enum.ScaleType.Stretch
+			end,
+			SliceCenter = Rect.new(16, 16, graySize.X - 16, graySize.Y - 16),
 			Activated = function()
 				const day = DailyRewardClientService:ClaimAsync()
 				if day then
@@ -315,6 +363,11 @@ local function offlineEarnings(): Bindings
 		["OfflineEarnings/Window/Collect2x/Button"] = {
 			Activated = function()
 				promptProduct("OfflineEarnings2x")
+			end,
+		},
+		["OfflineEarnings/Window/Collect2x/Button/Label"] = {
+			Text = function()
+				return `2x  {priceText("Product", "OfflineEarnings2x")()}`
 			end,
 		},
 	}
@@ -475,9 +528,16 @@ local function shop(): Bindings
 	const list = "Shop/Window/List"
 	for _, potion in { "Cash", "Luck" } do
 		for _, minutes in { 15, 30 } do
-			bindings[`{list}/PotionRow/{potion}Potion/Background/Buy{minutes}/Button`] = {
+			const key = `{potion}Potion{minutes}`
+			const button = `{list}/PotionRow/{potion}Potion/Background/Buy{minutes}/Button`
+			bindings[button] = {
 				Activated = function()
-					promptProduct(`{potion}Potion{minutes}`)
+					promptProduct(key)
+				end,
+			}
+			bindings[`{button}/Label`] = {
+				Text = function()
+					return `{minutes}m  {priceText("Product", key)()}`
 				end,
 			}
 		end
@@ -495,6 +555,9 @@ local function shop(): Bindings
 				promptPass(pass)
 			end,
 		}
+		bindings[`{list}/{row}/{pass}/Background/Buy/Button/Label`] = {
+			Text = priceText("Pass", pass),
+		}
 		-- Gifting needs a player picker the design doesn't have yet.
 		bindings[`{list}/{row}/{pass}/Background/Gift/Button`] = {
 			Activated = function()
@@ -508,23 +571,42 @@ local function shop(): Bindings
 				promptProduct(bundle)
 			end,
 		}
+		bindings[`{list}/CashRow/{bundle}/Background/Buy/Button/Label`] = {
+			Text = priceText("Product", bundle),
+		}
 		-- shortcut: shows the minimum payout; show minutes of the player's
 		-- income once the factory replicates its income to the client.
 		bindings[`{list}/CashRow/{bundle}/Background/Amount`] = {
 			Text = InterfaceFormat.formatCash(MarketplaceConfig.CashBundles[bundle].MinimumCash),
 		}
 	end
+	const mastersCash = MarketplaceConfig.PassRewards.Masters[1]
+	if mastersCash then
+		bindings[`{list}/MastersRow/Masters/Background/Perk3`] = {
+			Text = `+{formatReward(mastersCash)} cash instantly`,
+		}
+	end
 	return bindings
 end
 
 local function starterPack(): Bindings
-	return {
+	const bindings: Bindings = {
 		["StarterPack/Window/Buy/Button"] = {
 			Activated = function()
 				promptProduct("StarterPack")
 			end,
 		},
+		["StarterPack/Window/Buy/Button/Label"] = { Text = priceText("Product", "StarterPack") },
 	}
+	-- The design has one label per reward kind.
+	for _, reward in MarketplaceConfig.StarterPack do
+		if reward.Kind == "Cash" then
+			bindings["StarterPack/Window/Cash/Label"] = { Text = `{formatReward(reward)} Cash` }
+		elseif reward.Kind == "Boost" then
+			bindings["StarterPack/Window/Potion/Label"] = { Text = formatReward(reward) }
+		end
+	end
+	return bindings
 end
 
 --[[
@@ -565,6 +647,16 @@ function Module.connect(data: any)
 			value(data[name]())
 		end)
 	end
+	task.spawn(function()
+		const loaded: { [string]: number } = {}
+		for _, key in PRICED_PASSES do
+			loaded[`Pass:{key}`] = MarketplaceClientService:GetPriceAsync("Pass", key) :: any
+		end
+		for _, key in PRICED_PRODUCTS do
+			loaded[`Product:{key}`] = MarketplaceClientService:GetPriceAsync("Product", key) :: any
+		end
+		prices(loaded)
+	end)
 	task.spawn(function()
 		while true do
 			task.wait(1)
