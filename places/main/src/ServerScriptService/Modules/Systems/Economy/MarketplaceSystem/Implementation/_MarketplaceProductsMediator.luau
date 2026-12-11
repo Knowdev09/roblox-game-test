@@ -35,13 +35,19 @@ function Module:Init()
 		end)
 	end
 
-	-- Bought potions are stored; the player drinks them from the Shop.
+	-- Bought potions are stored as doses, keyed by boost; the player uses
+	-- them from the Shop.
+	const doseSeconds = MarketplaceConfig.PotionDoseSeconds
 	for productKey, potion in MarketplaceConfig.Potions do
-		BoostServerService:RegisterPotion(productKey, potion.Boost, potion.Seconds)
+		BoostServerService:RegisterPotion(potion.Boost, potion.Boost, doseSeconds)
 		MarketplaceServerService:RegisterProductHandler(
 			productKey,
 			function(player: Player): boolean
-				return BoostServerService:AddPotion(player, productKey, 1)
+				return BoostServerService:AddPotion(
+					player,
+					potion.Boost,
+					math.max(potion.Seconds // doseSeconds, 1)
+				)
 			end
 		)
 	end

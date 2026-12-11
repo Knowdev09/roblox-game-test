@@ -24,7 +24,10 @@ const isLoadingShown = source(true)
 
 function Module:Start()
 	InterfaceClientService:MountScreen(function()
-		return InterfaceScreens.hud(cash, boosts)
+		return InterfaceScreens.hud(cash)
+	end)
+	InterfaceClientService:MountScreen(function()
+		return InterfaceScreens.boosts(boosts)
 	end)
 	for _, name in InterfaceScreens.WindowNames do
 		InterfaceClientService:MountScreen(function()

@@ -7,10 +7,17 @@ const Networker = require("@game/ReplicatedStorage/Packages/Networker")
 
 const MarketplaceSharedService = require("./MarketplaceSharedService")
 
+export type ProductInfo = {
+	Name: string,
+	-- An image id, or nil when the item has no icon.
+	Icon: string?,
+	Price: number?,
+}
+
 local Module = setmetatable({}, MarketplaceSharedService)
 
 local network: Networker.Client? = nil
-const prices: { [string]: number? } = {}
+const infos: { [string]: ProductInfo } = {}
 
 local function getNetwork(): Networker.Client
 	if not network then
@@ -48,13 +55,13 @@ function Module:PromptProduct(key: string): boolean
 end
 
 --[[
-	The Robux price of a pass or product, or nil when it isn't set up, isn't
-	for sale, or Roblox can't be reached. Remembered once known.
+	A pass's or product's name, icon and Robux price as Roblox lists them, or
+	nil when it isn't set up or Roblox can't be reached. Remembered once known.
 ]]
-function Module:GetPriceAsync(kind: "Pass" | "Product", key: string): number?
+function Module:GetInfoAsync(kind: "Pass" | "Product", key: string): ProductInfo?
 	const cacheKey = `{kind}:{key}`
-	if prices[cacheKey] then
-		return prices[cacheKey]
+	if infos[cacheKey] then
+		return infos[cacheKey]
 	end
 	const id = if kind == "Pass" then Module:GetPassId(key) else Module:GetProductId(key)
 	if not id then
@@ -67,9 +74,26 @@ function Module:GetPriceAsync(kind: "Pass" | "Product", key: string): number?
 			if kind == "Pass" then Enum.InfoType.GamePass else Enum.InfoType.Product
 		)
 	end)
-	const price = if ok and info then info.PriceInRobux else nil
-	prices[cacheKey] = price
-	return price
+	if not ok or not info then
+		return nil
+	end
+	const iconId = info.IconImageAssetId
+	const result: ProductInfo = {
+		Name = info.Name,
+		Icon = if iconId and iconId ~= 0 then `rbxassetid://{iconId}` else nil,
+		Price = info.PriceInRobux,
+	}
+	infos[cacheKey] = result
+	return result
+end
+
+--[[
+	The Robux price of a pass or product, or nil when it isn't set up, isn't
+	for sale, or Roblox can't be reached.
+]]
+function Module:GetPriceAsync(kind: "Pass" | "Product", key: string): number?
+	const info = Module:GetInfoAsync(kind, key)
+	return if info then info.Price else nil
 end
 
 --[[

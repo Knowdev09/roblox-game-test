@@ -13,6 +13,7 @@ type Config = {
 	PassGifts: { [string]: string },
 	PassRewards: { [string]: { Reward } },
 	Potions: { [string]: { Boost: string, Seconds: number } },
+	PotionDoseSeconds: number,
 	CashBundles: { [string]: { Minutes: number, MinimumCash: number } },
 	StarterPack: { Reward },
 }
@@ -69,6 +70,10 @@ const CONFIG: Config = {
 		LuckPotion15 = { Boost = "Luck", Seconds = 15 * 60 },
 		LuckPotion30 = { Boost = "Luck", Seconds = 30 * 60 },
 	},
+
+	-- Bought potions are stored as doses of this long, used one at a time
+	-- from the Shop: a 30 minute potion is two doses.
+	PotionDoseSeconds = 15 * 60,
 
 	-- Cash bundle product key to the minutes of income it gives. A player
 	-- with little income gets at least MinimumCash.

@@ -52,7 +52,10 @@ return function(target: Frame)
 	container.Parent = target
 
 	const destroy = root(function()
-		const screens = { InterfaceScreens.hud(source(SAMPLE_CASH), source(SAMPLE_BOOSTS)) }
+		const screens = {
+			InterfaceScreens.hud(source(SAMPLE_CASH)),
+			InterfaceScreens.boosts(source(SAMPLE_BOOSTS)),
+		}
 		for _, name in InterfaceScreens.WindowNames do
 			table.insert(screens, InterfaceScreens.window(name))
 		end

@@ -6,6 +6,7 @@
 	build the same screens with sample values.
 ]]
 
+const RunService = game:GetService("RunService")
 const UserInputService = game:GetService("UserInputService")
 
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
@@ -15,11 +16,13 @@ const InterfaceFormat = require("../SystemPackage/InterfaceFormat")
 const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
 const InterfaceScreen = require("../SystemPackage/InterfaceScreen")
 
+const BoostsLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Boosts")
 const CodesLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Codes")
 const ConfirmLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Confirm")
 const DailyRewardsLayout =
 	require("@game/ServerScriptService/Modules/InterfaceLayouts/DailyRewards")
 const FloorsLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Floors")
+const GiftPickerLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/GiftPicker")
 const GroupRewardLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/GroupReward")
 const HudLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/HUD")
 const IndexLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Index")
@@ -30,13 +33,10 @@ const OfflineEarningsLayout =
 	require("@game/ServerScriptService/Modules/InterfaceLayouts/OfflineEarnings")
 const RebirthLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Rebirth")
 const SettingsLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Settings")
+const ThankYouLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/ThankYou")
 const ShopLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Shop")
 const StarterPackLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/StarterPack")
 const TitlesLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Titles")
-
-const BoostConfig = require(
-	"@game/ServerScriptService/Modules/Systems/Economy/BoostSystem/Implementation/BoostConfig"
-)
 
 const cleanup = Vide.cleanup
 const create = Vide.create
@@ -51,6 +51,8 @@ const WINDOWS: { [string]: Node } = {
 	Codes = CodesLayout :: any,
 	DailyRewards = DailyRewardsLayout :: any,
 	Floors = FloorsLayout :: any,
+	-- Its player rows are built from the first sample row at runtime.
+	GiftPicker = InterfaceLayout.withoutItems(GiftPickerLayout :: any, "GiftPicker/Window/Players"),
 	GroupReward = GroupRewardLayout :: any,
 	Index = IndexLayout :: any,
 	OfflineEarnings = OfflineEarningsLayout :: any,
@@ -82,28 +84,22 @@ const TOAST_SPRING_DAMPING = 0.65
 const TOAST_SLIDE_OFFSET = 60
 const TOAST_START_SCALE = 0.7
 
--- Running boosts, shown bottom right; on touch, left of the right column
--- instead, clear of the jump button.
-const BOOSTS = { "Cash", "Luck" }
-const BOOST_ICONS: { [string]: string } = {
-	Cash = "Shop/Window/List/PotionRow/CashPotion/Background/Icon",
-	Luck = "Shop/Window/List/PotionRow/LuckPotion/Background/Icon",
+-- On touch the boosts sit left of the right column, clear of the jump
+-- button; elsewhere they keep the design's bottom-right corner.
+const BOOSTS_GAP = 12
+const BOOST_LIST = "Boosts"
+-- Boost key to its row in the Boosts design.
+const BOOST_ROWS: { [string]: string } = {
+	Cash = "CashBoost",
+	Luck = "LuckBoost",
 }
-const BOOST_PILL_SIZE = Vector2.new(210, 64)
-const BOOSTS_MARGIN = 16
-const BOOSTS_GAP = 8
-const BOOST_FONT = Font.new(
-	"rbxasset://fonts/families/GothamSSm.json",
-	Enum.FontWeight.Heavy,
-	Enum.FontStyle.Normal
-)
+-- Degrees a second the rays behind the thank-you icon turn.
+const RAYS_SPEED = 30
 
 const HUD_DISPLAY_ORDER = 0
 const WINDOW_DISPLAY_ORDER = 10
 const CONFIRM_DISPLAY_ORDER = 20
 const THANKS_DISPLAY_ORDER = 25
--- Keeps the centered title clear of the close button.
-const THANKS_TITLE_INSET = 60
 const NOTIFICATIONS_DISPLAY_ORDER = 30
 const LOADING_DISPLAY_ORDER = 40
 
@@ -132,102 +128,6 @@ local function formatTimeLeft(seconds: number): string
 	return string.format("%d:%02d", whole // 60, whole % 60)
 end
 
-local function boostPill(key: string, order: number, secondsLeft: () -> number): Instance
-	const icon = (InterfaceLayout.find(ShopLayout :: any, BOOST_ICONS[key]) :: Node).Properties
-	return create("Frame")({
-		Name = key,
-		BackgroundColor3 = Color3.fromRGB(24, 28, 42),
-		BackgroundTransparency = 0.2,
-		LayoutOrder = order,
-		Size = UDim2.fromOffset(BOOST_PILL_SIZE.X, BOOST_PILL_SIZE.Y),
-		Visible = function()
-			return secondsLeft() > 0
-		end,
-
-		create("UICorner")({ CornerRadius = UDim.new(0, 14) }),
-		create("UIStroke")({ Thickness = 2.5 }),
-		create("ImageLabel")({
-			BackgroundTransparency = 1,
-			Image = icon.Image,
-			ImageRectOffset = icon.ImageRectOffset,
-			ImageRectSize = icon.ImageRectSize,
-			Position = UDim2.fromOffset(6, 4),
-			Size = UDim2.fromOffset(56, 56),
-		}),
-		create("TextLabel")({
-			BackgroundTransparency = 1,
-			FontFace = BOOST_FONT,
-			Position = UDim2.fromOffset(66, 6),
-			Size = UDim2.fromOffset(138, 26),
-			Text = `{BoostConfig[key] or 2}x {key}`,
-			TextColor3 = Color3.new(1, 1, 1),
-			TextSize = 22,
-
-			create("UIStroke")({ Thickness = 2 }),
-		}),
-		create("TextLabel")({
-			BackgroundTransparency = 1,
-			FontFace = BOOST_FONT,
-			Position = UDim2.fromOffset(66, 32),
-			Size = UDim2.fromOffset(138, 26),
-			Text = function()
-				return formatTimeLeft(secondsLeft())
-			end,
-			TextColor3 = Color3.fromRGB(255, 226, 110),
-			TextSize = 20,
-
-			create("UIStroke")({ Thickness = 2 }),
-		}),
-	})
-end
-
-local function boostsDisplay(boosts: () -> { [string]: number }): Instance
-	const preferredInput = source(UserInputService.PreferredInput)
-	cleanup(UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
-		preferredInput(UserInputService.PreferredInput)
-	end))
-	const rightColumn = (InterfaceLayout.find(HudLayout :: any, "Right") :: Node).Properties
-	const rightColumnEdge = -(rightColumn.Position :: UDim2).X.Offset
-	const rightColumnWidth = (rightColumn.Size :: UDim2).X.Offset
-
-	const pills = {}
-	for order, key in BOOSTS do
-		table.insert(
-			pills,
-			boostPill(key, order, function()
-				return boosts()[key] or 0
-			end)
-		)
-	end
-
-	return create("Frame")({
-		Name = "Boosts",
-		AnchorPoint = Vector2.new(1, 1),
-		BackgroundTransparency = 1,
-		Position = function()
-			if preferredInput() == Enum.PreferredInput.Touch then
-				const scale = InterfaceScreen.partScale()
-				return UDim2.new(
-					1,
-					-(rightColumnEdge + (rightColumnWidth + BOOSTS_GAP) * scale),
-					0,
-					InterfaceScreen.viewport().Y * COLUMN_BOTTOM_SHARE
-				)
-			end
-			return UDim2.new(1, -BOOSTS_MARGIN, 1, -BOOSTS_MARGIN)
-		end,
-		Size = UDim2.fromOffset(BOOST_PILL_SIZE.X, (BOOST_PILL_SIZE.Y + BOOSTS_GAP) * #BOOSTS),
-
-		create("UIScale")({ Scale = InterfaceScreen.partScale }),
-		create("UIListLayout")({
-			HorizontalAlignment = Enum.HorizontalAlignment.Right,
-			Padding = UDim.new(0, BOOSTS_GAP),
-			VerticalAlignment = Enum.VerticalAlignment.Bottom,
-		}),
-		pills,
-	})
-end
-
 export type LoadingProps = {
 	IsLoaded: () -> boolean,
 	IsShown: () -> boolean,
@@ -235,12 +135,10 @@ export type LoadingProps = {
 }
 
 --[[
-	The HUD: window buttons, the cash plate showing cash(), and the running
-	boosts with their seconds left.
+	The HUD: window buttons and the cash plate, showing cash().
 ]]
-function Module.hud(cash: () -> number, boosts: () -> { [string]: number }): Instance
+function Module.hud(cash: () -> number): Instance
 	const bindings: InterfaceLayout.Bindings = {
-		[""] = { boostsDisplay(boosts) },
 		["Cash/Amount"] = {
 			Text = function()
 				return InterfaceFormat.formatCash(cash())
@@ -337,54 +235,161 @@ function Module.confirm(): Instance
 end
 
 --[[
-	The thank-you popup for InterfaceClientService:ShowThanks. It reuses the
-	Confirm design with one centered button.
+	The running boosts and their time left, bottom right. boosts() holds the
+	seconds left by boost key.
+]]
+function Module.boosts(boosts: () -> { [string]: number }): Instance
+	const preferredInput = source(UserInputService.PreferredInput)
+	cleanup(UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+		preferredInput(UserInputService.PreferredInput)
+	end))
+	const list = (InterfaceLayout.find(BoostsLayout :: any, BOOST_LIST) :: Node).Properties
+	const designPosition = list.Position :: UDim2
+	const rightColumn = (InterfaceLayout.find(HudLayout :: any, "Right") :: Node).Properties
+	const rightColumnEdge = -(rightColumn.Position :: UDim2).X.Offset
+	const rightColumnWidth = (rightColumn.Size :: UDim2).X.Offset
+
+	const bindings: InterfaceLayout.Bindings = {
+		[BOOST_LIST] = {
+			Position = function()
+				if preferredInput() ~= Enum.PreferredInput.Touch then
+					return designPosition
+				end
+				const scale = InterfaceScreen.partScale()
+				return UDim2.new(
+					1,
+					-(rightColumnEdge + (rightColumnWidth + BOOSTS_GAP) * scale),
+					0,
+					InterfaceScreen.viewport().Y * COLUMN_BOTTOM_SHARE
+				)
+			end,
+			create("UIScale")({ Scale = InterfaceScreen.partScale }),
+		},
+		-- One running boost sits in the bottom row, nearest the corner.
+		[`{BOOST_LIST}/UIListLayout`] = { VerticalAlignment = Enum.VerticalAlignment.Bottom },
+	}
+	for key, row in BOOST_ROWS do
+		local function secondsLeft(): number
+			return boosts()[key] or 0
+		end
+		bindings[`{BOOST_LIST}/{row}`] = {
+			Visible = function()
+				return secondsLeft() > 0
+			end,
+		}
+		bindings[`{BOOST_LIST}/{row}/Background/Time`] = {
+			Text = function()
+				return formatTimeLeft(secondsLeft())
+			end,
+		}
+	end
+
+	return InterfaceLayout.screen({
+		Layout = BoostsLayout :: any,
+		Bindings = bindings,
+		DisplayOrder = HUD_DISPLAY_ORDER,
+	})
+end
+
+--[[
+	Renames the second child called name under the node at path, so a
+	binding can reach it: the Thank You design reuses Icon and Close.
+]]
+local function renameSecond(layout: Node, path: string, name: string, newName: string): Node
+	const copy = table.clone(layout)
+	local current = copy
+	for part in string.gmatch(path, "[^/]+") do
+		current.Children = table.clone(current.Children)
+		for index, child in current.Children do
+			if child.Name == part then
+				const childCopy = table.clone(child)
+				current.Children[index] = childCopy
+				current = childCopy
+				break
+			end
+		end
+	end
+	current.Children = table.clone(current.Children)
+	local seen = 0
+	for index, child in current.Children do
+		if child.Name == name then
+			seen += 1
+			if seen == 2 then
+				const renamed = table.clone(child)
+				renamed.Name = newName
+				current.Children[index] = renamed
+			end
+		end
+	end
+	return copy
+end
+
+--[[
+	The thank-you popup for InterfaceClientService:ShowThanks: the item's
+	icon, its name and what it gave.
 ]]
 function Module.thanks(): Instance
+	local layout = renameSecond(ThankYouLayout :: any, "ThankYou/Window", "Icon", "ItemIcon")
+	layout = renameSecond(layout, "ThankYou/Window", "Close", "Done")
+	const designIcon = (InterfaceLayout.find(layout, "ThankYou/Window/ItemIcon") :: Node).Properties
+
 	local function close()
 		InterfaceClientService:CloseThanks()
 	end
-	const yes = (InterfaceLayout.find(ConfirmLayout :: any, "Confirm/Window/Yes") :: Node).Properties
-	const window = (InterfaceLayout.find(ConfirmLayout :: any, "Confirm/Window") :: Node).Properties
-	const yesSize = yes.Size :: UDim2
-	const windowWidth = (window.Size :: UDim2).X.Offset
+	local function current(): InterfaceClientService.Thanks?
+		return InterfaceClientService:GetThanks()
+	end
 
-	const gui = InterfaceLayout.window({
-		Layout = ConfirmLayout :: any,
+	const rayAngle = source(0)
+	cleanup(RunService.Heartbeat:Connect(function(deltaTime: number)
+		if current() then
+			rayAngle((rayAngle() + RAYS_SPEED * deltaTime) % 360)
+		end
+	end))
+
+	return InterfaceLayout.window({
+		Layout = layout,
 		IsOpen = function()
-			return InterfaceClientService:GetThanks() ~= nil
+			return current() ~= nil
 		end,
 		Close = close,
 		DisplayOrder = THANKS_DISPLAY_ORDER,
 		Bindings = {
-			-- The design's icon is a warning sign, wrong for a thank-you.
-			["Confirm/Window/Icon"] = { Visible = false },
-			["Confirm/Window/Title"] = {
-				Position = UDim2.fromOffset(THANKS_TITLE_INSET, 15),
-				Size = UDim2.fromOffset(windowWidth - 2 * THANKS_TITLE_INSET, 37),
-				Text = "Thank you!",
-			},
-			["Confirm/Window/Message"] = {
-				TextWrapped = true,
-				Text = function()
-					return InterfaceClientService:GetThanks() or ""
+			["ThankYou/Window/Rays"] = { Rotation = rayAngle },
+			["ThankYou/Window/ItemIcon"] = {
+				-- A product's own icon is a full image, not an atlas piece.
+				Image = function()
+					const purchase = current()
+					return if purchase and purchase.Icon then purchase.Icon else designIcon.Image
+				end,
+				ImageRectOffset = function()
+					const purchase = current()
+					return if purchase and purchase.Icon
+						then Vector2.zero
+						else designIcon.ImageRectOffset
+				end,
+				ImageRectSize = function()
+					const purchase = current()
+					return if purchase and purchase.Icon
+						then Vector2.zero
+						else designIcon.ImageRectSize
 				end,
 			},
-			["Confirm/Window/Yes"] = {
-				Position = UDim2.new(
-					0,
-					(windowWidth - yesSize.X.Offset) / 2,
-					(yes.Position :: UDim2).Y.Scale,
-					(yes.Position :: UDim2).Y.Offset
-				),
+			["ThankYou/Window/ItemName"] = {
+				Text = function()
+					const purchase = current()
+					return if purchase then purchase.ItemName else ""
+				end,
 			},
-			["Confirm/Window/Yes/Button"] = { Activated = close },
-			["Confirm/Window/Yes/Button/Label"] = { Text = "Awesome!" },
-			["Confirm/Window/No"] = { Visible = false },
+			["ThankYou/Window/Gave"] = {
+				Text = function()
+					const purchase = current()
+					return if purchase then purchase.Gave else ""
+				end,
+			},
+			["ThankYou/Window/Done/Button"] = { Activated = close },
 		},
 	})
-	gui.Name = "ThanksUI"
-	return gui
 end
 
 --[[

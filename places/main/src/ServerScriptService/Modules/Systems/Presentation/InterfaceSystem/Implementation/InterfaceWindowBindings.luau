@@ -6,6 +6,8 @@
 	connect() hands over the player's data.
 ]]
 
+const Players = game:GetService("Players")
+
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
 const BoostClientService = require(
@@ -36,6 +38,8 @@ const TitleClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Social/TitleSystem/SystemPackage/TitleClientService"
 )
 
+const GiftPickerLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/GiftPicker")
+const ShopLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Shop")
 const TitlesLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Titles")
 
 const MarketplaceConfig = require(
@@ -62,7 +66,10 @@ const TitleSharedService = require(
 )
 
 const changed = Vide.changed
+const cleanup = Vide.cleanup
+const create = Vide.create
 const source = Vide.source
+const values = Vide.values
 
 -- Data fields the windows show, mirrored into sources by connect().
 const MIRRORED_FIELDS = {
@@ -83,18 +90,9 @@ const TITLE_ROWS = 5
 -- Height of the dark lip at the bottom of the gray button art.
 const FLOOR_BUTTON_LIP = 8
 const TYCOON_ROW_TINT = Color3.fromRGB(255, 214, 60)
--- The potion cards shrink their icon and text to fit a Use button under
--- each Buy button.
-const POTION_CARD_PARTS: { [string]: { Position: UDim2, Size: UDim2 } } = {
-	Icon = { Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(60, 60) },
-	Title = { Position = UDim2.fromOffset(78, 12), Size = UDim2.fromOffset(206, 26) },
-	Desc = { Position = UDim2.fromOffset(78, 40), Size = UDim2.fromOffset(206, 24) },
-	Buy15 = { Position = UDim2.fromOffset(10, 72), Size = UDim2.fromOffset(130, 44) },
-	Buy30 = { Position = UDim2.fromOffset(150, 72), Size = UDim2.fromOffset(130, 44) },
-}
-const POTION_USE_TOP = 120
-const POTION_USE_SIZE = UDim2.fromOffset(130, 40)
-const POTION_USE_TEXT_SIZE = 18
+const POTION_DOSE_MINUTES = MarketplaceConfig.PotionDoseSeconds // 60
+-- Packs need the brainrot system; their buttons say so until then.
+const PACKS = { "LuckyPack", "GoldPack", "MegaPack" }
 const DAILY_DAYS = 7
 
 const CODE_MESSAGES = {
@@ -127,6 +125,8 @@ end
 const now = source(os.time())
 -- Robux prices by "Pass:Key" or "Product:Key", filled in by connect().
 const prices = source({} :: { [string]: number })
+-- The pass the gift picker gives.
+const giftPass = source("VIP")
 
 const PRICED_PASSES = { "VIP", "DoubleCash", "DoubleLuck", "Steal", "Masters" }
 const PRICED_PRODUCTS = {
@@ -139,6 +139,20 @@ const PRICED_PRODUCTS = {
 	"Cash120",
 	"StarterPack",
 	"OfflineEarnings2x",
+	"GiftVIP",
+	"GiftDoubleCash",
+	"GiftDoubleLuck",
+	"GiftMasters",
+	"GiftSteal",
+}
+-- Where each pass's card sits in the Shop design, for the gift picker's
+-- header.
+const PASS_CARDS: { [string]: string } = {
+	VIP = "Shop/Window/List/PassRow1/VIP/Background",
+	DoubleCash = "Shop/Window/List/PassRow1/DoubleCash/Background",
+	DoubleLuck = "Shop/Window/List/PassRow2/DoubleLuck/Background",
+	Steal = "Shop/Window/List/PassRow2/Steal/Background",
+	Masters = "Shop/Window/List/MastersRow/Masters/Background",
 }
 
 local function field(name: string): any
@@ -191,7 +205,9 @@ local function bindRobuxButton(
 	buttonPath: string,
 	text: () -> string
 )
-	bindings[`{buttonPath}/Icon`] = { Visible = false }
+	if InterfaceLayout.find(layout, `{buttonPath}/Icon`) then
+		bindings[`{buttonPath}/Icon`] = { Visible = false }
+	end
 	const box = faceBox(layout, (string.gsub(buttonPath, "/Button$", "")))
 	bindings[`{buttonPath}/Label`] = {
 		Position = box.Position,
@@ -482,8 +498,8 @@ local function settings(layout: Node): Bindings
 	const offRect = rectOf(layout, `{list}/LowGraphics/Background/Toggle/Button`)
 	for _, key in SETTING_KEYS do
 		local function isOn(): boolean
-			const values = field("Settings")
-			return values ~= nil and values[key] == true
+			const settingValues = field("Settings")
+			return settingValues ~= nil and settingValues[key] == true
 		end
 		const path = `Settings/Window/List/{key}/Background/Toggle/Button`
 		bindings[path] = {
@@ -582,56 +598,6 @@ local function titles(layout: Node): Bindings
 end
 
 --[[
-	A Use button for a stored potion, under its Buy button. It borrows the
-	Titles design's Equip button: colored while the player has one, gray
-	when none are left.
-]]
-local function potionUseButton(key: string, potion: string, minutes: number, x: number): Instance
-	const equipPath = "Titles/Window/List/Title2/Background/Equip"
-	const holder = table.clone(nodeAt(TitlesLayout, equipPath))
-	holder.Name = `Use{minutes}`
-	holder.Properties = table.clone(holder.Properties)
-	holder.Properties.Position = UDim2.fromOffset(x, POTION_USE_TOP)
-	holder.Properties.Size = POTION_USE_SIZE
-	const readyRect = rectOf(TitlesLayout, `{equipPath}/Button`)
-	const emptyRect = rectOf(TitlesLayout, "Titles/Window/List/Title1/Background/Equip/Button")
-	const artSize = nodeAt(TitlesLayout, `{equipPath}/Button`).Properties.ImageRectSize :: Vector2
-	const useBox = faceBox(TitlesLayout, equipPath)
-
-	local function count(): number
-		const potions = field("Potions")
-		return if potions then potions[key] or 0 else 0
-	end
-
-	return InterfaceLayout.render(holder, {
-		Button = {
-			Activated = function()
-				if count() < 1 then
-					notify("Info", "Buy a potion first, then use it here")
-				elseif BoostClientService:UsePotionAsync(key) then
-					notify("Success", `2x {potion} for {minutes} more minutes!`)
-				else
-					notify("Error", "Couldn't use the potion, try again")
-				end
-			end,
-			ImageRectOffset = function()
-				return if count() > 0 then readyRect else emptyRect
-			end,
-			ScaleType = Enum.ScaleType.Slice,
-			SliceCenter = Rect.new(16, 16, artSize.X - 16, artSize.Y - 16),
-		},
-		["Button/Label"] = {
-			Position = useBox.Position,
-			Size = useBox.Size,
-			Text = function()
-				return `Use ({count()})`
-			end,
-			TextSize = POTION_USE_TEXT_SIZE,
-		},
-	})
-end
-
---[[
 	The export cut Floor4 short (50 of 76 px), with half its locked button.
 	It takes Floor3's row size and art, and the Titles design's gray button,
 	stretched by its middle, with the lock icon centered on it.
@@ -671,16 +637,202 @@ local function floors(layout: Node): Bindings
 	}
 end
 
+local function giftProductFor(pass: string): string?
+	for giftKey, giftedPass in MarketplaceConfig.PassGifts do
+		if giftedPass == pass then
+			return giftKey
+		end
+	end
+	return nil
+end
+
+--[[
+	Picks who gets the pass giftPass() names: every other player in the
+	server, filtered by the search box. A player who already owns the pass
+	shows Owns it, on the design's gray button. The X goes back to the Shop.
+]]
+local function giftPicker(): Bindings
+	const window = "GiftPicker/Window"
+	const rows = `{window}/Players`
+	const rowNode = nodeAt(GiftPickerLayout, `{rows}/Player1`)
+	const giftButton = nodeAt(GiftPickerLayout, `{rows}/Player1/Background/Gift/Button`)
+	const ownedButton = nodeAt(GiftPickerLayout, `{rows}/Player3/Background/Gift/Button`)
+	const giftLabel = nodeAt(GiftPickerLayout, `{rows}/Player1/Background/Gift/Button/Label`)
+	const ownedLabel = nodeAt(GiftPickerLayout, `{rows}/Player3/Background/Gift/Button/Label`)
+
+	const search = source("")
+	const others = source({} :: { Player })
+	-- Bumped when any player's attributes change, so ownership re-reads.
+	const attributesVersion = source(0)
+	local function refresh()
+		const list = {}
+		for _, player in Players:GetPlayers() do
+			if player ~= Players.LocalPlayer then
+				table.insert(list, player)
+			end
+		end
+		others(list)
+	end
+	local function watch(player: Player)
+		cleanup(player.AttributeChanged:Connect(function()
+			attributesVersion(attributesVersion() + 1)
+		end))
+	end
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
+	cleanup(Players.PlayerAdded:Connect(function(player: Player)
+		watch(player)
+		refresh()
+	end))
+	cleanup(Players.PlayerRemoving:Connect(function()
+		task.defer(refresh)
+	end))
+	refresh()
+
+	local function shown(): { Player }
+		const query = string.lower(search())
+		const list = {}
+		for _, player in others() do
+			if
+				query == ""
+				or string.find(string.lower(player.DisplayName), query, 1, true)
+				or string.find(string.lower(player.Name), query, 1, true)
+			then
+				table.insert(list, player)
+			end
+		end
+		return list
+	end
+
+	local function owns(player: Player): boolean
+		attributesVersion()
+		const attribute = MarketplaceClientService.PASS_ATTRIBUTE_PREFIX .. giftPass()
+		return player:GetAttribute(attribute) == true
+	end
+
+	const playerRows = values(shown, function(player: Player, index: () -> number)
+		return InterfaceLayout.render(rowNode, {
+			[""] = { Name = player.Name, LayoutOrder = index },
+			["Background/Avatar"] = {
+				Image = `rbxthumb://type=AvatarHeadShot&id={player.UserId}&w=150&h=150`,
+			},
+			["Background/DisplayName"] = { Text = player.DisplayName },
+			["Background/Username"] = { Text = `@{player.Name}` },
+			["Background/Gift/Button"] = {
+				Activated = function()
+					const giftKey = giftProductFor(giftPass())
+					if owns(player) then
+						notify("Info", `{player.DisplayName} already owns this`)
+					elseif
+						not giftKey or not MarketplaceClientService:PromptGiftAsync(giftKey, player)
+					then
+						notify("Error", "Couldn't start the gift, try again")
+					end
+				end,
+				ImageRectOffset = function()
+					return if owns(player)
+						then ownedButton.Properties.ImageRectOffset
+						else giftButton.Properties.ImageRectOffset
+				end,
+			},
+			["Background/Gift/Button/Icon"] = {
+				Visible = function()
+					return not owns(player)
+				end,
+			},
+			["Background/Gift/Button/Label"] = {
+				Position = function()
+					return if owns(player)
+						then ownedLabel.Properties.Position
+						else giftLabel.Properties.Position
+				end,
+				Size = function()
+					return if owns(player)
+						then ownedLabel.Properties.Size
+						else giftLabel.Properties.Size
+				end,
+				Text = function()
+					return if owns(player) then "Owns it" else "Gift"
+				end,
+			},
+		})
+	end)
+
+	local function card(part: string): { [string]: any }
+		return nodeAt(ShopLayout, `{PASS_CARDS[giftPass()] or PASS_CARDS.VIP}/{part}`).Properties
+	end
+
+	return {
+		[`{window}/Close/Button`] = {
+			Activated = function()
+				InterfaceClientService:OpenWindow("Shop")
+			end,
+		},
+		[`{window}/Item/Icon`] = {
+			Image = function()
+				return card("Icon").Image
+			end,
+			ImageRectOffset = function()
+				return card("Icon").ImageRectOffset
+			end,
+			ImageRectSize = function()
+				return card("Icon").ImageRectSize
+			end,
+		},
+		[`{window}/Item/ItemName`] = {
+			Text = function()
+				return card("Title").Text
+			end,
+		},
+		[`{window}/Item/Price`] = {
+			Text = function()
+				const giftKey = giftProductFor(giftPass())
+				return if giftKey then priceText("Product", giftKey)() else ""
+			end,
+		},
+		[`{window}/Search/TextBox`] = {
+			changed("Text", function(text: string)
+				search(text)
+			end),
+		},
+		[rows] = {
+			playerRows,
+			-- An empty list keeps its frame and says how to fill it.
+			create("TextLabel")({
+				Name = "Empty",
+				BackgroundTransparency = 1,
+				FontFace = giftLabel.Properties.FontFace,
+				LayoutOrder = 0,
+				Size = UDim2.new(1, 0, 0, 60),
+				Text = function()
+					return if #others() == 0
+						then "Nobody else is here yet. Invite a friend!"
+						else "No player by that name"
+				end,
+				TextColor3 = Color3.fromRGB(215, 220, 230),
+				TextSize = 20,
+				TextWrapped = true,
+				Visible = function()
+					return #shown() == 0
+				end,
+
+				create("UIStroke")({ Thickness = 2 }),
+			}),
+		},
+	}
+end
+
 local function shop(layout: Node): Bindings
 	const bindings: Bindings = {}
 	const list = "Shop/Window/List"
+	-- The design draws the Cash card's Use button ready and the Luck card's
+	-- empty.
+	const useReadyRect = rectOf(layout, `{list}/PotionRow/CashPotion/Background/Use/Button`)
+	const useEmptyRect = rectOf(layout, `{list}/PotionRow/LuckPotion/Background/Use/Button`)
 	for _, potion in { "Cash", "Luck" } do
 		const card = `{list}/PotionRow/{potion}Potion/Background`
-		for part, placement in POTION_CARD_PARTS do
-			bindings[`{card}/{part}`] = table.clone(placement)
-		end
-		const useButtons = {}
-		for column, minutes in { 15, 30 } do
+		for _, minutes in { 15, 30 } do
 			const key = `{potion}Potion{minutes}`
 			const button = `{card}/Buy{minutes}/Button`
 			bindings[button] = {
@@ -691,11 +843,34 @@ local function shop(layout: Node): Bindings
 			bindRobuxButton(bindings, layout, button, function()
 				return `{minutes}m  {priceText("Product", key)()}`
 			end)
-			const x = (POTION_CARD_PARTS[`Buy{minutes}`].Position :: UDim2).X.Offset
-			useButtons[column] = potionUseButton(key, potion, minutes, x)
 		end
-		-- Number keys add children.
-		bindings[card] = useButtons
+
+		local function doses(): number
+			const potions = field("Potions")
+			return if potions then potions[potion] or 0 else 0
+		end
+		bindings[`{card}/Use/Button`] = {
+			Activated = function()
+				if doses() < 1 then
+					notify("Info", "Buy a potion first, then use it here")
+				elseif BoostClientService:UsePotionAsync(potion) then
+					notify("Success", `2x {potion} for {POTION_DOSE_MINUTES} more minutes!`)
+				else
+					notify("Error", "Couldn't use the potion, try again")
+				end
+			end,
+			ImageRectOffset = function()
+				return if doses() > 0 then useReadyRect else useEmptyRect
+			end,
+		}
+		const useBox = faceBox(layout, `{card}/Use`)
+		bindings[`{card}/Use/Button/Label`] = {
+			Position = useBox.Position,
+			Size = useBox.Size,
+			Text = function()
+				return `Use ({doses()})`
+			end,
+		}
 	end
 	const passRows: { [string]: string } = {
 		VIP = "PassRow1",
@@ -716,10 +891,10 @@ local function shop(layout: Node): Bindings
 			`{list}/{row}/{pass}/Background/Buy/Button`,
 			priceText("Pass", pass)
 		)
-		-- Gifting needs a player picker the design doesn't have yet.
 		bindings[`{list}/{row}/{pass}/Background/Gift/Button`] = {
 			Activated = function()
-				notify("Info", "Gifting is coming soon")
+				giftPass(pass)
+				InterfaceClientService:OpenWindow("GiftPicker")
 			end,
 		}
 	end
@@ -740,6 +915,16 @@ local function shop(layout: Node): Bindings
 		bindings[`{list}/CashRow/{bundle}/Background/Amount`] = {
 			Text = InterfaceFormat.formatCash(MarketplaceConfig.CashBundles[bundle].MinimumCash),
 		}
+	end
+	for _, pack in PACKS do
+		bindings[`{list}/PackRow/{pack}/Background/Buy/Button`] = {
+			Activated = function()
+				notify("Info", "Packs are coming soon")
+			end,
+		}
+		bindRobuxButton(bindings, layout, `{list}/PackRow/{pack}/Background/Buy/Button`, function()
+			return "Soon"
+		end)
 	end
 	const mastersCash = MarketplaceConfig.PassRewards.Masters[1]
 	if mastersCash then
@@ -794,6 +979,8 @@ function Module.forWindow(name: string, layout: Node): Bindings?
 		return settings(layout)
 	elseif name == "Titles" then
 		return titles(layout)
+	elseif name == "GiftPicker" then
+		return giftPicker()
 	elseif name == "Floors" then
 		return floors(layout)
 	elseif name == "Shop" then

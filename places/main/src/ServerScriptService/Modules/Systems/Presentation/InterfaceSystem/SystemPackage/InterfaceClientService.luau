@@ -23,6 +23,14 @@ export type Notification = {
 	Text: string,
 }
 
+export type Thanks = {
+	ItemName: string,
+	-- What the purchase gave, in a few words.
+	Gave: string,
+	-- An image id, or nil to keep the design's icon.
+	Icon: string?,
+}
+
 export type ConfirmRequest = {
 	Message: string,
 	OnConfirm: () -> (),
@@ -43,7 +51,7 @@ const openWindow = source(nil :: string?)
 const notifications = source({} :: { Notification })
 const leavingNotifications = source({} :: { [number]: true })
 const confirmRequest = source(nil :: ConfirmRequest?)
-const thanksMessage = source(nil :: string?)
+const thanks = source(nil :: Thanks?)
 -- The window the thank-you popup closed, opened again when it goes.
 local windowBeforeThanks: string? = nil
 const pendingScreens: { () -> Instance } = {}
@@ -196,24 +204,24 @@ end
 	Shows the thank-you popup after a purchase, with a line about what the
 	player got. The open window closes until the popup does.
 ]]
-function Module:ShowThanks(message: string)
-	if not thanksMessage() then
+function Module:ShowThanks(purchase: Thanks)
+	if not thanks() then
 		windowBeforeThanks = openWindow()
 	end
 	setOpenWindow(nil)
-	thanksMessage(message)
+	thanks(table.freeze(table.clone(purchase)))
 end
 
 --[[
-	The thank-you popup's message, or nil while it is closed. Read inside a
+	What the thank-you popup shows, or nil while it is closed. Read inside a
 	binding to follow it.
 ]]
-function Module:GetThanks(): string?
-	return thanksMessage()
+function Module:GetThanks(): Thanks?
+	return thanks()
 end
 
 function Module:CloseThanks()
-	thanksMessage(nil)
+	thanks(nil)
 	if windowBeforeThanks then
 		setOpenWindow(windowBeforeThanks)
 		windowBeforeThanks = nil
