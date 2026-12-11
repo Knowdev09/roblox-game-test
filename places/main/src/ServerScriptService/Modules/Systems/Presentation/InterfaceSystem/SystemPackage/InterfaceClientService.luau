@@ -44,6 +44,8 @@ const notifications = source({} :: { Notification })
 const leavingNotifications = source({} :: { [number]: true })
 const confirmRequest = source(nil :: ConfirmRequest?)
 const thanksMessage = source(nil :: string?)
+-- The window the thank-you popup closed, opened again when it goes.
+local windowBeforeThanks: string? = nil
 const pendingScreens: { () -> Instance } = {}
 local playerGui: Instance? = nil
 local nextNotificationId = 0
@@ -192,9 +194,13 @@ end
 
 --[[
 	Shows the thank-you popup after a purchase, with a line about what the
-	player got.
+	player got. The open window closes until the popup does.
 ]]
 function Module:ShowThanks(message: string)
+	if not thanksMessage() then
+		windowBeforeThanks = openWindow()
+	end
+	setOpenWindow(nil)
 	thanksMessage(message)
 end
 
@@ -208,6 +214,10 @@ end
 
 function Module:CloseThanks()
 	thanksMessage(nil)
+	if windowBeforeThanks then
+		setOpenWindow(windowBeforeThanks)
+		windowBeforeThanks = nil
+	end
 end
 
 return Module

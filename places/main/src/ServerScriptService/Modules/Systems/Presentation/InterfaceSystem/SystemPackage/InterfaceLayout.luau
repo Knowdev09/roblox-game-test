@@ -246,7 +246,13 @@ end
 	80% of the screen height and slides up as it opens. The red X closes it.
 ]]
 function Module.window(props: WindowProps): Instance
-	const main = mainFrameOf(props.Layout)
+	-- The main frame becomes a CanvasGroup, so the whole window fades as one.
+	const designMain = mainFrameOf(props.Layout)
+	const main = table.clone(designMain)
+	main.ClassName = "CanvasGroup"
+	const layout = table.clone(props.Layout)
+	layout.Children = table.clone(layout.Children)
+	layout.Children[table.find(layout.Children, designMain) :: number] = main
 	const designSize = (main.Properties.Size :: UDim2).Y.Offset
 	const fitScale = InterfaceScreen.windowScale(designSize)
 	-- 0 closed, 1 open. Closing plays the opening backwards, then switches
@@ -263,6 +269,10 @@ function Module.window(props: WindowProps): Instance
 			DisplayOrder = props.DisplayOrder,
 		},
 		[main.Name] = {
+			BackgroundTransparency = 1,
+			GroupTransparency = function()
+				return 1 - openness()
+			end,
 			Position = function()
 				return CENTER_POSITION + WINDOW_CLOSED_OFFSET:Lerp(UDim2.new(), openness())
 			end,
@@ -274,11 +284,11 @@ function Module.window(props: WindowProps): Instance
 		},
 	}
 	const closePath = `{main.Name}/Window/Close/Button`
-	if Module.find(props.Layout, closePath) then
+	if Module.find(layout, closePath) then
 		defaults[closePath] = { Activated = props.Close }
 	end
 
-	return Module.render(props.Layout, mergeBindings(defaults, props.Bindings))
+	return Module.render(layout, mergeBindings(defaults, props.Bindings))
 end
 
 --[[

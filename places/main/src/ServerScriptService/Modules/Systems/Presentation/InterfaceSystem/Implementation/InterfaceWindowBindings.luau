@@ -80,6 +80,9 @@ const SETTING_KEYS = { "Music", "SoundEffects", "LowGraphics", "HideOtherPlots",
 -- Roblox fonts draw this private-use character as the Robux symbol.
 const ROBUX = utf8.char(0xE002)
 const TITLE_ROWS = 5
+-- Height of the dark lip at the bottom of the gray button art.
+const FLOOR_BUTTON_LIP = 8
+const TYCOON_ROW_TINT = Color3.fromRGB(255, 214, 60)
 -- The potion cards shrink their icon and text to fit a Use button under
 -- each Buy button.
 const POTION_CARD_PARTS: { [string]: { Position: UDim2, Size: UDim2 } } = {
@@ -154,16 +157,45 @@ local function priceText(kind: "Pass" | "Product", key: string): () -> string
 	end
 end
 
+local function nodeAt(layout: Node, path: string): Node
+	const node = InterfaceLayout.find(layout, path)
+	if not node then
+		error(`Layout {layout.Name} has no part at "{path}"`)
+	end
+	return node
+end
+
+--[[
+	A button label's box across the whole button width, keeping the design's
+	height: the design sets it over the button's face, above the dark bottom
+	lip, so the text centers on the face. As scale of the holder's height, so
+	it holds when the holder is resized.
+]]
+local function faceBox(layout: Node, holderPath: string): { Position: UDim2, Size: UDim2 }
+	const holderHeight = (nodeAt(layout, holderPath).Properties.Size :: UDim2).Y.Offset
+	const label = nodeAt(layout, `{holderPath}/Button/Label`).Properties
+	return {
+		Position = UDim2.fromScale(0, (label.Position :: UDim2).Y.Offset / holderHeight),
+		Size = UDim2.fromScale(1, (label.Size :: UDim2).Y.Offset / holderHeight),
+	}
+end
+
 --[[
 	Binds a Robux buy button's label to text. The price carries the Robux
-	character, so the design's Robux icon is hidden and the label fills the
-	button, centered.
+	character, so the design's Robux icon is hidden and the label spans the
+	button.
 ]]
-local function bindRobuxButton(bindings: Bindings, buttonPath: string, text: () -> string)
+local function bindRobuxButton(
+	bindings: Bindings,
+	layout: Node,
+	buttonPath: string,
+	text: () -> string
+)
 	bindings[`{buttonPath}/Icon`] = { Visible = false }
+	const box = faceBox(layout, (string.gsub(buttonPath, "/Button$", "")))
 	bindings[`{buttonPath}/Label`] = {
-		Position = UDim2.new(),
-		Size = UDim2.fromScale(1, 1),
+		Position = box.Position,
+		Size = box.Size,
 		Text = text,
 	}
 end
@@ -192,14 +224,6 @@ local function formatRequirement(requirement: Requirement): string
 		return `Own the {requirement.Key} pass`
 	end
 	return "Locked"
-end
-
-local function nodeAt(layout: Node, path: string): Node
-	const node = InterfaceLayout.find(layout, path)
-	if not node then
-		error(`Layout {layout.Name} has no part at "{path}"`)
-	end
-	return node
 end
 
 -- Where a state's look sits in the atlas, taken from a design part drawn in
@@ -374,7 +398,7 @@ local function groupReward(): Bindings
 	}
 end
 
-local function offlineEarnings(): Bindings
+local function offlineEarnings(layout: Node): Bindings
 	const bindings: Bindings = {
 		["OfflineEarnings/Window/Amount"] = {
 			Text = function()
@@ -398,7 +422,7 @@ local function offlineEarnings(): Bindings
 			end,
 		},
 	}
-	bindRobuxButton(bindings, "OfflineEarnings/Window/Collect2x/Button", function()
+	bindRobuxButton(bindings, layout, "OfflineEarnings/Window/Collect2x/Button", function()
 		return `2x  {priceText("Product", "OfflineEarnings2x")()}`
 	end)
 	return bindings
@@ -487,6 +511,14 @@ local function titles(layout: Node): Bindings
 	const plainRect = rectOf(layout, `{list}/Title1/Background/Equip/Button`)
 	const equipRect = rectOf(layout, `{list}/Title2/Background/Equip/Button`)
 	const lockNode = nodeAt(layout, `{list}/Title4/Background/Equip/Button/Icon`)
+	-- The export cut Title5's row art short (no bottom border, Bugs #11), so
+	-- it borrows Title1's gray row, tinted yellow.
+	const fullRow = nodeAt(layout, `{list}/Title1/Background`).Properties
+	bindings[`{list}/Title5/Background`] = {
+		ImageColor3 = TYCOON_ROW_TINT,
+		ImageRectOffset = fullRow.ImageRectOffset,
+		ImageRectSize = fullRow.ImageRectSize,
+	}
 	const plainLabel = nodeAt(layout, `{list}/Title1/Background/Equip/Button/Label`).Properties
 	const lockedLabel = nodeAt(layout, `{list}/Title4/Background/Equip/Button/Label`).Properties
 	for row, title in TitleSharedService:GetTitles() do
@@ -564,6 +596,7 @@ local function potionUseButton(key: string, potion: string, minutes: number, x: 
 	const readyRect = rectOf(TitlesLayout, `{equipPath}/Button`)
 	const emptyRect = rectOf(TitlesLayout, "Titles/Window/List/Title1/Background/Equip/Button")
 	const artSize = nodeAt(TitlesLayout, `{equipPath}/Button`).Properties.ImageRectSize :: Vector2
+	const useBox = faceBox(TitlesLayout, equipPath)
 
 	local function count(): number
 		const potions = field("Potions")
@@ -588,8 +621,8 @@ local function potionUseButton(key: string, potion: string, minutes: number, x: 
 			SliceCenter = Rect.new(16, 16, artSize.X - 16, artSize.Y - 16),
 		},
 		["Button/Label"] = {
-			Position = UDim2.new(),
-			Size = UDim2.fromScale(1, 1),
+			Position = useBox.Position,
+			Size = useBox.Size,
 			Text = function()
 				return `Use ({count()})`
 			end,
@@ -598,7 +631,47 @@ local function potionUseButton(key: string, potion: string, minutes: number, x: 
 	})
 end
 
-local function shop(): Bindings
+--[[
+	The export cut Floor4 short (50 of 76 px), with half its locked button.
+	It takes Floor3's row size and art, and the Titles design's gray button,
+	stretched by its middle, with the lock icon centered on it.
+]]
+local function floors(layout: Node): Bindings
+	const list = "Floors/Window/List"
+	const row = nodeAt(layout, `{list}/Floor3`).Properties
+	const background = nodeAt(layout, `{list}/Floor3/Background`).Properties
+	const go = nodeAt(layout, `{list}/Floor3/Background/Go`).Properties
+	const gray =
+		nodeAt(TitlesLayout, "Titles/Window/List/Title1/Background/Equip/Button").Properties
+	const graySize = gray.ImageRectSize :: Vector2
+	const goSize = go.Size :: UDim2
+	const icon = nodeAt(layout, `{list}/Floor4/Background/Go/Button/Icon`).Properties
+	const iconSize = (icon.Size :: UDim2).X.Offset
+	return {
+		[`{list}/Floor4`] = { Size = row.Size },
+		[`{list}/Floor4/Background`] = {
+			ImageRectOffset = background.ImageRectOffset,
+			ImageRectSize = background.ImageRectSize,
+		},
+		[`{list}/Floor4/Background/Go`] = { Position = go.Position, Size = go.Size },
+		[`{list}/Floor4/Background/Go/Button`] = {
+			Image = gray.Image,
+			ImageRectOffset = gray.ImageRectOffset,
+			ImageRectSize = graySize,
+			ScaleType = Enum.ScaleType.Slice,
+			SliceCenter = Rect.new(16, 16, graySize.X - 16, graySize.Y - 16),
+		},
+		-- Centered over the button's face, above its bottom lip.
+		[`{list}/Floor4/Background/Go/Button/Icon`] = {
+			Position = UDim2.fromOffset(
+				(goSize.X.Offset - iconSize) / 2,
+				(goSize.Y.Offset - FLOOR_BUTTON_LIP - iconSize) / 2
+			),
+		},
+	}
+end
+
+local function shop(layout: Node): Bindings
 	const bindings: Bindings = {}
 	const list = "Shop/Window/List"
 	for _, potion in { "Cash", "Luck" } do
@@ -615,7 +688,7 @@ local function shop(): Bindings
 					promptProduct(key)
 				end,
 			}
-			bindRobuxButton(bindings, button, function()
+			bindRobuxButton(bindings, layout, button, function()
 				return `{minutes}m  {priceText("Product", key)()}`
 			end)
 			const x = (POTION_CARD_PARTS[`Buy{minutes}`].Position :: UDim2).X.Offset
@@ -639,6 +712,7 @@ local function shop(): Bindings
 		}
 		bindRobuxButton(
 			bindings,
+			layout,
 			`{list}/{row}/{pass}/Background/Buy/Button`,
 			priceText("Pass", pass)
 		)
@@ -657,6 +731,7 @@ local function shop(): Bindings
 		}
 		bindRobuxButton(
 			bindings,
+			layout,
 			`{list}/CashRow/{bundle}/Background/Buy/Button`,
 			priceText("Product", bundle)
 		)
@@ -675,7 +750,7 @@ local function shop(): Bindings
 	return bindings
 end
 
-local function starterPack(): Bindings
+local function starterPack(layout: Node): Bindings
 	const bindings: Bindings = {
 		["StarterPack/Window/Buy/Button"] = {
 			Activated = function()
@@ -683,7 +758,12 @@ local function starterPack(): Bindings
 			end,
 		},
 	}
-	bindRobuxButton(bindings, "StarterPack/Window/Buy/Button", priceText("Product", "StarterPack"))
+	bindRobuxButton(
+		bindings,
+		layout,
+		"StarterPack/Window/Buy/Button",
+		priceText("Product", "StarterPack")
+	)
 	-- The design has one label per reward kind.
 	for _, reward in MarketplaceConfig.StarterPack do
 		if reward.Kind == "Cash" then
@@ -707,17 +787,19 @@ function Module.forWindow(name: string, layout: Node): Bindings?
 	elseif name == "GroupReward" then
 		return groupReward()
 	elseif name == "OfflineEarnings" then
-		return offlineEarnings()
+		return offlineEarnings(layout)
 	elseif name == "Rebirth" then
 		return rebirth()
 	elseif name == "Settings" then
 		return settings(layout)
 	elseif name == "Titles" then
 		return titles(layout)
+	elseif name == "Floors" then
+		return floors(layout)
 	elseif name == "Shop" then
-		return shop()
+		return shop(layout)
 	elseif name == "StarterPack" then
-		return starterPack()
+		return starterPack(layout)
 	end
 	return nil
 end
