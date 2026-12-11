@@ -36,8 +36,7 @@ const values = Vide.values
 
 type Node = InterfaceLayout.Node
 
--- Windows other systems open by name. Each fills in its own contents later;
--- until then the design's sample contents show.
+-- Windows other systems open by name.
 const WINDOWS: { [string]: Node } = {
 	Codes = CodesLayout :: any,
 	DailyRewards = DailyRewardsLayout :: any,
@@ -237,8 +236,9 @@ end
 
 --[[
 	The window with this name, shown while InterfaceClientService has it open.
+	A window without bindings shows the design's sample contents.
 ]]
-function Module.window(name: string): Instance
+function Module.window(name: string, bindings: InterfaceLayout.Bindings?): Instance
 	const layout = WINDOWS[name]
 	if not layout then
 		error(`No window named {name}`)
@@ -248,7 +248,15 @@ function Module.window(name: string): Instance
 		IsOpen = InterfaceClientService:IsWindowOpen(name),
 		Close = closeWindow,
 		DisplayOrder = WINDOW_DISPLAY_ORDER,
+		Bindings = bindings,
 	})
+end
+
+--[[
+	The layout of the window with this name.
+]]
+function Module.windowLayout(name: string): Node
+	return WINDOWS[name]
 end
 
 return Module

@@ -1,0 +1,473 @@
+--!strict
+
+--[[
+	Fills the windows with the player's data and wires their buttons to the
+	game systems. The windows show the design's sample contents until
+	connect() hands over the player's data.
+]]
+
+const Vide = require("@game/ReplicatedStorage/Packages/vide")
+
+const CodesClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/CodesSystem/SystemPackage/CodesClientService"
+)
+const DailyRewardClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/DailyRewardSystem/SystemPackage/DailyRewardClientService"
+)
+const GroupRewardClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Social/GroupRewardSystem/SystemPackage/GroupRewardClientService"
+)
+const MarketplaceClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Economy/MarketplaceSystem/SystemPackage/MarketplaceClientService"
+)
+const OfflineEarningsClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Economy/OfflineEarningsSystem/SystemPackage/OfflineEarningsClientService"
+)
+const RebirthClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/RebirthSystem/SystemPackage/RebirthClientService"
+)
+const SettingsClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Core/SettingsSystem/SystemPackage/SettingsClientService"
+)
+const TitleClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Social/TitleSystem/SystemPackage/TitleClientService"
+)
+
+const InterfaceClientService = require("../SystemPackage/InterfaceClientService")
+const InterfaceFormat = require("../SystemPackage/InterfaceFormat")
+const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
+
+const DailyRewardSharedService = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/DailyRewardSystem/SystemPackage/DailyRewardSharedService"
+)
+const OfflineEarningsSharedService = require(
+	"@game/ServerScriptService/Modules/Systems/Economy/OfflineEarningsSystem/SystemPackage/OfflineEarningsSharedService"
+)
+const RebirthSharedService = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/RebirthSystem/SystemPackage/RebirthSharedService"
+)
+const RewardTypes =
+	require("@game/ServerScriptService/Modules/Systems/Core/RewardSystem/SystemPackage/RewardTypes")
+const TitleSharedService = require(
+	"@game/ServerScriptService/Modules/Systems/Social/TitleSystem/SystemPackage/TitleSharedService"
+)
+
+const changed = Vide.changed
+const source = Vide.source
+
+-- Data fields the windows show, mirrored into sources by connect().
+const MIRRORED_FIELDS = {
+	"Coins",
+	"Rebirths",
+	"TotalEarned",
+	"DailyReward",
+	"GroupRewardClaimed",
+	"OfflineEarnings",
+	"Settings",
+	"Titles",
+}
+const SETTING_KEYS = { "Music", "SoundEffects", "LowGraphics", "HideOtherPlots", "Notifications" }
+const TITLE_ROWS = 5
+const DAILY_DAYS = 7
+
+const CODE_MESSAGES = {
+	Redeemed = "Code redeemed!",
+	Invalid = "That code doesn't exist",
+	AlreadyRedeemed = "You already used that code",
+	Expired = "That code has expired",
+	TryAgain = "Slow down, try again",
+}
+const GROUP_MESSAGES = {
+	Claimed = "Reward claimed!",
+	NotInGroup = "Join the group first, then claim",
+	AlreadyClaimed = "You already claimed this",
+	TryAgain = "Slow down, try again",
+}
+
+type Bindings = InterfaceLayout.Bindings
+type Reward = RewardTypes.Reward
+type Requirement = TitleSharedService.Requirement
+
+local Module = {}
+
+-- The player's data, by field, once loaded. nil until then.
+const fields: { [string]: Vide.Source<any> } = {}
+for _, field in MIRRORED_FIELDS do
+	fields[field] = source(nil :: any)
+end
+-- os.time, ticking every second, for countdowns.
+const now = source(os.time())
+
+local function field(name: string): any
+	return fields[name]()
+end
+
+local function notify(kind: "Success" | "Error" | "Info", text: string)
+	InterfaceClientService:Notify(kind, text)
+end
+
+local function formatDuration(seconds: number): string
+	const hours = seconds // 3600
+	const minutes = seconds % 3600 // 60
+	return string.format("%02d:%02d:%02d", hours, minutes, seconds % 60)
+end
+
+local function formatReward(reward: Reward): string
+	if reward.Kind == "Cash" then
+		return InterfaceFormat.formatCash(reward.Amount)
+	elseif reward.Kind == "Boost" then
+		return `{reward.Amount // 60}m 2x {reward.Key}`
+	end
+	return reward.Kind
+end
+
+local function formatRequirement(requirement: Requirement): string
+	if requirement.Kind == "TotalEarned" then
+		return `Earn {InterfaceFormat.formatCash(requirement.Amount or 0)}`
+	elseif requirement.Kind == "Rebirths" then
+		return `Reach Rebirth {requirement.Amount}`
+	elseif requirement.Kind == "Pass" then
+		return `Own the {requirement.Key} pass`
+	end
+	return "Locked"
+end
+
+local function promptProduct(key: string)
+	if not MarketplaceClientService:PromptProduct(key) then
+		notify("Info", "Not for sale yet")
+	end
+end
+
+local function promptPass(key: string)
+	if not MarketplaceClientService:PromptPass(key) then
+		notify("Info", "Not for sale yet")
+	end
+end
+
+local function dailyRewards(layout: InterfaceLayout.Node): Bindings
+	local function claimState()
+		const daily = field("DailyReward")
+		return DailyRewardSharedService.getClaimState(
+			if daily then daily.Claimed else 0,
+			if daily then daily.LastClaim else 0,
+			now(),
+			DailyRewardSharedService:GetSettings()
+		)
+	end
+
+	const bindings: Bindings = {
+		["DailyRewards/Window/Claim/Button"] = {
+			Activated = function()
+				const day = DailyRewardClientService:ClaimAsync()
+				if day then
+					notify("Success", `Day {day} reward claimed!`)
+				else
+					notify("Error", "Come back later for your next reward")
+				end
+			end,
+		},
+		["DailyRewards/Window/Timer"] = {
+			Text = function()
+				if not field("DailyReward") then
+					return ""
+				end
+				const state = claimState()
+				return if state.CanClaim
+					then "Your reward is ready!"
+					else `Next reward in {formatDuration(state.SecondsLeft)}`
+			end,
+		},
+	}
+	const rewards = DailyRewardSharedService:GetSettings().Rewards
+	for day = 1, DAILY_DAYS do
+		const path = `DailyRewards/Window/Days/Day{day}/Background`
+		if rewards[day] then
+			bindings[`{path}/Reward`] = { Text = formatReward(rewards[day]) }
+		end
+		-- Only some days have a claimed mark in the design.
+		if InterfaceLayout.find(layout, `{path}/Claimed`) then
+			bindings[`{path}/Claimed`] = {
+				Visible = function()
+					return field("DailyReward") ~= nil and claimState().Claimed >= day
+				end,
+			}
+		end
+	end
+	return bindings
+end
+
+local function codes(): Bindings
+	local typed = ""
+	const result = source("")
+	return {
+		["Codes/Window/Input/TextBox"] = {
+			changed("Text", function(text: string)
+				typed = text
+			end),
+		},
+		["Codes/Window/Redeem/Button"] = {
+			Activated = function()
+				const outcome = CodesClientService:RedeemAsync(typed)
+				result(CODE_MESSAGES[outcome] or "")
+				notify(if outcome == "Redeemed" then "Success" else "Error", result())
+			end,
+		},
+		["Codes/Window/Result"] = { Text = result },
+	}
+end
+
+local function groupReward(): Bindings
+	return {
+		["GroupReward/Window/Claim/Button"] = {
+			Activated = function()
+				const outcome = GroupRewardClientService:ClaimAsync()
+				notify(if outcome == "Claimed" then "Success" else "Error", GROUP_MESSAGES[outcome])
+			end,
+		},
+		["GroupReward/Window/Status"] = {
+			Text = function()
+				return if field("GroupRewardClaimed")
+					then "Reward claimed, thanks for joining!"
+					else "Join the group, then claim your reward"
+			end,
+		},
+	}
+end
+
+local function offlineEarnings(): Bindings
+	return {
+		["OfflineEarnings/Window/Amount"] = {
+			Text = function()
+				const offline = field("OfflineEarnings")
+				return InterfaceFormat.formatCash(if offline then offline.Pending else 0)
+			end,
+		},
+		["OfflineEarnings/Window/Away"] = {
+			Text = `while you were away ({OfflineEarningsSharedService:GetSettings().MaxSeconds // 3600}h max)`,
+		},
+		["OfflineEarnings/Window/Collect/Button"] = {
+			Activated = function()
+				if OfflineEarningsClientService:CollectAsync() then
+					InterfaceClientService:CloseWindow()
+				end
+			end,
+		},
+		["OfflineEarnings/Window/Collect2x/Button"] = {
+			Activated = function()
+				promptProduct("OfflineEarnings2x")
+			end,
+		},
+	}
+end
+
+local function rebirth(): Bindings
+	local function rebirths(): number
+		return field("Rebirths") or 0
+	end
+	local function cost(): number
+		return RebirthSharedService.getCost(rebirths(), RebirthSharedService:GetSettings())
+	end
+	const path = "Rebirth/Window/Requirements/List/Cash/Background"
+	return {
+		["Rebirth/Window/Subtitle"] = {
+			Text = function()
+				return `Rebirth {rebirths()}  >  {rebirths() + 1}`
+			end,
+		},
+		[`{path}/Text`] = {
+			Text = function()
+				return `{InterfaceFormat.formatCash(cost())} cash`
+			end,
+		},
+		[`{path}/Progress`] = {
+			Text = function()
+				return `{InterfaceFormat.formatCash(field("Coins") or 0)} / {InterfaceFormat.formatCash(
+					cost()
+				)}`
+			end,
+		},
+		["Rebirth/Window/Rewards/List/StarterCash/Background/Text"] = {
+			Text = `{InterfaceFormat.formatCash(RebirthSharedService:GetSettings().StarterCash)} cash`,
+		},
+		["Rebirth/Window/Rebirth/Button"] = {
+			Activated = function()
+				InterfaceClientService:Confirm(
+					"Rebirth? Your cash goes back to the start.",
+					function()
+						if RebirthClientService:RebirthAsync() then
+							notify("Success", `Rebirth {rebirths()} reached!`)
+						else
+							notify("Error", "You can't rebirth yet")
+						end
+					end
+				)
+			end,
+		},
+	}
+end
+
+local function settings(): Bindings
+	const bindings: Bindings = {}
+	for _, key in SETTING_KEYS do
+		local function isOn(): boolean
+			const values = field("Settings")
+			return values ~= nil and values[key] == true
+		end
+		const path = `Settings/Window/List/{key}/Background/Toggle/Button`
+		bindings[path] = {
+			Activated = function()
+				SettingsClientService:Set(key, not isOn())
+			end,
+		}
+		bindings[`{path}/Label`] = {
+			Text = function()
+				return if isOn() then "ON" else "OFF"
+			end,
+		}
+	end
+	return bindings
+end
+
+local function titles(): Bindings
+	const bindings: Bindings = {}
+	for row, title in TitleSharedService:GetTitles() do
+		if row > TITLE_ROWS then
+			break
+		end
+		local function isOwned(): boolean
+			const data = field("Titles")
+			return title.Requirement == nil or (data ~= nil and data.Owned[title.Key] == true)
+		end
+		local function isEquipped(): boolean
+			const data = field("Titles")
+			return data ~= nil and data.Equipped == title.Key
+		end
+		const path = `Titles/Window/List/Title{row}/Background`
+		bindings[`{path}/Name`] = { Text = title.Name }
+		bindings[`{path}/Boost`] = {
+			Text = function()
+				if not isOwned() and title.Requirement then
+					return formatRequirement(title.Requirement)
+				end
+				const percent = math.floor((title.CashMultiplier - 1) * 100 + 0.5)
+				return if percent > 0 then `+{percent}% cash` else "No boost"
+			end,
+		}
+		bindings[`{path}/Equip/Button`] = {
+			Activated = function()
+				if isOwned() and not isEquipped() then
+					TitleClientService:EquipAsync(title.Key)
+				end
+			end,
+		}
+		bindings[`{path}/Equip/Button/Label`] = {
+			Text = function()
+				return if isEquipped() then "Equipped" elseif isOwned() then "Equip" else "Locked"
+			end,
+		}
+	end
+	return bindings
+end
+
+local function shop(): Bindings
+	const bindings: Bindings = {}
+	const list = "Shop/Window/List"
+	for _, potion in { "Cash", "Luck" } do
+		for _, minutes in { 15, 30 } do
+			bindings[`{list}/PotionRow/{potion}Potion/Background/Buy{minutes}/Button`] = {
+				Activated = function()
+					promptProduct(`{potion}Potion{minutes}`)
+				end,
+			}
+		end
+	end
+	const passRows: { [string]: string } = {
+		VIP = "PassRow1",
+		DoubleCash = "PassRow1",
+		DoubleLuck = "PassRow2",
+		Steal = "PassRow2",
+		Masters = "MastersRow",
+	}
+	for pass, row in passRows do
+		bindings[`{list}/{row}/{pass}/Background/Buy/Button`] = {
+			Activated = function()
+				promptPass(pass)
+			end,
+		}
+		-- Gifting needs a player picker the design doesn't have yet.
+		bindings[`{list}/{row}/{pass}/Background/Gift/Button`] = {
+			Activated = function()
+				notify("Info", "Gifting is coming soon")
+			end,
+		}
+	end
+	for _, bundle in { "Cash5", "Cash30", "Cash120" } do
+		bindings[`{list}/CashRow/{bundle}/Background/Buy/Button`] = {
+			Activated = function()
+				promptProduct(bundle)
+			end,
+		}
+	end
+	return bindings
+end
+
+local function starterPack(): Bindings
+	return {
+		["StarterPack/Window/Buy/Button"] = {
+			Activated = function()
+				promptProduct("StarterPack")
+			end,
+		},
+	}
+end
+
+--[[
+	The bindings for a window, or nil when it has none yet. Call it inside a
+	vide scope.
+]]
+function Module.forWindow(name: string, layout: InterfaceLayout.Node): Bindings?
+	if name == "DailyRewards" then
+		return dailyRewards(layout)
+	elseif name == "Codes" then
+		return codes()
+	elseif name == "GroupReward" then
+		return groupReward()
+	elseif name == "OfflineEarnings" then
+		return offlineEarnings()
+	elseif name == "Rebirth" then
+		return rebirth()
+	elseif name == "Settings" then
+		return settings()
+	elseif name == "Titles" then
+		return titles()
+	elseif name == "Shop" then
+		return shop()
+	elseif name == "StarterPack" then
+		return starterPack()
+	end
+	return nil
+end
+
+--[[
+	Mirrors the player's data into the windows and opens Offline Earnings
+	when the player earned while away. Call once, after the data loads.
+]]
+function Module.connect(data: any)
+	for name, value in fields do
+		value(data[name]())
+		data[name].Changed(function()
+			value(data[name]())
+		end)
+	end
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			now(os.time())
+		end
+	end)
+	if data.OfflineEarnings.Pending() > 0 then
+		InterfaceClientService:OpenWindow("OfflineEarnings")
+	end
+end
+
+return Module

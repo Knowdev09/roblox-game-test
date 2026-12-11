@@ -34,6 +34,14 @@ function Module:GetData(player: Player): DataValue?
 end
 
 --[[
+	Returns the player's ProfileStore profile, or nil while it is loading.
+	Use it only to force a save (Profile:Save and Profile.OnAfterSave).
+]]
+function Module:GetProfile(player: Player): any
+	return playerData.Service:getProfile(player)
+end
+
+--[[
 	Waits for the player's data to load. Returns nil if the player leaves first.
 ]]
 function Module:WaitForDataAsync(player: Player): DataValue?

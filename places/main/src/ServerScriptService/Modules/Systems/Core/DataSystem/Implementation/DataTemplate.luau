@@ -1,9 +1,67 @@
 --!strict
 
 -- DataSystem's services require this module at this path. Values must be
--- JSON-safe: no Instances, Vector3s, or CFrames.
+-- JSON-safe: no Instances, Vector3s, or CFrames. Only add fields; never
+-- rename or remove one live players already have.
 local Module = {
 	Coins = 0,
+	-- Every coin ever earned, for the cash leaderboard. Spending never lowers it.
+	TotalEarned = 0,
+	-- Seconds played, for the time played leaderboard.
+	PlayTime = 0,
+	Rebirths = 0,
+
+	-- MarketplaceSystem: PurchaseIds already granted, newest last.
+	Receipts = {} :: { string },
+	-- MarketplaceSystem: passes received as gifts, by pass key.
+	GiftedPasses = {} :: { [string]: boolean },
+	-- MarketplaceSystem: passes whose one-time reward was given, by pass key.
+	PassRewardsGiven = {} :: { [string]: boolean },
+
+	-- BoostSystem: seconds left on each timed boost, by boost key.
+	Boosts = {} :: { [string]: number },
+
+	-- DailyRewardSystem: rewards claimed so far and when (os.time) the last was.
+	DailyReward = {
+		Claimed = 0,
+		LastClaim = 0,
+	},
+
+	-- CodesSystem: codes redeemed, in upper case.
+	RedeemedCodes = {} :: { [string]: boolean },
+
+	GroupRewardClaimed = false,
+
+	-- OfflineEarningsSystem.
+	OfflineEarnings = {
+		-- When (os.time) the player was last seen, and their income then.
+		LastSeen = 0,
+		LastIncomePerSecond = 0,
+		-- Earned while away and not collected yet.
+		Pending = 0,
+		AwaySeconds = 0,
+	},
+
+	-- SettingsSystem: one switch per row of the Settings window.
+	Settings = {
+		Music = true,
+		SoundEffects = true,
+		LowGraphics = false,
+		HideOtherPlots = false,
+		Notifications = true,
+	},
+
+	-- TitleSystem: unlocked titles by key, and the one shown ("" for none).
+	Titles = {
+		Owned = {} :: { [string]: boolean },
+		Equipped = "",
+	},
+
+	-- IndexSystem: brainrots seen, and those whose reward was claimed.
+	Index = {
+		Discovered = {} :: { [string]: boolean },
+		Claimed = {} :: { [string]: boolean },
+	},
 }
 
 export type Data = typeof(Module)

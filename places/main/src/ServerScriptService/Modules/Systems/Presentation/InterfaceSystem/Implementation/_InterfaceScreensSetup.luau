@@ -8,6 +8,7 @@ const DataClientService = require(
 
 const InterfaceClientService = require("../SystemPackage/InterfaceClientService")
 const InterfaceScreens = require("./InterfaceScreens")
+const InterfaceWindowBindings = require("./InterfaceWindowBindings")
 
 const source = Vide.source
 
@@ -26,7 +27,10 @@ function Module:Start()
 	end)
 	for _, name in InterfaceScreens.WindowNames do
 		InterfaceClientService:MountScreen(function()
-			return InterfaceScreens.window(name)
+			return InterfaceScreens.window(
+				name,
+				InterfaceWindowBindings.forWindow(name, InterfaceScreens.windowLayout(name))
+			)
 		end)
 	end
 	InterfaceClientService:MountScreen(InterfaceScreens.confirm)
@@ -47,6 +51,7 @@ function Module:Start()
 		data.Coins.Changed(function(coins: number)
 			cash(coins)
 		end)
+		InterfaceWindowBindings.connect(data)
 		isDataLoaded(true)
 		task.wait(LOADED_HOLD_SECONDS)
 		isLoadingShown(false)
