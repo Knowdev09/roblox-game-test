@@ -8,6 +8,9 @@
 
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
+const BoostClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Economy/BoostSystem/SystemPackage/BoostClientService"
+)
 const CodesClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Progression/CodesSystem/SystemPackage/CodesClientService"
 )
@@ -71,9 +74,24 @@ const MIRRORED_FIELDS = {
 	"OfflineEarnings",
 	"Settings",
 	"Titles",
+	"Potions",
 }
 const SETTING_KEYS = { "Music", "SoundEffects", "LowGraphics", "HideOtherPlots", "Notifications" }
+-- Roblox fonts draw this private-use character as the Robux symbol.
+const ROBUX = utf8.char(0xE002)
 const TITLE_ROWS = 5
+-- The potion cards shrink their icon and text to fit a Use button under
+-- each Buy button.
+const POTION_CARD_PARTS: { [string]: { Position: UDim2, Size: UDim2 } } = {
+	Icon = { Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(60, 60) },
+	Title = { Position = UDim2.fromOffset(78, 12), Size = UDim2.fromOffset(206, 26) },
+	Desc = { Position = UDim2.fromOffset(78, 40), Size = UDim2.fromOffset(206, 24) },
+	Buy15 = { Position = UDim2.fromOffset(10, 72), Size = UDim2.fromOffset(130, 44) },
+	Buy30 = { Position = UDim2.fromOffset(150, 72), Size = UDim2.fromOffset(130, 44) },
+}
+const POTION_USE_TOP = 120
+const POTION_USE_SIZE = UDim2.fromOffset(130, 40)
+const POTION_USE_TEXT_SIZE = 18
 const DAILY_DAYS = 7
 
 const CODE_MESSAGES = {
@@ -132,8 +150,22 @@ end
 local function priceText(kind: "Pass" | "Product", key: string): () -> string
 	return function()
 		const price = prices()[`{kind}:{key}`]
-		return if price then tostring(price) else "..."
+		return if price then `{ROBUX} {price}` else "..."
 	end
+end
+
+--[[
+	Binds a Robux buy button's label to text. The price carries the Robux
+	character, so the design's Robux icon is hidden and the label fills the
+	button, centered.
+]]
+local function bindRobuxButton(bindings: Bindings, buttonPath: string, text: () -> string)
+	bindings[`{buttonPath}/Icon`] = { Visible = false }
+	bindings[`{buttonPath}/Label`] = {
+		Position = UDim2.new(),
+		Size = UDim2.fromScale(1, 1),
+		Text = text,
+	}
 end
 
 local function formatDuration(seconds: number): string
@@ -343,7 +375,7 @@ local function groupReward(): Bindings
 end
 
 local function offlineEarnings(): Bindings
-	return {
+	const bindings: Bindings = {
 		["OfflineEarnings/Window/Amount"] = {
 			Text = function()
 				const offline = field("OfflineEarnings")
@@ -365,12 +397,11 @@ local function offlineEarnings(): Bindings
 				promptProduct("OfflineEarnings2x")
 			end,
 		},
-		["OfflineEarnings/Window/Collect2x/Button/Label"] = {
-			Text = function()
-				return `2x  {priceText("Product", "OfflineEarnings2x")()}`
-			end,
-		},
 	}
+	bindRobuxButton(bindings, "OfflineEarnings/Window/Collect2x/Button", function()
+		return `2x  {priceText("Product", "OfflineEarnings2x")()}`
+	end)
+	return bindings
 end
 
 local function rebirth(): Bindings
@@ -513,34 +544,85 @@ local function titles(layout: Node): Bindings
 			Size = function()
 				return if isLocked() then lockedLabel.Size else plainLabel.Size
 			end,
-			TextXAlignment = function()
-				return if isLocked()
-					then lockedLabel.TextXAlignment or Enum.TextXAlignment.Center
-					else plainLabel.TextXAlignment or Enum.TextXAlignment.Center
-			end,
 		}
 	end
 	return bindings
+end
+
+--[[
+	A Use button for a stored potion, under its Buy button. It borrows the
+	Titles design's Equip button: colored while the player has one, gray
+	when none are left.
+]]
+local function potionUseButton(key: string, potion: string, minutes: number, x: number): Instance
+	const equipPath = "Titles/Window/List/Title2/Background/Equip"
+	const holder = table.clone(nodeAt(TitlesLayout, equipPath))
+	holder.Name = `Use{minutes}`
+	holder.Properties = table.clone(holder.Properties)
+	holder.Properties.Position = UDim2.fromOffset(x, POTION_USE_TOP)
+	holder.Properties.Size = POTION_USE_SIZE
+	const readyRect = rectOf(TitlesLayout, `{equipPath}/Button`)
+	const emptyRect = rectOf(TitlesLayout, "Titles/Window/List/Title1/Background/Equip/Button")
+	const artSize = nodeAt(TitlesLayout, `{equipPath}/Button`).Properties.ImageRectSize :: Vector2
+
+	local function count(): number
+		const potions = field("Potions")
+		return if potions then potions[key] or 0 else 0
+	end
+
+	return InterfaceLayout.render(holder, {
+		Button = {
+			Activated = function()
+				if count() < 1 then
+					notify("Info", "Buy a potion first, then use it here")
+				elseif BoostClientService:UsePotionAsync(key) then
+					notify("Success", `2x {potion} for {minutes} more minutes!`)
+				else
+					notify("Error", "Couldn't use the potion, try again")
+				end
+			end,
+			ImageRectOffset = function()
+				return if count() > 0 then readyRect else emptyRect
+			end,
+			ScaleType = Enum.ScaleType.Slice,
+			SliceCenter = Rect.new(16, 16, artSize.X - 16, artSize.Y - 16),
+		},
+		["Button/Label"] = {
+			Position = UDim2.new(),
+			Size = UDim2.fromScale(1, 1),
+			Text = function()
+				return `Use ({count()})`
+			end,
+			TextSize = POTION_USE_TEXT_SIZE,
+		},
+	})
 end
 
 local function shop(): Bindings
 	const bindings: Bindings = {}
 	const list = "Shop/Window/List"
 	for _, potion in { "Cash", "Luck" } do
-		for _, minutes in { 15, 30 } do
+		const card = `{list}/PotionRow/{potion}Potion/Background`
+		for part, placement in POTION_CARD_PARTS do
+			bindings[`{card}/{part}`] = table.clone(placement)
+		end
+		const useButtons = {}
+		for column, minutes in { 15, 30 } do
 			const key = `{potion}Potion{minutes}`
-			const button = `{list}/PotionRow/{potion}Potion/Background/Buy{minutes}/Button`
+			const button = `{card}/Buy{minutes}/Button`
 			bindings[button] = {
 				Activated = function()
 					promptProduct(key)
 				end,
 			}
-			bindings[`{button}/Label`] = {
-				Text = function()
-					return `{minutes}m  {priceText("Product", key)()}`
-				end,
-			}
+			bindRobuxButton(bindings, button, function()
+				return `{minutes}m  {priceText("Product", key)()}`
+			end)
+			const x = (POTION_CARD_PARTS[`Buy{minutes}`].Position :: UDim2).X.Offset
+			useButtons[column] = potionUseButton(key, potion, minutes, x)
 		end
+		-- Number keys add children.
+		bindings[card] = useButtons
 	end
 	const passRows: { [string]: string } = {
 		VIP = "PassRow1",
@@ -555,9 +637,11 @@ local function shop(): Bindings
 				promptPass(pass)
 			end,
 		}
-		bindings[`{list}/{row}/{pass}/Background/Buy/Button/Label`] = {
-			Text = priceText("Pass", pass),
-		}
+		bindRobuxButton(
+			bindings,
+			`{list}/{row}/{pass}/Background/Buy/Button`,
+			priceText("Pass", pass)
+		)
 		-- Gifting needs a player picker the design doesn't have yet.
 		bindings[`{list}/{row}/{pass}/Background/Gift/Button`] = {
 			Activated = function()
@@ -571,9 +655,11 @@ local function shop(): Bindings
 				promptProduct(bundle)
 			end,
 		}
-		bindings[`{list}/CashRow/{bundle}/Background/Buy/Button/Label`] = {
-			Text = priceText("Product", bundle),
-		}
+		bindRobuxButton(
+			bindings,
+			`{list}/CashRow/{bundle}/Background/Buy/Button`,
+			priceText("Product", bundle)
+		)
 		-- shortcut: shows the minimum payout; show minutes of the player's
 		-- income once the factory replicates its income to the client.
 		bindings[`{list}/CashRow/{bundle}/Background/Amount`] = {
@@ -596,8 +682,8 @@ local function starterPack(): Bindings
 				promptProduct("StarterPack")
 			end,
 		},
-		["StarterPack/Window/Buy/Button/Label"] = { Text = priceText("Product", "StarterPack") },
 	}
+	bindRobuxButton(bindings, "StarterPack/Window/Buy/Button", priceText("Product", "StarterPack"))
 	-- The design has one label per reward kind.
 	for _, reward in MarketplaceConfig.StarterPack do
 		if reward.Kind == "Cash" then

@@ -25,8 +25,13 @@ const BUTTON_SPRING_PERIOD = 0.25
 const BUTTON_SPRING_DAMPING = 0.6
 const CENTER = Vector2.new(0.5, 0.5)
 const CENTER_POSITION = UDim2.fromScale(0.5, 0.5)
+const TEXT_CLASSES = { TextLabel = true, TextButton = true, TextBox = true }
 const WINDOW_CLOSED_OFFSET = UDim2.fromScale(0, 0.06)
-const WINDOW_SPRING_PERIOD = 0.3
+-- A closed window shrinks to this share of its size as it slides away.
+const WINDOW_CLOSED_SCALE = 0.85
+const WINDOW_SPRING_PERIOD = 0.25
+-- Below this much of the way open, a closing window is switched off.
+const WINDOW_HIDDEN_OPENNESS = 0.03
 
 export type Node = {
 	ClassName: string,
@@ -115,6 +120,11 @@ local function build(
 	properties.Name = node.Name
 	if node.ClassName == "ImageButton" and node.Name == BUTTON_NAME then
 		animateButton(properties)
+	end
+	-- UI rule: text is always centered in its box.
+	if TEXT_CLASSES[node.ClassName] then
+		properties.TextXAlignment = Enum.TextXAlignment.Center
+		properties.TextYAlignment = Enum.TextYAlignment.Center
 	end
 	for _, child in node.Children do
 		table.insert(properties, build(child, joinPath(path, child.Name), bindings, usedPaths))
@@ -238,17 +248,30 @@ end
 function Module.window(props: WindowProps): Instance
 	const main = mainFrameOf(props.Layout)
 	const designSize = (main.Properties.Size :: UDim2).Y.Offset
-	const position = spring(function()
-		return if props.IsOpen() then CENTER_POSITION else CENTER_POSITION + WINDOW_CLOSED_OFFSET
+	const fitScale = InterfaceScreen.windowScale(designSize)
+	-- 0 closed, 1 open. Closing plays the opening backwards, then switches
+	-- the window off.
+	const openness = spring(function()
+		return if props.IsOpen() then 1 else 0
 	end, WINDOW_SPRING_PERIOD)
 
 	const defaults: Bindings = {
 		[""] = {
-			Enabled = props.IsOpen,
+			Enabled = function()
+				return props.IsOpen() or openness() > WINDOW_HIDDEN_OPENNESS
+			end,
 			DisplayOrder = props.DisplayOrder,
 		},
-		[main.Name] = { Position = position },
-		[`{main.Name}/UIScale`] = { Scale = InterfaceScreen.windowScale(designSize) },
+		[main.Name] = {
+			Position = function()
+				return CENTER_POSITION + WINDOW_CLOSED_OFFSET:Lerp(UDim2.new(), openness())
+			end,
+		},
+		[`{main.Name}/UIScale`] = {
+			Scale = function()
+				return fitScale() * (WINDOW_CLOSED_SCALE + (1 - WINDOW_CLOSED_SCALE) * openness())
+			end,
+		},
 	}
 	const closePath = `{main.Name}/Window/Close/Button`
 	if Module.find(props.Layout, closePath) then

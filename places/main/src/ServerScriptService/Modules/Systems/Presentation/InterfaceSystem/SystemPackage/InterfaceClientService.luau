@@ -12,6 +12,8 @@ const source = Vide.source
 -- Long enough to read a short message, short enough not to pile up.
 const NOTIFICATION_SECONDS = 3
 const MAX_NOTIFICATIONS = 4
+-- How long a toast plays its exit animation before it goes.
+const NOTIFICATION_EXIT_SECONDS = 0.25
 
 export type NotificationKind = "Success" | "Error" | "Mutation" | "Info"
 
@@ -39,7 +41,9 @@ Module.ConfirmShown = Signal.new()
 
 const openWindow = source(nil :: string?)
 const notifications = source({} :: { Notification })
+const leavingNotifications = source({} :: { [number]: true })
 const confirmRequest = source(nil :: ConfirmRequest?)
+const thanksMessage = source(nil :: string?)
 const pendingScreens: { () -> Instance } = {}
 local playerGui: Instance? = nil
 local nextNotificationId = 0
@@ -130,13 +134,29 @@ function Module:Notify(kind: NotificationKind, text: string)
 	Module.Notified:Fire(kind)
 
 	task.delay(NOTIFICATION_SECONDS, function()
+		const leaving = table.clone(leavingNotifications())
+		leaving[notification.Id] = true
+		leavingNotifications(leaving)
+		task.wait(NOTIFICATION_EXIT_SECONDS)
+
 		const remaining = table.clone(notifications())
 		const index = table.find(remaining, notification)
 		if index then
 			table.remove(remaining, index)
 			notifications(remaining)
 		end
+		const stillLeaving = table.clone(leavingNotifications())
+		stillLeaving[notification.Id] = nil
+		leavingNotifications(stillLeaving)
 	end)
+end
+
+--[[
+	Whether the toast is playing its exit animation. Read inside a binding to
+	follow it.
+]]
+function Module:IsNotificationLeaving(id: number): boolean
+	return leavingNotifications()[id] == true
 end
 
 --[[
@@ -168,6 +188,26 @@ end
 
 function Module:CloseConfirm()
 	confirmRequest(nil)
+end
+
+--[[
+	Shows the thank-you popup after a purchase, with a line about what the
+	player got.
+]]
+function Module:ShowThanks(message: string)
+	thanksMessage(message)
+end
+
+--[[
+	The thank-you popup's message, or nil while it is closed. Read inside a
+	binding to follow it.
+]]
+function Module:GetThanks(): string?
+	return thanksMessage()
+end
+
+function Module:CloseThanks()
+	thanksMessage(nil)
 end
 
 return Module

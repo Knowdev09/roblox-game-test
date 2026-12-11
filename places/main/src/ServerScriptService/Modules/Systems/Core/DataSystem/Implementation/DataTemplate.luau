@@ -20,6 +20,8 @@ local Module = {
 
 	-- BoostSystem: seconds left on each timed boost, by boost key.
 	Boosts = {} :: { [string]: number },
+	-- BoostSystem: potions bought and not used yet, by potion key.
+	Potions = {} :: { [string]: number },
 
 	-- DailyRewardSystem: rewards claimed so far and when (os.time) the last was.
 	DailyReward = {

@@ -18,12 +18,13 @@ const LOADED_HOLD_SECONDS = 0.6
 local Module = {}
 
 const cash = source(0)
+const boosts = source({} :: { [string]: number })
 const isDataLoaded = source(false)
 const isLoadingShown = source(true)
 
 function Module:Start()
 	InterfaceClientService:MountScreen(function()
-		return InterfaceScreens.hud(cash)
+		return InterfaceScreens.hud(cash, boosts)
 	end)
 	for _, name in InterfaceScreens.WindowNames do
 		InterfaceClientService:MountScreen(function()
@@ -34,6 +35,7 @@ function Module:Start()
 		end)
 	end
 	InterfaceClientService:MountScreen(InterfaceScreens.confirm)
+	InterfaceClientService:MountScreen(InterfaceScreens.thanks)
 	InterfaceClientService:MountScreen(InterfaceScreens.notifications)
 	InterfaceClientService:MountScreen(function()
 		return InterfaceScreens.loading({
@@ -50,6 +52,10 @@ function Module:Start()
 		cash(data.Coins())
 		data.Coins.Changed(function(coins: number)
 			cash(coins)
+		end)
+		boosts(data.Boosts())
+		data.Boosts.Changed(function()
+			boosts(data.Boosts())
 		end)
 		InterfaceWindowBindings.connect(data)
 		isDataLoaded(true)

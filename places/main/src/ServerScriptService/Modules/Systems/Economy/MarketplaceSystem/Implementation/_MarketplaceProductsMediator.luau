@@ -35,11 +35,13 @@ function Module:Init()
 		end)
 	end
 
+	-- Bought potions are stored; the player drinks them from the Shop.
 	for productKey, potion in MarketplaceConfig.Potions do
+		BoostServerService:RegisterPotion(productKey, potion.Boost, potion.Seconds)
 		MarketplaceServerService:RegisterProductHandler(
 			productKey,
 			function(player: Player): boolean
-				return BoostServerService:AddBoost(player, potion.Boost, potion.Seconds)
+				return BoostServerService:AddPotion(player, productKey, 1)
 			end
 		)
 	end

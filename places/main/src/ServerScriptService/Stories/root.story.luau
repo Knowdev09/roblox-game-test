@@ -20,6 +20,8 @@ const root = Vide.root
 const source = Vide.source
 
 const SAMPLE_CASH = 15240
+-- Seconds left on each running boost.
+const SAMPLE_BOOSTS = { Cash = 754, Luck = 4210 }
 
 --[[
 	A ScreenGui draws nothing inside Hoarcekat's preview Frame, so its parts
@@ -50,11 +52,12 @@ return function(target: Frame)
 	container.Parent = target
 
 	const destroy = root(function()
-		const screens = { InterfaceScreens.hud(source(SAMPLE_CASH)) }
+		const screens = { InterfaceScreens.hud(source(SAMPLE_CASH), source(SAMPLE_BOOSTS)) }
 		for _, name in InterfaceScreens.WindowNames do
 			table.insert(screens, InterfaceScreens.window(name))
 		end
 		table.insert(screens, InterfaceScreens.confirm())
+		table.insert(screens, InterfaceScreens.thanks())
 		table.insert(screens, InterfaceScreens.notifications())
 
 		for _, gui in screens do
