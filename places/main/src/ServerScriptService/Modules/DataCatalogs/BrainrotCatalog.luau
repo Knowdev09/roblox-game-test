@@ -10,6 +10,7 @@
 ]]
 
 const BrainrotPictures = require("./BrainrotPictures")
+const BrainrotSheets = require("./BrainrotSheets")
 
 export type Mutation = "Normal" | "Gold" | "Diamond"
 export type Rarity = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary" | "Mythic"
@@ -92,11 +93,41 @@ function Module.hasEntry(entryKey: string): boolean
 end
 
 --[[
-	The cut-out picture of a brainrot in a mutation, or "" when it has none.
+	The large cut-out picture of a brainrot in a mutation, or "" when it has
+	none. Lists use smallPicture, which stays loaded.
 ]]
 function Module.picture(mutation: Mutation, name: string): string
 	const id = BrainrotPictures[mutation][name]
 	return if id then `rbxassetid://{id}` else ""
+end
+
+--[[
+	A small picture on a shared sheet: the sheet's image, and where the
+	picture sits on it.
+]]
+function Module.smallPicture(mutation: Mutation, name: string): (string, Vector2, Vector2)
+	const index = table.find(BrainrotSheets.Names, name)
+	if not index then
+		return "", Vector2.zero, Vector2.zero
+	end
+	const sheet = (index - 1) // BrainrotSheets.CellsPerSheet + 1
+	const cell = (index - 1) % BrainrotSheets.CellsPerSheet
+	const size = BrainrotSheets.CellSize
+	const offset = Vector2.new(cell % BrainrotSheets.Columns, cell // BrainrotSheets.Columns) * size
+	return `rbxassetid://{BrainrotSheets.Sheets[mutation][sheet]}`, offset, Vector2.one * size
+end
+
+--[[
+	Every sheet smallPicture uses.
+]]
+function Module.sheetImages(): { string }
+	const images = {}
+	for _, sheets in BrainrotSheets.Sheets do
+		for _, id in sheets do
+			table.insert(images, `rbxassetid://{id}`)
+		end
+	end
+	return images
 end
 
 return Module

@@ -1124,6 +1124,8 @@ local function indexCard(
 	const unknown = nodeAt(IndexLayout :: any, unknownName).Properties
 	const unknownStroke = nodeAt(IndexLayout :: any, `{unknownName}/UIStroke`).Properties
 
+	const _, pictureOffset, pictureSize = BrainrotCatalog.smallPicture("Normal", brainrot.Name)
+
 	local function isRevealed(): boolean
 		return isClaimed(mutation(), brainrot.Name)
 	end
@@ -1147,11 +1149,12 @@ local function indexCard(
 		},
 		["Background/Image"] = {
 			Image = function()
-				return BrainrotCatalog.picture(mutation(), brainrot.Name)
+				return (BrainrotCatalog.smallPicture(mutation(), brainrot.Name))
 			end,
 			ImageColor3 = pick(Color3.new(1, 1, 1), Color3.new(0, 0, 0)),
-			ImageRectOffset = Vector2.zero,
-			ImageRectSize = Vector2.zero,
+			-- Every mutation's sheets use the same cells.
+			ImageRectOffset = pictureOffset,
+			ImageRectSize = pictureSize,
 		},
 		["Background/Name"] = {
 			FontFace = pick(known.FontFace, unknown.FontFace),

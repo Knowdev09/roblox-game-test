@@ -11,6 +11,8 @@ const UserInputService = game:GetService("UserInputService")
 
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
+const BrainrotCatalog = require("@game/ServerScriptService/Modules/DataCatalogs/BrainrotCatalog")
+
 const InterfaceClientService = require("../SystemPackage/InterfaceClientService")
 const InterfaceFormat = require("../SystemPackage/InterfaceFormat")
 const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
@@ -546,10 +548,11 @@ function Module.window(name: string, bindings: InterfaceLayout.Bindings?): Insta
 end
 
 --[[
-	Every image the HUD, the windows and the popups draw, once each.
+	Every image the HUD, the windows and the popups draw, once each, with the
+	Index's brainrot sheets.
 ]]
 function Module.images(): { string }
-	const images = {}
+	const images = BrainrotCatalog.sheetImages()
 	local function collect(node: Node)
 		const image = node.Properties.Image
 		if image and image ~= "" and not table.find(images, image) then
