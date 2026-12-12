@@ -1,16 +1,17 @@
 --!strict
 
-const IndexServerService = require("../SystemPackage/IndexServerService")
+const BrainrotCatalog = require("@game/ServerScriptService/Modules/DataCatalogs/BrainrotCatalog")
 
--- PLACEHOLDER: every discovery gives the same cash until brainrots and
--- rarities exist. See the vault's Config To Ask note.
-const DISCOVERY_CASH = 250
+const IndexServerService = require("../SystemPackage/IndexServerService")
+const IndexConfig = require("./IndexConfig")
 
 local Module = {}
 
 function Module:Init()
-	IndexServerService:SetRewardResolver(function()
-		return { Kind = "Cash", Amount = DISCOVERY_CASH }
+	IndexServerService:SetRewardResolver(function(entryKey)
+		return if BrainrotCatalog.hasEntry(entryKey)
+			then { Kind = "Cash", Amount = IndexConfig.DiscoveryCash }
+			else nil
 	end)
 end
 

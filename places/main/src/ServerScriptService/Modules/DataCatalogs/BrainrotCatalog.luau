@@ -1,0 +1,102 @@
+--!strict
+
+--[[
+	Every brainrot in the game, in Index order, and the mutations each one
+	comes in. A brainrot in one mutation is an "entry": player data stores its
+	entry key, so never rename a brainrot or mutation live players have.
+
+	Models are in ReplicatedStorage.Brainrots.Models.<Mutation>.<Name>, each
+	with its idle in ReplicatedStorage.Brainrots.Idles.<Name>.
+]]
+
+const BrainrotPictures = require("./BrainrotPictures")
+
+export type Mutation = "Normal" | "Gold" | "Diamond"
+export type Rarity = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary" | "Mythic"
+export type Brainrot = { Name: string, Rarity: Rarity }
+
+local Module = {}
+
+Module.Mutations = { "Normal", "Gold", "Diamond" } :: { Mutation }
+
+-- PLACEHOLDER rarities, until they are decided. See the vault's Config To Ask.
+Module.Brainrots = {
+	{ Name = "Avocadini Guffo", Rarity = "Common" },
+	{ Name = "Bambini Crostini", Rarity = "Common" },
+	{ Name = "Banana Dancana", Rarity = "Common" },
+	{ Name = "Bobrito Bandito", Rarity = "Common" },
+	{ Name = "Boneca Ambalabu", Rarity = "Common" },
+	{ Name = "Cacto Hipopotamo", Rarity = "Common" },
+	{ Name = "Esok Sekolah", Rarity = "Common" },
+	{ Name = "Fluri Flura", Rarity = "Common" },
+	{ Name = "Lionel Cactuseli", Rarity = "Common" },
+	{ Name = "Lirili Larila", Rarity = "Common" },
+	{ Name = "Madudung", Rarity = "Common" },
+	{ Name = "Agarrini La Pallini", Rarity = "Uncommon" },
+	{ Name = "Bananini Kittini", Rarity = "Uncommon" },
+	{ Name = "Bananita Dolphinita", Rarity = "Uncommon" },
+	{ Name = "Blueberrinni Octopusini", Rarity = "Uncommon" },
+	{ Name = "Brr Brr Patapim", Rarity = "Uncommon" },
+	{ Name = "Brri Brri Bicus Dicus", Rarity = "Uncommon" },
+	{ Name = "Espresso Signora", Rarity = "Uncommon" },
+	{ Name = "Ganganzelli Trulala", Rarity = "Uncommon" },
+	{ Name = "Gangster Footera", Rarity = "Uncommon" },
+	{ Name = "Glorbo Fruttodrillo", Rarity = "Uncommon" },
+	{ Name = "Ballerina Cappuccina", Rarity = "Rare" },
+	{ Name = "Ballerino Lololo", Rarity = "Rare" },
+	{ Name = "Burbaloni Luliloli", Rarity = "Rare" },
+	{ Name = "Cappuccino Assassino", Rarity = "Rare" },
+	{ Name = "Cavallo Virtuoso", Rarity = "Rare" },
+	{ Name = "Chef Crabracadabra", Rarity = "Rare" },
+	{ Name = "Chimpanzini Bananini", Rarity = "Rare" },
+	{ Name = "Frigo Camelo", Rarity = "Rare" },
+	{ Name = "Gorillo Watermelondrillo", Rarity = "Rare" },
+	{ Name = "Lerulerulerule", Rarity = "Rare" },
+	{ Name = "Bombardiro Crocodilo", Rarity = "Epic" },
+	{ Name = "Bombombini Gusini", Rarity = "Epic" },
+	{ Name = "Cachorrito Melonito", Rarity = "Epic" },
+	{ Name = "Cocofanto Elefanto", Rarity = "Epic" },
+	{ Name = "Girafa Celeste", Rarity = "Epic" },
+	{ Name = "Illuminato Triangolo", Rarity = "Epic" },
+	{ Name = "Job Job Job Sahur", Rarity = "Epic" },
+	{ Name = "Matteo", Rarity = "Epic" },
+	{ Name = "Chicleteira Bicicleteira", Rarity = "Legendary" },
+	{ Name = "Chicleteirina Bicicleteirina", Rarity = "Legendary" },
+	{ Name = "Chillin Chili", Rarity = "Legendary" },
+	{ Name = "Karkerkar Kurkur", Rarity = "Legendary" },
+	{ Name = "La Vacca Saturno Saturnita", Rarity = "Legendary" },
+	{ Name = "Los Tralaleritos", Rarity = "Legendary" },
+	{ Name = "1x1x1x1", Rarity = "Mythic" },
+	{ Name = "Dragon Cannelloni", Rarity = "Mythic" },
+	{ Name = "Garamararam", Rarity = "Mythic" },
+	{ Name = "La Grande Combinasion", Rarity = "Mythic" },
+	{ Name = "Meowl", Rarity = "Mythic" },
+} :: { Brainrot }
+
+--[[
+	The key player data uses for a brainrot in a mutation.
+]]
+function Module.entryKey(mutation: Mutation, name: string): string
+	return `{mutation}/{name}`
+end
+
+const entryKeys: { [string]: boolean } = {}
+for _, mutation in Module.Mutations do
+	for _, brainrot in Module.Brainrots do
+		entryKeys[Module.entryKey(mutation :: Mutation, brainrot.Name)] = true
+	end
+end
+
+function Module.hasEntry(entryKey: string): boolean
+	return entryKeys[entryKey] == true
+end
+
+--[[
+	The cut-out picture of a brainrot in a mutation, or "" when it has none.
+]]
+function Module.picture(mutation: Mutation, name: string): string
+	const id = BrainrotPictures[mutation][name]
+	return if id then `rbxassetid://{id}` else ""
+end
+
+return Module

@@ -7,6 +7,9 @@
       "$className": "ReplicatedStorage",
       "Packages": {
         "$path": "../../roblox_packages"
+      },
+      "Brainrots": {
+        "$path": "src/ReplicatedStorage/Brainrots.rbxm"
       }
     },
     "ServerScriptService": {

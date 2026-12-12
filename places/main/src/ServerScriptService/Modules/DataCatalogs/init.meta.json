@@ -1,0 +1,9 @@
+{
+  "properties": {
+    "Tags": ["LOAD_MODULE"]
+  },
+  "attributes": {
+    "IgnoreLoader": true,
+    "RelocateToReplicatedStorage": true
+  }
+}

@@ -52,7 +52,8 @@ const WINDOWS: { [string]: Node } = {
 	-- Its player rows are built from the first sample row at runtime.
 	GiftPicker = InterfaceLayout.withoutItems(GiftPickerLayout :: any, "GiftPicker/Window/Players"),
 	GroupReward = GroupRewardLayout :: any,
-	Index = IndexLayout :: any,
+	-- Its cards are built from the sample cards at runtime.
+	Index = InterfaceLayout.withoutItems(IndexLayout :: any, "Index/Window/List"),
 	OfflineEarnings = OfflineEarningsLayout :: any,
 	Rebirth = RebirthLayout :: any,
 	Settings = SettingsLayout :: any,
@@ -139,9 +140,11 @@ export type LoadingProps = {
 }
 
 --[[
-	The HUD: window buttons and the cash plate, showing cash().
+	The HUD: window buttons and the cash plate, showing cash(). The Index
+	button shows a "!" while hasIndexReward().
 ]]
-function Module.hud(cash: () -> number): Instance
+function Module.hud(cash: () -> number, hasIndexReward: () -> boolean): Instance
+	const badge = InterfaceLayout.find(HudLayout :: any, "Left/Shop/Button/Badge") :: Node
 	const bindings: InterfaceLayout.Bindings = {
 		["Cash/Amount"] = {
 			Text = function()
@@ -194,6 +197,11 @@ function Module.hud(cash: () -> number): Instance
 			}
 		end
 	end
+	-- Only the Shop button has a badge in the design.
+	table.insert(
+		bindings["Left/Index/Button"],
+		InterfaceLayout.render(badge, { [""] = { Visible = hasIndexReward } })
+	)
 
 	return InterfaceLayout.screen({
 		Layout = HudLayout :: any,

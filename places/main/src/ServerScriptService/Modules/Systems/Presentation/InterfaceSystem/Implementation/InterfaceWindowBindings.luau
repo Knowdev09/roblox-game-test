@@ -29,6 +29,9 @@ const MarketplaceClientService = require(
 const OfflineEarningsClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/OfflineEarningsSystem/SystemPackage/OfflineEarningsClientService"
 )
+const IndexClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/IndexSystem/SystemPackage/IndexClientService"
+)
 const RebirthClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Progression/RebirthSystem/SystemPackage/RebirthClientService"
 )
@@ -39,10 +42,16 @@ const TitleClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Social/TitleSystem/SystemPackage/TitleClientService"
 )
 
+const BrainrotCatalog = require("@game/ServerScriptService/Modules/DataCatalogs/BrainrotCatalog")
+
 const GiftPickerLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/GiftPicker")
+const IndexLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Index")
 const ShopLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Shop")
 const TitlesLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Titles")
 
+const IndexConfig = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/IndexSystem/Implementation/IndexConfig"
+)
 const MarketplaceConfig = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/MarketplaceSystem/Implementation/MarketplaceConfig"
 )
@@ -70,6 +79,7 @@ const action = Vide.action
 const changed = Vide.changed
 const cleanup = Vide.cleanup
 const create = Vide.create
+const derive = Vide.derive
 const source = Vide.source
 const values = Vide.values
 
@@ -84,6 +94,7 @@ const MIRRORED_FIELDS = {
 	"Settings",
 	"Titles",
 	"Potions",
+	"Index",
 }
 const SETTING_KEYS = { "Music", "SoundEffects", "LowGraphics", "HideOtherPlots", "Notifications" }
 -- Roblox fonts draw this private-use character as the Robux symbol.
@@ -104,6 +115,32 @@ const PACKS = { "LuckyPack", "GoldPack", "MegaPack" }
 const DAILY_DAYS = 7
 const ERROR_COLOR = Color3.fromRGB(255, 95, 95)
 const CODES_CARD_WIDTH = 592
+-- Colors of a brainrot's name, from the vault's Index note.
+const RARITY_COLORS: { [string]: Color3 } = {
+	Common = Color3.fromRGB(217, 217, 217),
+	Uncommon = Color3.fromRGB(91, 230, 91),
+	Rare = Color3.fromRGB(59, 164, 255),
+	Epic = Color3.fromRGB(215, 63, 226),
+	Legendary = Color3.fromRGB(243, 239, 16),
+	-- White, so the rainbow gradient shows its own colors.
+	Mythic = Color3.new(1, 1, 1),
+}
+const MYTHIC_GRADIENT = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 90, 90)),
+	ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 200, 60)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(100, 235, 110)),
+	ColorSequenceKeypoint.new(0.75, Color3.fromRGB(80, 180, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(215, 110, 255)),
+})
+-- Covers the near-black picture box of the Index card art, which would hide
+-- the pictures' black stroke and the silhouettes.
+const INDEX_PLATE_COLOR = Color3.fromRGB(98, 108, 128)
+const INDEX_PLATE_POSITION = UDim2.fromOffset(11, 11)
+const INDEX_PLATE_SIZE = UDim2.fromOffset(114, 106)
+-- Keeps long names off the card's border.
+const INDEX_NAME_INSET = 6
+-- Names longer than this use the design's smaller name text.
+const LONG_NAME_LENGTH = 12
 -- Lets the window finish opening, so the scroll is seen and measures right.
 const SCROLL_DELAY = 0.3
 const SCROLL_TWEEN = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -1023,6 +1060,218 @@ local function shop(layout: Node): Bindings
 	return bindings
 end
 
+type Mutation = BrainrotCatalog.Mutation
+
+local function isDiscovered(mutation: Mutation, name: string): boolean
+	const data = field("Index")
+	return data ~= nil and data.Discovered[BrainrotCatalog.entryKey(mutation, name)] == true
+end
+
+local function isClaimed(mutation: Mutation, name: string): boolean
+	const data = field("Index")
+	return data ~= nil and data.Claimed[BrainrotCatalog.entryKey(mutation, name)] == true
+end
+
+-- How many brainrots of a mutation are discovered, and discovered but not
+-- claimed.
+local function countIndex(mutation: Mutation): (number, number)
+	local discovered, unclaimed = 0, 0
+	for _, brainrot in BrainrotCatalog.Brainrots do
+		if isDiscovered(mutation, brainrot.Name) then
+			discovered += 1
+			if not isClaimed(mutation, brainrot.Name) then
+				unclaimed += 1
+			end
+		end
+	end
+	return discovered, unclaimed
+end
+
+local function countUnclaimed(): number
+	local total = 0
+	for _, mutation in BrainrotCatalog.Mutations do
+		const _, unclaimed = countIndex(mutation :: Mutation)
+		total += unclaimed
+	end
+	return total
+end
+
+--[[
+	Whether the Index has a reward to claim.
+]]
+function Module.hasIndexReward(): boolean
+	return countUnclaimed() > 0
+end
+
+--[[
+	One Index card. It stays a black "???" silhouette until its reward is
+	claimed, with a "!" once the brainrot is discovered.
+]]
+local function indexCard(
+	brainrot: BrainrotCatalog.Brainrot,
+	order: number,
+	mutation: () -> Mutation
+): Instance
+	const list = "Index/Window/List"
+	const card = nodeAt(IndexLayout :: any, `{list}/Tung Sahur`)
+	const unknownName = `{list}/Lirili Larila/Background/Name`
+	const known = nodeAt(
+		IndexLayout :: any,
+		if #brainrot.Name > LONG_NAME_LENGTH
+			then `{list}/Brr Brr Patapim/Background/Name`
+			else `{list}/Tung Sahur/Background/Name`
+	).Properties
+	const unknown = nodeAt(IndexLayout :: any, unknownName).Properties
+	const unknownStroke = nodeAt(IndexLayout :: any, `{unknownName}/UIStroke`).Properties
+
+	local function isRevealed(): boolean
+		return isClaimed(mutation(), brainrot.Name)
+	end
+	local function pick(whenRevealed: any, otherwise: any): () -> any
+		return function()
+			return if isRevealed() then whenRevealed else otherwise
+		end
+	end
+
+	return InterfaceLayout.render(card, {
+		[""] = { Name = brainrot.Name, LayoutOrder = order },
+		Background = {
+			create("Frame")({
+				Name = "Plate",
+				BackgroundColor3 = INDEX_PLATE_COLOR,
+				Position = INDEX_PLATE_POSITION,
+				Size = INDEX_PLATE_SIZE,
+				-- Below the picture, which comes first in the design.
+				ZIndex = 0,
+			}),
+		},
+		["Background/Image"] = {
+			Image = function()
+				return BrainrotCatalog.picture(mutation(), brainrot.Name)
+			end,
+			ImageColor3 = pick(Color3.new(1, 1, 1), Color3.new(0, 0, 0)),
+			ImageRectOffset = Vector2.zero,
+			ImageRectSize = Vector2.zero,
+		},
+		["Background/Name"] = {
+			FontFace = pick(known.FontFace, unknown.FontFace),
+			Position = known.Position + UDim2.fromOffset(INDEX_NAME_INSET, 0),
+			Size = known.Size - UDim2.fromOffset(2 * INDEX_NAME_INSET, 0),
+			Text = pick(brainrot.Name, unknown.Text),
+			TextColor3 = pick(RARITY_COLORS[brainrot.Rarity], unknown.TextColor3),
+			TextSize = pick(known.TextSize, unknown.TextSize),
+			create("UIGradient")({
+				Color = MYTHIC_GRADIENT,
+				Enabled = function()
+					return brainrot.Rarity == "Mythic" and isRevealed()
+				end,
+			}),
+		},
+		["Background/Name/UIStroke"] = {
+			Color = pick(Color3.new(0, 0, 0), unknownStroke.Color),
+		},
+		["Background/Badge"] = {
+			Visible = function()
+				return isDiscovered(mutation(), brainrot.Name) and not isRevealed()
+			end,
+		},
+	})
+end
+
+local function index(layout: Node): Bindings
+	const selected = source("Normal" :: Mutation)
+	const unclaimedCount = derive(countUnclaimed)
+	const total = #BrainrotCatalog.Brainrots
+
+	const cards = {}
+	for order, brainrot in BrainrotCatalog.Brainrots do
+		cards[order] = indexCard(brainrot, order, selected)
+	end
+
+	const claimAll = grayWhen(nodeAt(layout, "Index/ClaimAll/Button").Properties, function()
+		return unclaimedCount() == 0
+	end)
+	claimAll.Activated = function()
+		if unclaimedCount() == 0 then
+			notify("Info", "Discover new brainrots to earn cash")
+			return
+		end
+		const claimed = IndexClientService:ClaimAllAsync()
+		if claimed > 0 then
+			const cash = InterfaceFormat.formatCash(claimed * IndexConfig.DiscoveryCash)
+			notify("Success", `+{cash} from the Index!`)
+		end
+	end
+
+	-- The design centers the title beside the icon; it centers on the window.
+	const window = nodeAt(layout, "Index/Window").Properties
+	local function centered(name: string): { [any]: any }
+		const design = nodeAt(layout, `Index/Window/{name}`).Properties
+		return {
+			Position = UDim2.fromOffset(0, (design.Position :: UDim2).Y.Offset),
+			Size = UDim2.fromOffset(
+				(window.Size :: UDim2).X.Offset,
+				(design.Size :: UDim2).Y.Offset
+			),
+		}
+	end
+
+	const discoveredLabel = centered("Discovered")
+	discoveredLabel.Text = function()
+		const discovered = countIndex(selected())
+		return `{discovered}/{total} Discovered`
+	end
+
+	const bindings: Bindings = {
+		["Index/Window/List"] = cards,
+		["Index/Window/Title"] = centered("Title"),
+		["Index/Window/Discovered"] = discoveredLabel,
+		["Index/ClaimAll/Button"] = claimAll,
+		["Index/ClaimAll/Button/Label"] = {
+			Text = function()
+				const cash = unclaimedCount() * IndexConfig.DiscoveryCash
+				return if cash > 0
+					then `Claim All ({InterfaceFormat.formatCash(cash)})`
+					else "Claim All"
+			end,
+		},
+	}
+	-- The design draws Normal selected: its tab reaches closer to the window.
+	const selectedSize = nodeAt(layout, "Index/Mutations/Normal").Properties.Size
+	const plainSize = nodeAt(layout, "Index/Mutations/Gold").Properties.Size
+	for _, name in BrainrotCatalog.Mutations do
+		const mutation: Mutation = name :: Mutation
+		const path = `Index/Mutations/{mutation}`
+		bindings[path] = {
+			Size = function()
+				return if selected() == mutation then selectedSize else plainSize
+			end,
+		}
+		bindings[`{path}/Button`] = {
+			Activated = function()
+				selected(mutation)
+			end,
+		}
+		for _, label in { "Label", "Progress" } do
+			const design = nodeAt(layout, `{path}/Button/{label}`).Properties
+			bindings[`{path}/Button/{label}`] = {
+				Size = UDim2.new(1, 0, 0, (design.Size :: UDim2).Y.Offset),
+			}
+		end
+		bindings[`{path}/Button/Progress`].Text = function()
+			const discovered = countIndex(mutation)
+			return `{discovered}/{total}`
+		end
+		bindings[`{path}/Button/Badge`] = {
+			Visible = function()
+				const _, unclaimed = countIndex(mutation)
+				return unclaimed > 0
+			end,
+		}
+	end
+	return bindings
+end
+
 local function starterPack(layout: Node): Bindings
 	const bindings: Bindings = {
 		["StarterPack/Window/Buy/Button"] = {
@@ -1057,6 +1306,8 @@ function Module.forWindow(name: string, layout: Node): Bindings?
 		return dailyRewards(layout)
 	elseif name == "GroupReward" then
 		return groupReward()
+	elseif name == "Index" then
+		return index(layout)
 	elseif name == "OfflineEarnings" then
 		return offlineEarnings(layout)
 	elseif name == "Rebirth" then

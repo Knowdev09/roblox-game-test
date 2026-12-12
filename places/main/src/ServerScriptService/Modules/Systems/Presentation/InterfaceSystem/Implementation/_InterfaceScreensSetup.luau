@@ -4,6 +4,8 @@ const ContentProvider = game:GetService("ContentProvider")
 
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
+const BrainrotCatalog = require("@game/ServerScriptService/Modules/DataCatalogs/BrainrotCatalog")
+
 const DataClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Core/DataSystem/SystemPackage/DataClientService"
 )
@@ -19,6 +21,20 @@ const LOADED_HOLD_SECONDS = 0.6
 -- The loading screen stops waiting for images after this long.
 const IMAGES_TIMEOUT_SECONDS = 10
 
+-- Every brainrot picture, the mutation the Index opens on first.
+local function brainrotPictures(): { string }
+	const pictures = {}
+	for _, mutation in BrainrotCatalog.Mutations do
+		for _, brainrot in BrainrotCatalog.Brainrots do
+			table.insert(
+				pictures,
+				BrainrotCatalog.picture(mutation :: BrainrotCatalog.Mutation, brainrot.Name)
+			)
+		end
+	end
+	return pictures
+end
+
 local Module = {}
 
 const cash = source(0)
@@ -29,7 +45,7 @@ local areImagesLoaded = false
 
 function Module:Start()
 	InterfaceClientService:MountScreen(function()
-		return InterfaceScreens.hud(cash)
+		return InterfaceScreens.hud(cash, InterfaceWindowBindings.hasIndexReward)
 	end)
 	InterfaceClientService:MountScreen(function()
 		return InterfaceScreens.boosts(boosts)
@@ -61,6 +77,8 @@ function Module:Start()
 	task.spawn(function()
 		ContentProvider:PreloadAsync(InterfaceScreens.images() :: { any })
 		areImagesLoaded = true
+		-- Too many to make the loading screen wait for.
+		ContentProvider:PreloadAsync(brainrotPictures() :: { any })
 	end)
 
 	task.spawn(function()
