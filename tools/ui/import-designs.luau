@@ -17,8 +17,9 @@ local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 
 local DEFAULT_OUTPUT = "places/main/src/ServerScriptService/Modules/InterfaceLayouts"
--- The kit sheet only shows the shared parts; no screen uses it.
-local SKIPPED_FILES = { "KitUI.rbxm" }
+-- The kit sheet only shows the shared parts, and codes moved into the Shop;
+-- no screen uses either.
+local SKIPPED_FILES = { "CodesUI.rbxm", "KitUI.rbxm" }
 -- vide sets its own defaults for these, so they are written even when they
 -- match Roblox's.
 local ALWAYS_WRITTEN = {

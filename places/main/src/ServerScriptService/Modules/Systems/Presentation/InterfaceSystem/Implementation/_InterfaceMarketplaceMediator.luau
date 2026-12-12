@@ -50,6 +50,18 @@ local function thankAsync(kind: "Pass" | "Product", key: string?)
 	})
 end
 
+function Module:Init()
+	MarketplaceClientService.GiftReceived:Connect(function(passKey: string, giver: string)
+		const info = MarketplaceClientService:GetInfoAsync("Pass", passKey)
+		InterfaceClientService:ShowThanks({
+			ItemName = if info then info.Name else passKey,
+			Gave = PASS_GAVE,
+			Icon = if info then info.Icon else nil,
+			From = giver,
+		})
+	end)
+end
+
 function Module:Start()
 	MarketplaceService.PromptProductPurchaseFinished:Connect(
 		function(userId: number, productId: number, isPurchased: boolean)

@@ -42,6 +42,27 @@ function Module:GetProfile(player: Player): any
 end
 
 --[[
+	Sends a message to a player's saved data, whether they are in this server,
+	another one, or offline (they get it when they next join). Returns false
+	if it could not be stored.
+]]
+function Module:SendMessageAsync(userId: number, key: string, message: { [string]: any }): boolean
+	return (playerData.Service :: any):sendGlobalMessage(key, userId, message)
+end
+
+--[[
+	Handles messages sent with SendMessageAsync, once the player's data is
+	loaded. A handler that returns false gets the message again next time.
+	Call it from Start, once per key.
+]]
+function Module:HandleMessages(
+	key: string,
+	handler: (player: Player, message: { [string]: any }) -> boolean
+)
+	playerData.Service:addGlobalCallback(key, handler :: any)
+end
+
+--[[
 	Waits for the player's data to load. Returns nil if the player leaves first.
 ]]
 function Module:WaitForDataAsync(player: Player): DataValue?

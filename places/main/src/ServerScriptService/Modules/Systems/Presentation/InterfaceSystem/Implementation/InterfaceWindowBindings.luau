@@ -86,14 +86,21 @@ const MIRRORED_FIELDS = {
 const SETTING_KEYS = { "Music", "SoundEffects", "LowGraphics", "HideOtherPlots", "Notifications" }
 -- Roblox fonts draw this private-use character as the Robux symbol.
 const ROBUX = utf8.char(0xE002)
-const TITLE_ROWS = 5
 -- Height of the dark lip at the bottom of the gray button art.
 const FLOOR_BUTTON_LIP = 8
-const TYCOON_ROW_TINT = Color3.fromRGB(255, 214, 60)
+-- Title rows that borrow Title1's gray row art, tinted.
+const TITLE_ROW_TINTS: { [number]: Color3 } = {
+	-- The export cut Title5's row art short (no bottom border, Bugs #11).
+	[5] = Color3.fromRGB(255, 214, 60),
+	-- Masters and VIP, which the design has no rows for.
+	[6] = Color3.fromRGB(190, 110, 255),
+	[7] = Color3.fromRGB(255, 190, 40),
+}
 const POTION_DOSE_MINUTES = MarketplaceConfig.PotionDoseSeconds // 60
 -- Packs need the brainrot system; their buttons say so until then.
 const PACKS = { "LuckyPack", "GoldPack", "MegaPack" }
 const DAILY_DAYS = 7
+const ERROR_COLOR = Color3.fromRGB(255, 95, 95)
 
 const CODE_MESSAGES = {
 	Redeemed = "Code redeemed!",
@@ -125,6 +132,8 @@ end
 const now = source(os.time())
 -- Robux prices by "Pass:Key" or "Product:Key", filled in by connect().
 const prices = source({} :: { [string]: number })
+-- Passes this player owns (bought, gifted or in a bundle), kept by connect().
+const ownedPasses = source({} :: { [string]: boolean })
 -- The pass the gift picker gives.
 const giftPass = source("VIP")
 
@@ -216,6 +225,31 @@ local function bindRobuxButton(
 	}
 end
 
+--[[
+	Properties that draw a colored button gray while isGray(), for buttons
+	whose design has no disabled look: the Titles design's gray button,
+	stretched by its middle.
+]]
+local function grayWhen(design: { [string]: any }, isGray: () -> boolean): { [any]: any }
+	const gray =
+		nodeAt(TitlesLayout, "Titles/Window/List/Title1/Background/Equip/Button").Properties
+	const graySize = gray.ImageRectSize :: Vector2
+	const designSlice = design.SliceCenter or Rect.new(0, 0, 0, 0)
+	const graySlice = Rect.new(16, 16, graySize.X - 16, graySize.Y - 16)
+	local function pick(whenGray: any, otherwise: any): () -> any
+		return function()
+			return if isGray() then whenGray else otherwise
+		end
+	end
+	return {
+		Image = pick(gray.Image, design.Image),
+		ImageRectOffset = pick(gray.ImageRectOffset, design.ImageRectOffset or Vector2.zero),
+		ImageRectSize = pick(graySize, design.ImageRectSize or Vector2.zero),
+		ScaleType = pick(Enum.ScaleType.Slice, design.ScaleType or Enum.ScaleType.Stretch),
+		SliceCenter = pick(graySlice, designSlice),
+	}
+end
+
 local function formatDuration(seconds: number): string
 	const hours = seconds // 3600
 	const minutes = seconds % 3600 // 60
@@ -271,40 +305,22 @@ local function dailyRewards(layout: Node): Bindings
 		)
 	end
 
-	-- The Daily Rewards design has no waiting look for Claim, so it borrows
-	-- the gray button of the Titles design, stretched by its middle.
-	const claimNode = nodeAt(layout, "DailyRewards/Window/Claim/Button").Properties
-	const grayNode =
-		nodeAt(TitlesLayout, "Titles/Window/List/Title1/Background/Equip/Button").Properties
-	const graySize = grayNode.ImageRectSize :: Vector2
 	local function isWaiting(): boolean
 		return field("DailyReward") ~= nil and not claimState().CanClaim
 	end
 
+	const claim = grayWhen(nodeAt(layout, "DailyRewards/Window/Claim/Button").Properties, isWaiting)
+	claim.Activated = function()
+		const day = DailyRewardClientService:ClaimAsync()
+		if day then
+			notify("Success", `Day {day} reward claimed!`)
+		else
+			notify("Error", "Come back later for your next reward")
+		end
+	end
+
 	const bindings: Bindings = {
-		["DailyRewards/Window/Claim/Button"] = {
-			Image = function()
-				return if isWaiting() then grayNode.Image else claimNode.Image
-			end,
-			ImageRectOffset = function()
-				return if isWaiting() then grayNode.ImageRectOffset else claimNode.ImageRectOffset
-			end,
-			ImageRectSize = function()
-				return if isWaiting() then graySize else claimNode.ImageRectSize
-			end,
-			ScaleType = function()
-				return if isWaiting() then Enum.ScaleType.Slice else Enum.ScaleType.Stretch
-			end,
-			SliceCenter = Rect.new(16, 16, graySize.X - 16, graySize.Y - 16),
-			Activated = function()
-				const day = DailyRewardClientService:ClaimAsync()
-				if day then
-					notify("Success", `Day {day} reward claimed!`)
-				else
-					notify("Error", "Come back later for your next reward")
-				end
-			end,
-		},
+		["DailyRewards/Window/Claim/Button"] = claim,
 		["DailyRewards/Window/Timer"] = {
 			Text = function()
 				if not field("DailyReward") then
@@ -332,7 +348,15 @@ local function dailyRewards(layout: Node): Bindings
 	for day = 1, DAILY_DAYS do
 		const path = `{days}/Day{day}/Background`
 		if rewards[day] then
-			bindings[`{path}/Reward`] = { Text = formatReward(rewards[day]) }
+			bindings[`{path}/Reward`] = {
+				Text = function()
+					const reward = table.clone(rewards[day])
+					if ownedPasses().VIP then
+						reward.Amount *= MarketplaceConfig.VipDailyRewardMultiplier
+					end
+					return formatReward(reward)
+				end,
+			}
 		end
 
 		local function isClaimed(): boolean
@@ -374,26 +398,6 @@ local function dailyRewards(layout: Node): Bindings
 		bindings[path] = background
 	end
 	return bindings
-end
-
-local function codes(): Bindings
-	local typed = ""
-	const result = source("")
-	return {
-		["Codes/Window/Input/TextBox"] = {
-			changed("Text", function(text: string)
-				typed = text
-			end),
-		},
-		["Codes/Window/Redeem/Button"] = {
-			Activated = function()
-				const outcome = CodesClientService:RedeemAsync(typed)
-				result(CODE_MESSAGES[outcome] or "")
-				notify(if outcome == "Redeemed" then "Success" else "Error", result())
-			end,
-		},
-		["Codes/Window/Result"] = { Text = result },
-	}
 end
 
 local function groupReward(): Bindings
@@ -527,20 +531,17 @@ local function titles(layout: Node): Bindings
 	const plainRect = rectOf(layout, `{list}/Title1/Background/Equip/Button`)
 	const equipRect = rectOf(layout, `{list}/Title2/Background/Equip/Button`)
 	const lockNode = nodeAt(layout, `{list}/Title4/Background/Equip/Button/Icon`)
-	-- The export cut Title5's row art short (no bottom border, Bugs #11), so
-	-- it borrows Title1's gray row, tinted yellow.
 	const fullRow = nodeAt(layout, `{list}/Title1/Background`).Properties
-	bindings[`{list}/Title5/Background`] = {
-		ImageColor3 = TYCOON_ROW_TINT,
-		ImageRectOffset = fullRow.ImageRectOffset,
-		ImageRectSize = fullRow.ImageRectSize,
-	}
+	for row, tint in TITLE_ROW_TINTS do
+		bindings[`{list}/Title{row}/Background`] = {
+			ImageColor3 = tint,
+			ImageRectOffset = fullRow.ImageRectOffset,
+			ImageRectSize = fullRow.ImageRectSize,
+		}
+	end
 	const plainLabel = nodeAt(layout, `{list}/Title1/Background/Equip/Button/Label`).Properties
 	const lockedLabel = nodeAt(layout, `{list}/Title4/Background/Equip/Button/Label`).Properties
 	for row, title in TitleSharedService:GetTitles() do
-		if row > TITLE_ROWS then
-			break
-		end
 		local function isOwned(): boolean
 			const data = field("Titles")
 			return title.Requirement == nil or (data ~= nil and data.Owned[title.Key] == true)
@@ -662,8 +663,6 @@ local function giftPicker(): Bindings
 
 	const search = source("")
 	const others = source({} :: { Player })
-	-- Bumped when any player's attributes change, so ownership re-reads.
-	const attributesVersion = source(0)
 	local function refresh()
 		const list = {}
 		for _, player in Players:GetPlayers() do
@@ -673,18 +672,7 @@ local function giftPicker(): Bindings
 		end
 		others(list)
 	end
-	local function watch(player: Player)
-		cleanup(player.AttributeChanged:Connect(function()
-			attributesVersion(attributesVersion() + 1)
-		end))
-	end
-	for _, player in Players:GetPlayers() do
-		watch(player)
-	end
-	cleanup(Players.PlayerAdded:Connect(function(player: Player)
-		watch(player)
-		refresh()
-	end))
+	cleanup(Players.PlayerAdded:Connect(refresh))
 	cleanup(Players.PlayerRemoving:Connect(function()
 		task.defer(refresh)
 	end))
@@ -705,13 +693,18 @@ local function giftPicker(): Bindings
 		return list
 	end
 
-	local function owns(player: Player): boolean
-		attributesVersion()
-		const attribute = MarketplaceClientService.PASS_ATTRIBUTE_PREFIX .. giftPass()
-		return player:GetAttribute(attribute) == true
-	end
-
 	const playerRows = values(shown, function(player: Player, index: () -> number)
+		-- Bumped when the player's attributes change, so ownership re-reads.
+		const attributesVersion = source(0)
+		cleanup(player.AttributeChanged:Connect(function()
+			attributesVersion(attributesVersion() + 1)
+		end))
+		local function isOwner(): boolean
+			attributesVersion()
+			const attribute = MarketplaceClientService.PASS_ATTRIBUTE_PREFIX .. giftPass()
+			return player:GetAttribute(attribute) == true
+		end
+
 		return InterfaceLayout.render(rowNode, {
 			[""] = { Name = player.Name, LayoutOrder = index },
 			["Background/Avatar"] = {
@@ -722,7 +715,7 @@ local function giftPicker(): Bindings
 			["Background/Gift/Button"] = {
 				Activated = function()
 					const giftKey = giftProductFor(giftPass())
-					if owns(player) then
+					if isOwner() then
 						notify("Info", `{player.DisplayName} already owns this`)
 					elseif
 						not giftKey or not MarketplaceClientService:PromptGiftAsync(giftKey, player)
@@ -731,29 +724,29 @@ local function giftPicker(): Bindings
 					end
 				end,
 				ImageRectOffset = function()
-					return if owns(player)
+					return if isOwner()
 						then ownedButton.Properties.ImageRectOffset
 						else giftButton.Properties.ImageRectOffset
 				end,
 			},
 			["Background/Gift/Button/Icon"] = {
 				Visible = function()
-					return not owns(player)
+					return not isOwner()
 				end,
 			},
 			["Background/Gift/Button/Label"] = {
 				Position = function()
-					return if owns(player)
+					return if isOwner()
 						then ownedLabel.Properties.Position
 						else giftLabel.Properties.Position
 				end,
 				Size = function()
-					return if owns(player)
+					return if isOwner()
 						then ownedLabel.Properties.Size
 						else giftLabel.Properties.Size
 				end,
 				Text = function()
-					return if owns(player) then "Owns it" else "Gift"
+					return if isOwner() then "Owns it" else "Gift"
 				end,
 			},
 		})
@@ -880,17 +873,23 @@ local function shop(layout: Node): Bindings
 		Masters = "MastersRow",
 	}
 	for pass, row in passRows do
-		bindings[`{list}/{row}/{pass}/Background/Buy/Button`] = {
-			Activated = function()
+		local function isOwned(): boolean
+			return ownedPasses()[pass] == true
+		end
+		const button = `{list}/{row}/{pass}/Background/Buy/Button`
+		const buy = grayWhen(nodeAt(layout, button).Properties, isOwned)
+		buy.Activated = function()
+			if isOwned() then
+				notify("Info", "You already own this. Use the gift button to give it!")
+			else
 				promptPass(pass)
-			end,
-		}
-		bindRobuxButton(
-			bindings,
-			layout,
-			`{list}/{row}/{pass}/Background/Buy/Button`,
-			priceText("Pass", pass)
-		)
+			end
+		end
+		bindings[button] = buy
+		const price = priceText("Pass", pass)
+		bindRobuxButton(bindings, layout, button, function()
+			return if isOwned() then "Owned" else price()
+		end)
 		bindings[`{list}/{row}/{pass}/Background/Gift/Button`] = {
 			Activated = function()
 				giftPass(pass)
@@ -898,6 +897,9 @@ local function shop(layout: Node): Bindings
 			end,
 		}
 	end
+	bindings[`{list}/PassRow1/VIP/Background/Perk`] = {
+		Text = `{MarketplaceConfig.VipCashMultiplier}x cash, chat tag\n{MarketplaceConfig.VipDailyRewardMultiplier}x daily rewards`,
+	}
 	for _, bundle in { "Cash5", "Cash30", "Cash120" } do
 		bindings[`{list}/CashRow/{bundle}/Background/Buy/Button`] = {
 			Activated = function()
@@ -917,12 +919,15 @@ local function shop(layout: Node): Bindings
 		}
 	end
 	for _, pack in PACKS do
-		bindings[`{list}/PackRow/{pack}/Background/Buy/Button`] = {
-			Activated = function()
-				notify("Info", "Packs are coming soon")
-			end,
-		}
-		bindRobuxButton(bindings, layout, `{list}/PackRow/{pack}/Background/Buy/Button`, function()
+		const button = `{list}/PackRow/{pack}/Background/Buy/Button`
+		const buy = grayWhen(nodeAt(layout, button).Properties, function()
+			return true
+		end)
+		buy.Activated = function()
+			notify("Info", "Packs are coming soon")
+		end
+		bindings[button] = buy
+		bindRobuxButton(bindings, layout, button, function()
 			return "Soon"
 		end)
 	end
@@ -932,6 +937,29 @@ local function shop(layout: Node): Bindings
 			Text = `+{formatReward(mastersCash)} cash instantly`,
 		}
 	end
+
+	const codes = `{list}/CodesRow/Codes/Background`
+	local typedCode = ""
+	const codeResult = source("")
+	bindings[`{codes}/Input/TextBox`] = {
+		changed("Text", function(text: string)
+			typedCode = text
+		end),
+	}
+	bindings[`{codes}/Redeem/Button`] = {
+		Activated = function()
+			const outcome = CodesClientService:RedeemAsync(typedCode)
+			codeResult(CODE_MESSAGES[outcome] or "")
+			notify(if outcome == "Redeemed" then "Success" else "Error", codeResult())
+		end,
+	}
+	const redeemedColor = nodeAt(layout, `{codes}/Result`).Properties.TextColor3
+	bindings[`{codes}/Result`] = {
+		Text = codeResult,
+		TextColor3 = function()
+			return if codeResult() == CODE_MESSAGES.Redeemed then redeemedColor else ERROR_COLOR
+		end,
+	}
 	return bindings
 end
 
@@ -967,8 +995,6 @@ end
 function Module.forWindow(name: string, layout: Node): Bindings?
 	if name == "DailyRewards" then
 		return dailyRewards(layout)
-	elseif name == "Codes" then
-		return codes()
 	elseif name == "GroupReward" then
 		return groupReward()
 	elseif name == "OfflineEarnings" then
@@ -1001,6 +1027,18 @@ function Module.connect(data: any)
 		data[name].Changed(function()
 			value(data[name]())
 		end)
+	end
+	const player = Players.LocalPlayer
+	for _, key in PRICED_PASSES do
+		local function refreshOwned()
+			const owned = table.clone(ownedPasses())
+			owned[key] = MarketplaceClientService:OwnsPass(key)
+			ownedPasses(owned)
+		end
+		player
+			:GetAttributeChangedSignal(MarketplaceClientService.PASS_ATTRIBUTE_PREFIX .. key)
+			:Connect(refreshOwned)
+		refreshOwned()
 	end
 	task.spawn(function()
 		const loaded: { [string]: number } = {}

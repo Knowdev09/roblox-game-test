@@ -4,6 +4,7 @@ const MarketplaceService = game:GetService("MarketplaceService")
 const Players = game:GetService("Players")
 
 const Networker = require("@game/ReplicatedStorage/Packages/Networker")
+const Signal = require("@game/ReplicatedStorage/Packages/Signal")
 
 const MarketplaceSharedService = require("./MarketplaceSharedService")
 
@@ -15,6 +16,10 @@ export type ProductInfo = {
 }
 
 local Module = setmetatable({}, MarketplaceSharedService)
+
+-- Fires with the pass key and the giver's name when another player's gift
+-- arrives. Connect during Init: a gift can be waiting when the player joins.
+Module.GiftReceived = Signal.new()
 
 local network: Networker.Client? = nil
 const infos: { [string]: ProductInfo } = {}
@@ -104,6 +109,19 @@ function Module:PromptGiftAsync(giftProductKey: string, receiver: Player): boole
 		return false
 	end
 	return Module:PromptProduct(giftProductKey)
+end
+
+--[[
+	Server message: another player gave this one a pass.
+]]
+function Module:ReceiveGift(passKey: string, giver: string)
+	Module.GiftReceived:Fire(passKey, giver)
+end
+
+function Module:Start()
+	-- The server can send a gift before this client asks for anything. Waits
+	-- for the server's remotes.
+	task.spawn(getNetwork)
 end
 
 --[[

@@ -16,6 +16,8 @@ type Config = {
 	PotionDoseSeconds: number,
 	CashBundles: { [string]: { Minutes: number, MinimumCash: number } },
 	StarterPack: { Reward },
+	VipCashMultiplier: number,
+	VipDailyRewardMultiplier: number,
 }
 
 const CONFIG: Config = {
@@ -89,6 +91,10 @@ const CONFIG: Config = {
 		{ Kind = "Cash", Amount = 25000 },
 		{ Kind = "Boost", Key = "Luck", Amount = 30 * 60 },
 	},
+
+	-- VIP perks; its chat tag and gold name are in the Social systems.
+	VipCashMultiplier = 1.5,
+	VipDailyRewardMultiplier = 2,
 }
 
 return CONFIG

@@ -201,6 +201,44 @@ function Module.find(node: Node, path: string): Node?
 end
 
 --[[
+	Returns a copy of the layout with more items in the list at the path, each
+	a copy of the item called sourceName, for lists longer than their design.
+]]
+function Module.withCopies(
+	node: Node,
+	path: string,
+	sourceName: string,
+	copyNames: { string }
+): Node
+	const names = string.split(path, "/")
+
+	local function extend(current: Node, depth: number): Node
+		const copy = table.clone(current)
+		copy.Children = table.clone(current.Children)
+		if depth > #names then
+			const item = Module.find(current, sourceName) :: Node
+			for _, copyName in copyNames do
+				const added = table.clone(item)
+				added.Name = copyName
+				added.Properties = table.clone(item.Properties)
+				-- Items sort by it, and the design numbers them from 1.
+				added.Properties.LayoutOrder = #copy.Children
+				table.insert(copy.Children, added)
+			end
+			return copy
+		end
+		for index, child in current.Children do
+			if child.Name == names[depth] then
+				copy.Children[index] = extend(child, depth + 1)
+			end
+		end
+		return copy
+	end
+
+	return extend(node, 1)
+end
+
+--[[
 	Returns a copy of the layout where the node at the path keeps only its
 	layout objects (UIListLayout, UIPadding, ...), so code can fill a list
 	whose design holds sample items.
@@ -246,13 +284,8 @@ end
 	80% of the screen height and slides up as it opens. The red X closes it.
 ]]
 function Module.window(props: WindowProps): Instance
-	-- The main frame becomes a CanvasGroup, so the whole window fades as one.
-	const designMain = mainFrameOf(props.Layout)
-	const main = table.clone(designMain)
-	main.ClassName = "CanvasGroup"
-	const layout = table.clone(props.Layout)
-	layout.Children = table.clone(layout.Children)
-	layout.Children[table.find(layout.Children, designMain) :: number] = main
+	const layout = props.Layout
+	const main = mainFrameOf(layout)
 	const designSize = (main.Properties.Size :: UDim2).Y.Offset
 	const fitScale = InterfaceScreen.windowScale(designSize)
 	-- 0 closed, 1 open. Closing plays the opening backwards, then switches
@@ -269,10 +302,6 @@ function Module.window(props: WindowProps): Instance
 			DisplayOrder = props.DisplayOrder,
 		},
 		[main.Name] = {
-			BackgroundTransparency = 1,
-			GroupTransparency = function()
-				return 1 - openness()
-			end,
 			Position = function()
 				return CENTER_POSITION + WINDOW_CLOSED_OFFSET:Lerp(UDim2.new(), openness())
 			end,
@@ -288,7 +317,21 @@ function Module.window(props: WindowProps): Instance
 		defaults[closePath] = { Activated = props.Close }
 	end
 
-	return Module.render(layout, mergeBindings(defaults, props.Bindings))
+	const gui = Module.render(layout, mergeBindings(defaults, props.Bindings))
+	-- The whole window fades as one in a CanvasGroup. It covers the screen
+	-- because it clips, and window art reaches outside the main frame.
+	const fade = create("CanvasGroup")({
+		Name = "Fade",
+		BackgroundTransparency = 1,
+		GroupTransparency = function()
+			return math.clamp(1 - openness(), 0, 1)
+		end,
+		Size = UDim2.fromScale(1, 1),
+	})
+	const mainFrame = gui:FindFirstChild(main.Name) :: Instance
+	mainFrame.Parent = fade
+	fade.Parent = gui
+	return gui
 end
 
 --[[

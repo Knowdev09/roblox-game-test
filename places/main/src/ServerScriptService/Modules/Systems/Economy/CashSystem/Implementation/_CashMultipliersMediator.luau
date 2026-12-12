@@ -3,6 +3,9 @@
 const BoostServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/BoostSystem/SystemPackage/BoostServerService"
 )
+const MarketplaceConfig = require(
+	"@game/ServerScriptService/Modules/Systems/Economy/MarketplaceSystem/Implementation/MarketplaceConfig"
+)
 const MarketplaceServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/MarketplaceSystem/SystemPackage/MarketplaceServerService"
 )
@@ -27,7 +30,7 @@ function Module:Init()
 	end)
 	CashServerService:RegisterMultiplier("VipPass", function(player)
 		return if MarketplaceServerService:OwnsPass(player, "VIP")
-			then CashConfig.VipMultiplier
+			then MarketplaceConfig.VipCashMultiplier
 			else 1
 	end)
 	CashServerService:RegisterMultiplier("Title", function(player)

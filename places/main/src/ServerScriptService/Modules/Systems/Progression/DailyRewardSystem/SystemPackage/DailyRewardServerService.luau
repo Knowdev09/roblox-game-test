@@ -16,6 +16,17 @@ const CLAIM_COOLDOWN = 1
 
 local Module = setmetatable({}, DailyRewardSharedService)
 
+local multiplierOf = function(_player: Player): number
+	return 1
+end
+
+--[[
+	Sets how many times over a player gets each reward, 1 by default.
+]]
+function Module:SetMultiplier(getMultiplier: (player: Player) -> number)
+	multiplierOf = getMultiplier
+end
+
 --[[
 	Client request: claim today's reward. Returns the day claimed, or nil.
 ]]
@@ -32,9 +43,12 @@ function Module:RequestClaim(player: Player): number?
 		os.time(),
 		rules
 	)
-	if
-		not state.CanClaim or not RewardServerService:Grant(player, rules.Rewards[state.NextDay])
-	then
+	if not state.CanClaim then
+		return nil
+	end
+	const reward = table.clone(rules.Rewards[state.NextDay])
+	reward.Amount *= multiplierOf(player)
+	if not RewardServerService:Grant(player, reward) then
 		return nil
 	end
 	data.DailyReward.Claimed(state.Claimed + 1)

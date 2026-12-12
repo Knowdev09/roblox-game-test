@@ -244,7 +244,7 @@ return {
 				AnchorPoint = Vector2.new(1, 0.5),
 				BackgroundTransparency = 1,
 				Position = UDim2.new(1, -24, 0.5, 0),
-				Size = UDim2.fromOffset(112, 390),
+				Size = UDim2.fromOffset(112, 256),
 			},
 			Children = {
 				{
@@ -306,68 +306,6 @@ return {
 										Position = UDim2.fromOffset(0, 88),
 										Size = UDim2.fromOffset(112, 32),
 										Text = "Titles",
-										TextColor3 = Color3.fromRGB(255, 255, 255),
-										TextSize = 28,
-									},
-									Children = {
-										{
-											ClassName = "UIStroke",
-											Name = "UIStroke",
-											Properties = {
-												Thickness = 2.5,
-											},
-											Children = {},
-										},
-									},
-								},
-							},
-						},
-					},
-				},
-				{
-					ClassName = "Frame",
-					Name = "Codes",
-					Properties = {
-						BackgroundTransparency = 1,
-						LayoutOrder = 2,
-						Size = UDim2.fromOffset(112, 122),
-					},
-					Children = {
-						{
-							ClassName = "ImageButton",
-							Name = "Button",
-							Properties = {
-								AutoButtonColor = false,
-								BackgroundTransparency = 1,
-								Size = UDim2.fromScale(1, 1),
-							},
-							Children = {
-								{
-									ClassName = "ImageLabel",
-									Name = "Icon",
-									Properties = {
-										BackgroundTransparency = 1,
-										Image = "rbxassetid://136487131119989",
-										ImageRectOffset = Vector2.new(390, 0),
-										ImageRectSize = Vector2.new(128, 128),
-										Position = UDim2.fromOffset(10, 0),
-										Size = UDim2.fromOffset(92, 92),
-									},
-									Children = {},
-								},
-								{
-									ClassName = "TextLabel",
-									Name = "Label",
-									Properties = {
-										BackgroundTransparency = 1,
-										FontFace = Font.new(
-											"rbxasset://fonts/families/GothamSSm.json",
-											Enum.FontWeight.Heavy,
-											Enum.FontStyle.Normal
-										),
-										Position = UDim2.fromOffset(0, 88),
-										Size = UDim2.fromOffset(112, 32),
-										Text = "Codes",
 										TextColor3 = Color3.fromRGB(255, 255, 255),
 										TextSize = 28,
 									},

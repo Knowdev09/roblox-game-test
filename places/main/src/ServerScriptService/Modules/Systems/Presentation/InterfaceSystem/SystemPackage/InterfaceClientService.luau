@@ -29,6 +29,8 @@ export type Thanks = {
 	Gave: string,
 	-- An image id, or nil to keep the design's icon.
 	Icon: string?,
+	-- Who gave it, when it is a gift from another player.
+	From: string?,
 }
 
 export type ConfirmRequest = {

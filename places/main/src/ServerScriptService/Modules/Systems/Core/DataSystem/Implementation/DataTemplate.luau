@@ -15,6 +15,9 @@ local Module = {
 	Receipts = {} :: { string },
 	-- MarketplaceSystem: passes received as gifts, by pass key.
 	GiftedPasses = {} :: { [string]: boolean },
+	-- MarketplaceSystem: UserId the next bought gift goes to, 0 for none. Saved
+	-- so a purchase Roblox retries after a rejoin still reaches them.
+	GiftTarget = 0,
 	-- MarketplaceSystem: passes whose one-time reward was given, by pass key.
 	PassRewardsGiven = {} :: { [string]: boolean },
 

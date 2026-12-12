@@ -17,7 +17,6 @@ const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
 const InterfaceScreen = require("../SystemPackage/InterfaceScreen")
 
 const BoostsLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Boosts")
-const CodesLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Codes")
 const ConfirmLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Confirm")
 const DailyRewardsLayout =
 	require("@game/ServerScriptService/Modules/InterfaceLayouts/DailyRewards")
@@ -48,7 +47,6 @@ type Node = InterfaceLayout.Node
 
 -- Windows other systems open by name.
 const WINDOWS: { [string]: Node } = {
-	Codes = CodesLayout :: any,
 	DailyRewards = DailyRewardsLayout :: any,
 	Floors = FloorsLayout :: any,
 	-- Its player rows are built from the first sample row at runtime.
@@ -60,12 +58,18 @@ const WINDOWS: { [string]: Node } = {
 	Settings = SettingsLayout :: any,
 	Shop = ShopLayout :: any,
 	StarterPack = StarterPackLayout :: any,
-	Titles = TitlesLayout :: any,
+	-- The design has five rows; the pass titles come after them.
+	Titles = InterfaceLayout.withCopies(
+		TitlesLayout :: any,
+		"Titles/Window/List",
+		"Title1",
+		{ "Title6", "Title7" }
+	),
 }
 -- HUD column (in the design) for each window button.
 const HUD_BUTTONS: { [string]: { string } } = {
 	Left = { "Shop", "Rebirth", "Index" },
-	Right = { "Codes", "Floors" },
+	Right = { "Floors" },
 }
 -- Opened from the top bar instead (see _InterfaceTopbarMediator).
 const HIDDEN_HUD_BUTTONS = { "Right/Titles" }
@@ -332,6 +336,8 @@ function Module.thanks(): Instance
 	local layout = renameSecond(ThankYouLayout :: any, "ThankYou/Window", "Icon", "ItemIcon")
 	layout = renameSecond(layout, "ThankYou/Window", "Close", "Done")
 	const designIcon = (InterfaceLayout.find(layout, "ThankYou/Window/ItemIcon") :: Node).Properties
+	const designTitle = (InterfaceLayout.find(layout, "ThankYou/Window/Title") :: Node).Properties.Text
+	const designSubtitle = (InterfaceLayout.find(layout, "ThankYou/Window/Subtitle") :: Node).Properties.Text
 
 	local function close()
 		InterfaceClientService:CloseThanks()
@@ -379,6 +385,20 @@ function Module.thanks(): Instance
 				Text = function()
 					const purchase = current()
 					return if purchase then purchase.ItemName else ""
+				end,
+			},
+			["ThankYou/Window/Title"] = {
+				Text = function()
+					const purchase = current()
+					return if purchase and purchase.From then "New gift!" else designTitle
+				end,
+			},
+			["ThankYou/Window/Subtitle"] = {
+				Text = function()
+					const purchase = current()
+					return if purchase and purchase.From
+						then `From {purchase.From}`
+						else designSubtitle
 				end,
 			},
 			["ThankYou/Window/Gave"] = {
