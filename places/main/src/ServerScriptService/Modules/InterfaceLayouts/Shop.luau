@@ -1771,7 +1771,7 @@ return {
 																LayoutOrder = 2,
 																Position = UDim2.fromOffset(98, 16),
 																Size = UDim2.fromOffset(186, 30),
-																Text = "Steal Pass",
+																Text = "Higher Steals",
 																TextColor3 = Color3.fromRGB(
 																	255,
 																	255,
