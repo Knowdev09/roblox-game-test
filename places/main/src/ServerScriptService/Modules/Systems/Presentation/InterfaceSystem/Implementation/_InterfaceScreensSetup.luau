@@ -1,5 +1,7 @@
 --!strict
 
+const ContentProvider = game:GetService("ContentProvider")
+
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
 const DataClientService = require(
@@ -14,6 +16,8 @@ const source = Vide.source
 
 -- How long the full loading bar shows before the loading screen hides.
 const LOADED_HOLD_SECONDS = 0.6
+-- The loading screen stops waiting for images after this long.
+const IMAGES_TIMEOUT_SECONDS = 10
 
 local Module = {}
 
@@ -21,6 +25,7 @@ const cash = source(0)
 const boosts = source({} :: { [string]: number })
 const isDataLoaded = source(false)
 const isLoadingShown = source(true)
+local areImagesLoaded = false
 
 function Module:Start()
 	InterfaceClientService:MountScreen(function()
@@ -50,7 +55,16 @@ function Module:Start()
 		})
 	end)
 
+	InterfaceClientService:MountScreen(function()
+		return InterfaceScreens.imageWarmup(InterfaceScreens.images())
+	end)
 	task.spawn(function()
+		ContentProvider:PreloadAsync(InterfaceScreens.images() :: { any })
+		areImagesLoaded = true
+	end)
+
+	task.spawn(function()
+		const started = os.clock()
 		const data = DataClientService:WaitForDataAsync()
 		cash(data.Coins())
 		data.Coins.Changed(function(coins: number)
@@ -61,6 +75,9 @@ function Module:Start()
 			boosts(data.Boosts())
 		end)
 		InterfaceWindowBindings.connect(data)
+		while not areImagesLoaded and os.clock() - started < IMAGES_TIMEOUT_SECONDS do
+			task.wait()
+		end
 		isDataLoaded(true)
 		task.wait(LOADED_HOLD_SECONDS)
 		isLoadingShown(false)

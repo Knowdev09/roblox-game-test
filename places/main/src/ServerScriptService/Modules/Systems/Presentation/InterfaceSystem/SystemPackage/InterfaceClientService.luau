@@ -44,6 +44,8 @@ local Module = {}
 
 -- Fires with the window that opened, or nil when the last one closed.
 Module.WindowChanged = Signal.new()
+-- Fires with the window's name and a section to scroll to.
+Module.SectionRequested = Signal.new()
 -- Fires with the kind of each toast as it shows.
 Module.Notified = Signal.new()
 -- Fires when the "Are you sure?" popup shows.
@@ -96,10 +98,13 @@ end
 
 --[[
 	Opens a window by name, closing whichever window was open: only one
-	shows at a time.
+	shows at a time. A section scrolls the window's list to that header.
 ]]
-function Module:OpenWindow(name: string)
+function Module:OpenWindow(name: string, section: string?)
 	setOpenWindow(name)
+	if section then
+		Module.SectionRequested:Fire(name, section)
+	end
 end
 
 function Module:CloseWindow()

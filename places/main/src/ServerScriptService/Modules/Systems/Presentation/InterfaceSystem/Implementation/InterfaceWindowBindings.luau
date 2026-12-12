@@ -7,6 +7,7 @@
 ]]
 
 const Players = game:GetService("Players")
+const TweenService = game:GetService("TweenService")
 
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
@@ -65,6 +66,7 @@ const TitleSharedService = require(
 	"@game/ServerScriptService/Modules/Systems/Social/TitleSystem/SystemPackage/TitleSharedService"
 )
 
+const action = Vide.action
 const changed = Vide.changed
 const cleanup = Vide.cleanup
 const create = Vide.create
@@ -101,6 +103,10 @@ const POTION_DOSE_MINUTES = MarketplaceConfig.PotionDoseSeconds // 60
 const PACKS = { "LuckyPack", "GoldPack", "MegaPack" }
 const DAILY_DAYS = 7
 const ERROR_COLOR = Color3.fromRGB(255, 95, 95)
+const CODES_CARD_WIDTH = 592
+-- Lets the window finish opening, so the scroll is seen and measures right.
+const SCROLL_DELAY = 0.3
+const SCROLL_TWEEN = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 const CODE_MESSAGES = {
 	Redeemed = "Code redeemed!",
@@ -282,6 +288,32 @@ local function rectOf(layout: Node, path: string): Vector2
 	return nodeAt(layout, path).Properties.ImageRectOffset :: Vector2
 end
 
+--[[
+	Makes a window's list scroll to one of its items when OpenWindow asks for
+	that section.
+]]
+local function scrollsToSections(window: string): any
+	return action(function(list: Instance)
+		const frame = list :: ScrollingFrame
+		const connection = InterfaceClientService.SectionRequested:Connect(
+			function(name: string, section: string)
+				const header = frame:FindFirstChild(section)
+				if name ~= window or not header or not header:IsA("GuiObject") then
+					return
+				end
+				task.wait(SCROLL_DELAY)
+				const offset = header.AbsolutePosition.Y - frame.AbsolutePosition.Y
+				TweenService:Create(frame, SCROLL_TWEEN, {
+					CanvasPosition = Vector2.new(0, frame.CanvasPosition.Y + offset),
+				}):Play()
+			end
+		)
+		cleanup(function()
+			connection:Disconnect()
+		end)
+	end)
+end
+
 local function promptProduct(key: string)
 	if not MarketplaceClientService:PromptProduct(key) then
 		notify("Info", "Not for sale yet")
@@ -448,15 +480,30 @@ local function offlineEarnings(layout: Node): Bindings
 	return bindings
 end
 
-local function rebirth(): Bindings
+local function rebirth(layout: Node): Bindings
 	local function rebirths(): number
 		return field("Rebirths") or 0
 	end
 	local function cost(): number
 		return RebirthSharedService.getCost(rebirths(), RebirthSharedService:GetSettings())
 	end
-	const path = "Rebirth/Window/Requirements/List/Cash/Background"
+	local function hasCash(): boolean
+		return (field("Coins") or 0) >= cost()
+	end
+	const requirements = "Rebirth/Window/Requirements/List"
+	const path = `{requirements}/Cash/Background`
+	-- The design draws the cash row met and the brainrot row not met.
+	const metColor = nodeAt(layout, `{path}/Progress`).Properties.TextColor3
+	const unmetColor =
+		nodeAt(layout, `{requirements}/Brainrot/Background/Progress`).Properties.TextColor3
+	const metRect = rectOf(layout, `{path}/State`)
+	const unmetRect = rectOf(layout, `{requirements}/Brainrot/Background/State`)
 	return {
+		[`{path}/State`] = {
+			ImageRectOffset = function()
+				return if hasCash() then metRect else unmetRect
+			end,
+		},
 		["Rebirth/Window/Subtitle"] = {
 			Text = function()
 				return `Rebirth {rebirths()}  >  {rebirths() + 1}`
@@ -472,6 +519,9 @@ local function rebirth(): Bindings
 				return `{InterfaceFormat.formatCash(field("Coins") or 0)} / {InterfaceFormat.formatCash(
 					cost()
 				)}`
+			end,
+			TextColor3 = function()
+				return if hasCash() then metColor else unmetColor
 			end,
 		},
 		["Rebirth/Window/Rewards/List/StarterCash/Background/Text"] = {
@@ -938,7 +988,17 @@ local function shop(layout: Node): Bindings
 		}
 	end
 
+	bindings[list] = { scrollsToSections("Shop") }
+
 	const codes = `{list}/CodesRow/Codes/Background`
+	-- The design centers these beside the icon; they center on the card.
+	for _, name in { "Title", "Desc" } do
+		const design = nodeAt(layout, `{codes}/{name}`).Properties
+		bindings[`{codes}/{name}`] = {
+			Position = UDim2.fromOffset(0, (design.Position :: UDim2).Y.Offset),
+			Size = UDim2.fromOffset(CODES_CARD_WIDTH, (design.Size :: UDim2).Y.Offset),
+		}
+	end
 	local typedCode = ""
 	const codeResult = source("")
 	bindings[`{codes}/Input/TextBox`] = {
@@ -1000,7 +1060,7 @@ function Module.forWindow(name: string, layout: Node): Bindings?
 	elseif name == "OfflineEarnings" then
 		return offlineEarnings(layout)
 	elseif name == "Rebirth" then
-		return rebirth()
+		return rebirth(layout)
 	elseif name == "Settings" then
 		return settings(layout)
 	elseif name == "Titles" then

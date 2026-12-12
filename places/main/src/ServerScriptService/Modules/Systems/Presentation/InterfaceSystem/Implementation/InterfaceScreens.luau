@@ -152,7 +152,7 @@ function Module.hud(cash: () -> number): Instance
 		["Cash/Income"] = { Text = InterfaceFormat.formatIncome(0) },
 		["Cash/Plus/Button"] = {
 			Activated = function()
-				InterfaceClientService:OpenWindow("Shop")
+				InterfaceClientService:OpenWindow("Shop", "Cash")
 			end,
 		},
 		-- The "!" shows only when a system has something new to point at.
@@ -534,6 +534,52 @@ function Module.window(name: string, bindings: InterfaceLayout.Bindings?): Insta
 		Close = closeWindow,
 		DisplayOrder = WINDOW_DISPLAY_ORDER,
 		Bindings = bindings,
+	})
+end
+
+--[[
+	Every image the HUD, the windows and the popups draw, once each.
+]]
+function Module.images(): { string }
+	const images = {}
+	local function collect(node: Node)
+		const image = node.Properties.Image
+		if image and image ~= "" and not table.find(images, image) then
+			table.insert(images, image)
+		end
+		for _, child in node.Children do
+			collect(child)
+		end
+	end
+	for _, layout in
+		{ HudLayout, BoostsLayout, ConfirmLayout, ThankYouLayout, NotificationsLayout } :: { any }
+	do
+		collect(layout)
+	end
+	for _, layout in WINDOWS do
+		collect(layout)
+	end
+	return images
+end
+
+--[[
+	Draws each image as one nearly invisible pixel. Roblox only decodes an
+	image when something draws it, so this makes windows open with their art.
+]]
+function Module.imageWarmup(images: { string }): Instance
+	const pixels = {}
+	for index, image in images do
+		pixels[index] = create("ImageLabel")({
+			BackgroundTransparency = 1,
+			Image = image,
+			ImageTransparency = 0.99,
+			Position = UDim2.fromOffset(index, 0),
+			Size = UDim2.fromOffset(1, 1),
+		})
+	end
+	return create("ScreenGui")({
+		Name = "ImageWarmup",
+		pixels,
 	})
 end
 
