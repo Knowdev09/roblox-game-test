@@ -56,9 +56,11 @@ local Module = {
 		Notifications = true,
 	},
 
-	-- TitleSystem: unlocked titles by key, and the one shown ("" for none).
+	-- TitleSystem: unlocked titles by key, those the player has looked at since,
+	-- and the one shown ("" for none).
 	Titles = {
 		Owned = {} :: { [string]: boolean },
+		Seen = {} :: { [string]: boolean },
 		Equipped = "",
 	},
 

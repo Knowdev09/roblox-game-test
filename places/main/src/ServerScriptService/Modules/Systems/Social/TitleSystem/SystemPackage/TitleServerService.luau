@@ -14,6 +14,7 @@ const TitleSharedService = require("./TitleSharedService")
 -- How often every player's unlocks are checked again.
 const REFRESH_SECONDS = 5
 const EQUIP_COOLDOWN = 0.5
+const SEEN_COOLDOWN = 0.5
 
 export type Requirement = TitleSharedService.Requirement
 export type RequirementCheck = (player: Player, requirement: Requirement) -> boolean
@@ -93,6 +94,21 @@ function Module:RequestEquip(player: Player, key: unknown): boolean
 	return true
 end
 
+--[[
+	Client request: the player looked at their titles, so none is new anymore.
+]]
+function Module:RequestMarkSeen(player: Player)
+	const data = DataServerService:GetData(player)
+	if not data or not RateLimit.allow(player, "MarkTitlesSeen", SEEN_COOLDOWN) then
+		return
+	end
+	for key in data.Titles.Owned() do
+		if not data.Titles.Seen()[key] then
+			data.Titles.Seen[key](true)
+		end
+	end
+end
+
 local function onPlayerAddedAsync(player: Player)
 	const data = DataServerService:WaitForDataAsync(player)
 	if not data then
@@ -112,7 +128,11 @@ local function onPlayerAddedAsync(player: Player)
 end
 
 function Module:Init()
-	Networker.server.new("Title", Module :: any, { Module.RequestEquip } :: any)
+	Networker.server.new(
+		"Title",
+		Module :: any,
+		{ Module.RequestEquip :: any, Module.RequestMarkSeen } :: any
+	)
 end
 
 function Module:Start()

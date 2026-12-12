@@ -363,17 +363,24 @@ local function promptPass(key: string)
 	end
 end
 
-local function dailyRewards(layout: Node): Bindings
-	local function claimState()
-		const daily = field("DailyReward")
-		return DailyRewardSharedService.getClaimState(
-			if daily then daily.Claimed else 0,
-			if daily then daily.LastClaim else 0,
-			now(),
-			DailyRewardSharedService:GetSettings()
-		)
-	end
+local function claimState(): DailyRewardSharedService.ClaimState
+	const daily = field("DailyReward")
+	return DailyRewardSharedService.getClaimState(
+		if daily then daily.Claimed else 0,
+		if daily then daily.LastClaim else 0,
+		now(),
+		DailyRewardSharedService:GetSettings()
+	)
+end
 
+--[[
+	Whether today's daily reward is ready to claim.
+]]
+function Module.hasDailyReward(): boolean
+	return field("DailyReward") ~= nil and claimState().CanClaim
+end
+
+local function dailyRewards(layout: Node): Bindings
 	local function isWaiting(): boolean
 		return field("DailyReward") ~= nil and not claimState().CanClaim
 	end
@@ -608,6 +615,21 @@ local function settings(layout: Node): Bindings
 		}
 	end
 	return bindings
+end
+
+--[[
+	Whether the player unlocked a title since they last opened Titles.
+]]
+function Module.hasNewTitle(): boolean
+	const data = field("Titles")
+	if data then
+		for key in data.Owned do
+			if not data.Seen[key] then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 local function titles(layout: Node): Bindings

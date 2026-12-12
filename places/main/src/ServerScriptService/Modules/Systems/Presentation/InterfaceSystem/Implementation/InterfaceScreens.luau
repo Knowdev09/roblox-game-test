@@ -146,7 +146,6 @@ export type LoadingProps = {
 	button shows a "!" while hasIndexReward().
 ]]
 function Module.hud(cash: () -> number, hasIndexReward: () -> boolean): Instance
-	const badge = InterfaceLayout.find(HudLayout :: any, "Left/Shop/Button/Badge") :: Node
 	const bindings: InterfaceLayout.Bindings = {
 		["Cash/Amount"] = {
 			Text = function()
@@ -162,6 +161,7 @@ function Module.hud(cash: () -> number, hasIndexReward: () -> boolean): Instance
 		},
 		-- The "!" shows only when a system has something new to point at.
 		["Left/Shop/Button/Badge"] = { Visible = false },
+		["Left/Index/Button/Badge"] = { Visible = hasIndexReward },
 		Cash = {
 			AnchorPoint = CASH_ANCHOR,
 			Position = function()
@@ -199,11 +199,6 @@ function Module.hud(cash: () -> number, hasIndexReward: () -> boolean): Instance
 			}
 		end
 	end
-	-- Only the Shop button has a badge in the design.
-	table.insert(
-		bindings["Left/Index/Button"],
-		InterfaceLayout.render(badge, { [""] = { Visible = hasIndexReward } })
-	)
 
 	return InterfaceLayout.screen({
 		Layout = HudLayout :: any,
