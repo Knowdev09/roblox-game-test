@@ -159,8 +159,11 @@ return {
 									Properties = {
 										CellPadding = UDim2.fromOffset(12, 12),
 										CellSize = UDim2.fromOffset(136, 164),
+										FillDirection = Enum.FillDirection.Horizontal,
 										FillDirectionMaxCells = 4,
+										HorizontalAlignment = Enum.HorizontalAlignment.Left,
 										SortOrder = Enum.SortOrder.LayoutOrder,
+										VerticalAlignment = Enum.VerticalAlignment.Top,
 									},
 									Children = {},
 								},
@@ -1131,8 +1134,11 @@ return {
 							ClassName = "UIListLayout",
 							Name = "UIListLayout",
 							Properties = {
+								FillDirection = Enum.FillDirection.Vertical,
+								HorizontalAlignment = Enum.HorizontalAlignment.Right,
 								Padding = UDim.new(0, 8),
 								SortOrder = Enum.SortOrder.LayoutOrder,
+								VerticalAlignment = Enum.VerticalAlignment.Top,
 							},
 							Children = {},
 						},

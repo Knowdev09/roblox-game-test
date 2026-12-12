@@ -28,8 +28,11 @@ return {
 					ClassName = "UIListLayout",
 					Name = "UIListLayout",
 					Properties = {
+						FillDirection = Enum.FillDirection.Horizontal,
+						HorizontalAlignment = Enum.HorizontalAlignment.Left,
 						Padding = UDim.new(0, 8),
 						SortOrder = Enum.SortOrder.LayoutOrder,
+						VerticalAlignment = Enum.VerticalAlignment.Top,
 					},
 					Children = {},
 				},
@@ -528,7 +531,10 @@ return {
 									Properties = {
 										CellPadding = UDim2.fromOffset(6, 6),
 										CellSize = UDim2.fromOffset(76, 76),
+										FillDirection = Enum.FillDirection.Horizontal,
+										HorizontalAlignment = Enum.HorizontalAlignment.Left,
 										SortOrder = Enum.SortOrder.LayoutOrder,
+										VerticalAlignment = Enum.VerticalAlignment.Top,
 									},
 									Children = {},
 								},
