@@ -5,6 +5,20 @@
 	realms. A setup registers them from the game's config.
 ]]
 
+-- What came of asking to gift someone: Ready means the purchase can start.
+export type GiftOutcome = "Ready" | "Self" | "Owned" | "NotFound" | "TryAgain"
+export type FindOutcome = "Found" | "Self" | "NotFound" | "TryAgain"
+-- Someone found by username, in any server or offline.
+export type GiftReceiver = {
+	UserId: number,
+	Name: string,
+	DisplayName: string,
+	-- Whether they already own the pass being gifted.
+	IsOwner: boolean,
+}
+
+const MAX_USERNAME_LENGTH = 20
+
 local Module = {}
 Module.__index = Module
 
@@ -15,6 +29,15 @@ const passIds: { [string]: number } = {}
 const productIds: { [string]: number } = {}
 const productKeys: { [number]: string } = {}
 const passKeys: { [number]: string } = {}
+
+--[[
+	A typed username without spaces around it or a leading @, or nil for text
+	that can't be one.
+]]
+function Module.normalizeUsername(input: string): string?
+	const username = string.match(input, "^%s*@?([%w_]+)%s*$")
+	return if username and #username <= MAX_USERNAME_LENGTH then username else nil
+end
 
 function Module:RegisterPass(key: string, id: number)
 	passIds[key] = id

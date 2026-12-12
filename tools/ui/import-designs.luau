@@ -20,14 +20,17 @@ local DEFAULT_OUTPUT = "places/main/src/ServerScriptService/Modules/InterfaceLay
 -- The kit sheet only shows the shared parts, and codes moved into the Shop;
 -- no screen uses either.
 local SKIPPED_FILES = { "CodesUI.rbxm", "KitUI.rbxm" }
--- vide sets its own defaults for these, so they are written even when they
--- match Roblox's.
+-- vide sets its own defaults for these, or lune's database knows no default
+-- for them (a list's direction and alignments), so they are written even when
+-- they match Roblox's.
 local ALWAYS_WRITTEN = {
 	"AutoButtonColor",
 	"BackgroundColor3",
 	"BorderSizePixel",
 	"ClearTextOnFocus",
+	"FillDirection",
 	"FontFace",
+	"HorizontalAlignment",
 	"PixelsPerStud",
 	"ResetOnSpawn",
 	"ScrollBarImageColor3",
@@ -35,6 +38,7 @@ local ALWAYS_WRITTEN = {
 	"SortOrder",
 	"Text",
 	"TextColor3",
+	"VerticalAlignment",
 	"ZIndexBehavior",
 }
 local SKIPPED_PROPERTIES = {

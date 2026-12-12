@@ -52,7 +52,10 @@ const WINDOWS: { [string]: Node } = {
 	DailyRewards = DailyRewardsLayout :: any,
 	Floors = FloorsLayout :: any,
 	-- Its player rows are built from the first sample row at runtime.
-	GiftPicker = InterfaceLayout.withoutItems(GiftPickerLayout :: any, "GiftPicker/Window/Players"),
+	GiftPicker = InterfaceLayout.withoutItems(
+		InterfaceLayout.withoutItems(GiftPickerLayout :: any, "GiftPicker/Window/Players"),
+		"GiftPicker/Window/Results"
+	),
 	GroupReward = GroupRewardLayout :: any,
 	-- Its cards are built from the sample cards at runtime.
 	Index = InterfaceLayout.withoutItems(IndexLayout :: any, "Index/Window/List"),

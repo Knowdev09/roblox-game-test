@@ -8,6 +8,9 @@ const Signal = require("@game/ReplicatedStorage/Packages/Signal")
 
 const MarketplaceSharedService = require("./MarketplaceSharedService")
 
+export type FindOutcome = MarketplaceSharedService.FindOutcome
+export type GiftOutcome = MarketplaceSharedService.GiftOutcome
+export type GiftReceiver = MarketplaceSharedService.GiftReceiver
 export type ProductInfo = {
 	Name: string,
 	-- An image id, or nil when the item has no icon.
@@ -102,13 +105,27 @@ function Module:GetPriceAsync(kind: "Pass" | "Product", key: string): number?
 end
 
 --[[
-	Buys a gift product for another player in the server.
+	Finds anyone on Roblox by exact username, to give them a gift product.
+	The receiver comes only with "Found". Yields.
 ]]
-function Module:PromptGiftAsync(giftProductKey: string, receiver: Player): boolean
-	if not getNetwork():fetch("RequestGiftTarget", receiver.UserId) then
-		return false
+function Module:FindReceiverAsync(
+	giftProductKey: string,
+	username: string
+): (FindOutcome, GiftReceiver?)
+	return getNetwork():fetch("RequestFindReceiver", giftProductKey, username)
+end
+
+--[[
+	Opens the purchase prompt of a gift product for a player in this server or
+	the one FindReceiverAsync last found. "Ready" means it opened. Yields.
+]]
+function Module:PromptGiftAsync(giftProductKey: string, receiverUserId: number): GiftOutcome
+	const outcome: GiftOutcome =
+		getNetwork():fetch("RequestGiftTarget", giftProductKey, receiverUserId)
+	if outcome == "Ready" and not Module:PromptProduct(giftProductKey) then
+		return "TryAgain"
 	end
-	return Module:PromptProduct(giftProductKey)
+	return outcome
 end
 
 --[[

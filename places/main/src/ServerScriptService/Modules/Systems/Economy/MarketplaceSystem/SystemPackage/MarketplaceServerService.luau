@@ -2,6 +2,7 @@
 
 const MarketplaceService = game:GetService("MarketplaceService")
 const Players = game:GetService("Players")
+const UserService = game:GetService("UserService")
 
 const Networker = require("@game/ReplicatedStorage/Packages/Networker")
 
@@ -16,6 +17,7 @@ const MarketplaceSharedService = require("./MarketplaceSharedService")
 const MAX_SAVED_RECEIPTS = 100
 const SAVE_TIMEOUT_SECONDS = 15
 const GIFT_TARGET_COOLDOWN = 0.5
+const FIND_RECEIVER_COOLDOWN = 1
 const GIFT_MESSAGE = "PassGift"
 const OWNERSHIP_ATTEMPTS = 3
 const OWNERSHIP_RETRY_SECONDS = 2
@@ -25,6 +27,9 @@ const OWNERSHIP_RETRY_SECONDS = 2
 	given yet, and Roblox retries the purchase later.
 ]]
 export type ProductHandler = (player: Player) -> boolean
+type FindOutcome = MarketplaceSharedService.FindOutcome
+type GiftOutcome = MarketplaceSharedService.GiftOutcome
+type GiftReceiver = MarketplaceSharedService.GiftReceiver
 
 local Module = setmetatable({}, MarketplaceSharedService)
 
@@ -35,6 +40,10 @@ const bundlesContaining: { [string]: { string } } = {}
 const purchasedPasses: { [Player]: { [string]: boolean } } = {}
 -- What each pass gives once, the first time the player owns it.
 const passRewards: { [string]: ProductHandler } = {}
+-- Gift product key to the pass it gives.
+const giftPassKeys: { [string]: string } = {}
+-- The user each player last found by username, whom they may gift from afar.
+const foundReceivers: { [Player]: number } = {}
 local network: Networker.Server? = nil
 
 local function ownsDirectly(player: Player, key: string): boolean
@@ -96,6 +105,49 @@ local function checkPurchasedPassesAsync(player: Player)
 	purchasedPasses[player] = purchased
 	DataServerService:WaitForDataAsync(player)
 	refreshPassAttributes(player)
+end
+
+-- Whether anyone owns a pass, in this server or not, counting gifts they have
+-- not joined to collect yet. nil when it can't be told right now.
+local function userOwnsPassAsync(userId: number, key: string): boolean?
+	const receiver = Players:GetPlayerByUserId(userId)
+	if receiver then
+		if not purchasedPasses[receiver] or not DataServerService:GetData(receiver) then
+			return nil
+		end
+		return Module:OwnsPass(receiver, key)
+	end
+
+	const passKeys = table.clone(bundlesContaining[key] or {})
+	table.insert(passKeys, key)
+	const data, messages = DataServerService:ViewDataAsync(userId)
+	const gifted = table.clone(data and data.GiftedPasses or {})
+	for _, message in messages do
+		if message.key == GIFT_MESSAGE then
+			gifted[message.data.PassKey] = true
+		end
+	end
+	for _, passKey in passKeys do
+		if gifted[passKey] then
+			return true
+		end
+	end
+	for _, passKey in passKeys do
+		const id = Module:GetPassId(passKey)
+		if not id then
+			continue
+		end
+		-- UserOwnsGamePassAsync fails when Roblox's web API is down.
+		const ok, owns = pcall(function()
+			return MarketplaceService:UserOwnsGamePassAsync(userId, id)
+		end)
+		if not ok then
+			return nil
+		elseif owns then
+			return true
+		end
+	end
+	return false
 end
 
 local function saveProfileAsync(player: Player): boolean
@@ -191,11 +243,12 @@ function Module:RegisterPassBundle(bundleKey: string, passKeys: { string })
 end
 
 --[[
-	Makes a developer product a gift of a pass: the buyer picks a player in
-	the server with RequestGiftTarget, and that player gets the pass, when they
-	next join if they already left. Without a target, the buyer gets it.
+	Makes a developer product a gift of a pass: the buyer picks anyone with
+	RequestGiftTarget, and that user gets the pass, when they next join if they
+	are offline. Without a target, the buyer gets it.
 ]]
 function Module:RegisterPassGift(giftProductKey: string, passKey: string)
+	giftPassKeys[giftProductKey] = passKey
 	Module:RegisterProductHandler(giftProductKey, function(buyer: Player): boolean
 		const data = DataServerService:GetData(buyer)
 		if not data then
@@ -215,8 +268,9 @@ function Module:RegisterPassGift(giftProductKey: string, passKey: string)
 				GIFT_MESSAGE,
 				{ PassKey = passKey, Giver = giver }
 			)
-		-- Kept until delivered: Roblox calls again for a gift that failed.
-		if isDelivered then
+		-- Kept until delivered: Roblox calls again for a gift that failed. The
+		-- buyer may have picked someone else while this one was sent.
+		if isDelivered and data.GiftTarget() == targetUserId then
 			data.GiftTarget(0)
 		end
 		return isDelivered
@@ -249,27 +303,98 @@ function Module:GrantPass(player: Player, key: string): boolean
 end
 
 --[[
-	Client request: the next gift product this player buys goes to target.
+	Client request: finds anyone on Roblox by exact username, so this player
+	can give them a gift product.
 ]]
-function Module:RequestGiftTarget(player: Player, targetUserId: unknown): boolean
+function Module:RequestFindReceiver(
+	player: Player,
+	giftProductKey: unknown,
+	username: unknown
+): (FindOutcome, GiftReceiver?)
+	const passKey = if typeof(giftProductKey) == "string" then giftPassKeys[giftProductKey] else nil
+	const name = if typeof(username) == "string" then Module.normalizeUsername(username) else nil
+	if not passKey or not name then
+		return "NotFound", nil
+	end
+	if not RateLimit.allow(player, "FindReceiver", FIND_RECEIVER_COOLDOWN) then
+		return "TryAgain", nil
+	end
+
+	-- Errors for a username nobody has, and when Roblox's web API is down.
+	const isFound, result = pcall(function(): any
+		return Players:GetUserIdFromNameAsync(name)
+	end)
+	if not isFound then
+		const isUnknown = string.find(tostring(result), "Unknown user", 1, true) ~= nil
+		return if isUnknown then "NotFound" else "TryAgain", nil
+	end
+	const userId: number = result
+	if userId == player.UserId then
+		return "Self", nil
+	end
+
+	-- Errors when Roblox's web API is down.
+	const hasInfo, infos = pcall(function()
+		return UserService:GetUserInfosByUserIdsAsync({ userId })
+	end)
+	const info = if hasInfo then infos[1] else nil
+	const isOwner = if info then userOwnsPassAsync(userId, passKey) else nil
+	if not info or isOwner == nil or not player:IsDescendantOf(Players) then
+		return "TryAgain", nil
+	end
+
+	foundReceivers[player] = userId
+	return "Found",
+		{
+			UserId = userId,
+			Name = info.Username,
+			DisplayName = info.DisplayName,
+			IsOwner = isOwner,
+		}
+end
+
+--[[
+	Client request: the next gift product this player buys goes to target, who
+	is in this server or the user they last found by username.
+]]
+function Module:RequestGiftTarget(
+	player: Player,
+	giftProductKey: unknown,
+	targetUserId: unknown
+): GiftOutcome
+	const passKey = if typeof(giftProductKey) == "string" then giftPassKeys[giftProductKey] else nil
 	if
-		typeof(targetUserId) ~= "number"
+		not passKey
+		or typeof(targetUserId) ~= "number"
 		or not RateLimit.allow(player, "GiftTarget", GIFT_TARGET_COOLDOWN)
 	then
-		return false
+		return "TryAgain"
 	end
+	if targetUserId == player.UserId then
+		return "Self"
+	end
+	if not Players:GetPlayerByUserId(targetUserId) and foundReceivers[player] ~= targetUserId then
+		return "NotFound"
+	end
+
+	-- Checked again: they may have got it since the player found them.
+	const isOwner = userOwnsPassAsync(targetUserId, passKey)
 	const data = DataServerService:GetData(player)
-	const target = Players:GetPlayerByUserId(targetUserId)
-	if not data or not target or target == player then
-		return false
+	if isOwner == nil or not data then
+		return "TryAgain"
+	elseif isOwner then
+		return "Owned"
 	end
-	data.GiftTarget(target.UserId)
-	return true
+	data.GiftTarget(targetUserId)
+	return "Ready"
 end
 
 function Module:Init()
-	network =
-		Networker.server.new("Marketplace", Module :: any, { Module.RequestGiftTarget } :: any)
+	network = Networker.server.new(
+		"Marketplace",
+		Module :: any,
+		{ Module.RequestFindReceiver :: any, Module.RequestGiftTarget }
+	)
 	MarketplaceService.ProcessReceipt = processReceipt
 end
 
@@ -300,6 +425,7 @@ function Module:Start()
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		purchasedPasses[player] = nil
+		foundReceivers[player] = nil
 	end)
 end
 

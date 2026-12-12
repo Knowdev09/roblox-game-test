@@ -42,6 +42,24 @@ function Module:GetProfile(player: Player): any
 end
 
 --[[
+	Reads anyone's saved data as it was last saved, without loading it for
+	play, and the messages still waiting for them. The data is nil for someone
+	who never joined, and may miss fields added since they last did. Yields,
+	for as long as Roblox's data stores are down.
+]]
+function Module:ViewDataAsync(userId: number): (any, { { key: string, data: any } })
+	const profile = (playerData.Service :: any):asyncGetProfile(userId)
+	const messages = {}
+	if not profile then
+		return nil, messages
+	end
+	profile:MessageHandler(function(message)
+		table.insert(messages, message)
+	end)
+	return profile.Data, messages
+end
+
+--[[
 	Sends a message to a player's saved data, whether they are in this server,
 	another one, or offline (they get it when they next join). Returns false
 	if it could not be stored.

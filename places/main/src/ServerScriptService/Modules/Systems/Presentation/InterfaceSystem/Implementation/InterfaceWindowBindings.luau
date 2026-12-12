@@ -115,6 +115,8 @@ const PACKS = { "LuckyPack", "GoldPack", "MegaPack" }
 const DAILY_DAYS = 7
 const ERROR_COLOR = Color3.fromRGB(255, 95, 95)
 const CODES_CARD_WIDTH = 592
+-- The Gift Picker's search box in the Global tab, from the Figma design.
+const GLOBAL_SEARCH_WIDTH = 324
 -- Colors of a brainrot's name, from the vault's Index note.
 const RARITY_COLORS: { [string]: Color3 } = {
 	Common = Color3.fromRGB(217, 217, 217),
@@ -151,6 +153,19 @@ const CODE_MESSAGES = {
 	AlreadyRedeemed = "You already used that code",
 	Expired = "That code has expired",
 	TryAgain = "Slow down, try again",
+}
+-- Shown in the Gift Picker's Global tab while it has nobody to list.
+const FIND_HINTS: { [string]: string } = {
+	Idle = "Type a username and press Find",
+	Searching = "Searching...",
+	Self = "That's you! Find a friend instead",
+	NotFound = "Nobody on Roblox has that username",
+	TryAgain = "Couldn't search right now, try again",
+}
+const GIFT_ERRORS: { [string]: string } = {
+	Self = "You can't send a gift to yourself",
+	NotFound = "Couldn't find that player anymore",
+	TryAgain = "Couldn't start the gift, try again",
 }
 const GROUP_MESSAGES = {
 	Claimed = "Reward claimed!",
@@ -756,21 +771,71 @@ local function giftProductFor(pass: string): string?
 	return nil
 end
 
---[[
-	Picks who gets the pass giftPass() names: every other player in the
-	server, filtered by the search box. A player who already owns the pass
-	shows Owns it, on the design's gray button. The X goes back to the Shop.
-]]
-local function giftPicker(): Bindings
-	const window = "GiftPicker/Window"
-	const rows = `{window}/Players`
-	const rowNode = nodeAt(GiftPickerLayout, `{rows}/Player1`)
-	const giftButton = nodeAt(GiftPickerLayout, `{rows}/Player1/Background/Gift/Button`)
-	const ownedButton = nodeAt(GiftPickerLayout, `{rows}/Player3/Background/Gift/Button`)
-	const giftLabel = nodeAt(GiftPickerLayout, `{rows}/Player1/Background/Gift/Button/Label`)
-	const ownedLabel = nodeAt(GiftPickerLayout, `{rows}/Player3/Background/Gift/Button/Label`)
+type GlobalSearch = {
+	Status: MarketplaceClientService.FindOutcome | "Idle" | "Searching",
+	Pass: string,
+	Receiver: MarketplaceClientService.GiftReceiver?,
+}
 
+type GiftRowProps = {
+	UserId: number,
+	Name: string,
+	DisplayName: string,
+	LayoutOrder: () -> number,
+	IsOwner: () -> boolean,
+	Activated: () -> (),
+}
+
+--[[
+	A Gift Picker row. Someone who already owns the pass shows Owns it, on the
+	design's gray button.
+]]
+local function giftRow(props: GiftRowProps): Instance
+	const rows = "GiftPicker/Window/Players"
+	const giftButton = nodeAt(GiftPickerLayout, `{rows}/Player1/Background/Gift/Button`).Properties
+	const ownedButton = nodeAt(GiftPickerLayout, `{rows}/Player3/Background/Gift/Button`).Properties
+	const giftLabel =
+		nodeAt(GiftPickerLayout, `{rows}/Player1/Background/Gift/Button/Label`).Properties
+	const ownedLabel =
+		nodeAt(GiftPickerLayout, `{rows}/Player3/Background/Gift/Button/Label`).Properties
+	local function pick(whenOwned: any, otherwise: any): () -> any
+		return function()
+			return if props.IsOwner() then whenOwned else otherwise
+		end
+	end
+
+	return InterfaceLayout.render(nodeAt(GiftPickerLayout, `{rows}/Player1`), {
+		[""] = { Name = props.Name, LayoutOrder = props.LayoutOrder },
+		["Background/Avatar"] = {
+			Image = `rbxthumb://type=AvatarHeadShot&id={props.UserId}&w=150&h=150`,
+		},
+		["Background/DisplayName"] = { Text = props.DisplayName },
+		["Background/Username"] = { Text = `@{props.Name}` },
+		["Background/Gift/Button"] = {
+			Activated = props.Activated,
+			ImageRectOffset = pick(ownedButton.ImageRectOffset, giftButton.ImageRectOffset),
+		},
+		["Background/Gift/Button/Icon"] = { Visible = pick(false, true) },
+		["Background/Gift/Button/Label"] = {
+			Position = pick(ownedLabel.Position, giftLabel.Position),
+			Size = pick(ownedLabel.Size, giftLabel.Size),
+			Text = pick("Owns it", "Gift"),
+			TextColor3 = pick(ownedLabel.TextColor3, giftLabel.TextColor3),
+			TextSize = pick(ownedLabel.TextSize, giftLabel.TextSize),
+		},
+	})
+end
+
+--[[
+	Picks who gets the pass giftPass() names. This Server lists every other
+	player here, filtered by the search box; Global finds anyone on Roblox by
+	exact username. The X goes back to the Shop.
+]]
+local function giftPicker(layout: Node): Bindings
+	const window = "GiftPicker/Window"
+	const isGlobal = source(false)
 	const search = source("")
+
 	const others = source({} :: { Player })
 	local function refresh()
 		const list = {}
@@ -802,6 +867,56 @@ local function giftPicker(): Bindings
 		return list
 	end
 
+	-- The Global tab's last search: who owns the pass depends on the pass, so
+	-- it counts only for the one it was made for.
+	const IDLE: GlobalSearch = { Status = "Idle", Pass = "" }
+	const lastSearch = source(IDLE)
+	local function currentSearch(): GlobalSearch
+		const current = lastSearch()
+		return if current.Pass == giftPass() then current else IDLE
+	end
+
+	local function find()
+		const pass = giftPass()
+		const giftKey = giftProductFor(pass)
+		if not giftKey or string.match(search(), "^%s*$") then
+			lastSearch(IDLE)
+			return
+		end
+		const searching: GlobalSearch = { Status = "Searching", Pass = pass }
+		lastSearch(searching)
+		const status, receiver = MarketplaceClientService:FindReceiverAsync(giftKey, search())
+		-- A newer search, or a switch of tabs, replaces this one.
+		if lastSearch() == searching then
+			lastSearch({ Status = status, Pass = pass, Receiver = receiver })
+		end
+	end
+
+	-- One at a time: the server remembers only the last receiver asked for.
+	local isStarting = false
+	local function giveTo(
+		userId: number,
+		displayName: string,
+		isOwner: () -> boolean
+	): MarketplaceClientService.GiftOutcome
+		const giftKey = giftProductFor(giftPass())
+		if isStarting or not giftKey then
+			return "TryAgain"
+		end
+		local outcome: MarketplaceClientService.GiftOutcome = "Owned"
+		if not isOwner() then
+			isStarting = true
+			outcome = MarketplaceClientService:PromptGiftAsync(giftKey, userId)
+			isStarting = false
+		end
+		if outcome == "Owned" then
+			notify("Info", `{displayName} already owns this`)
+		elseif outcome ~= "Ready" then
+			notify("Error", GIFT_ERRORS[outcome])
+		end
+		return outcome
+	end
+
 	const playerRows = values(shown, function(player: Player, index: () -> number)
 		-- Bumped when the player's attributes change, so ownership re-reads.
 		const attributesVersion = source(0)
@@ -813,59 +928,60 @@ local function giftPicker(): Bindings
 			const attribute = MarketplaceClientService.PASS_ATTRIBUTE_PREFIX .. giftPass()
 			return player:GetAttribute(attribute) == true
 		end
+		return giftRow({
+			UserId = player.UserId,
+			Name = player.Name,
+			DisplayName = player.DisplayName,
+			LayoutOrder = index,
+			IsOwner = isOwner,
+			Activated = function()
+				giveTo(player.UserId, player.DisplayName, isOwner)
+			end,
+		})
+	end)
 
-		return InterfaceLayout.render(rowNode, {
-			[""] = { Name = player.Name, LayoutOrder = index },
-			["Background/Avatar"] = {
-				Image = `rbxthumb://type=AvatarHeadShot&id={player.UserId}&w=150&h=150`,
-			},
-			["Background/DisplayName"] = { Text = player.DisplayName },
-			["Background/Username"] = { Text = `@{player.Name}` },
-			["Background/Gift/Button"] = {
-				Activated = function()
-					const giftKey = giftProductFor(giftPass())
-					if isOwner() then
-						notify("Info", `{player.DisplayName} already owns this`)
-					elseif
-						not giftKey or not MarketplaceClientService:PromptGiftAsync(giftKey, player)
-					then
-						notify("Error", "Couldn't start the gift, try again")
-					end
-				end,
-				ImageRectOffset = function()
-					return if isOwner()
-						then ownedButton.Properties.ImageRectOffset
-						else giftButton.Properties.ImageRectOffset
-				end,
-			},
-			["Background/Gift/Button/Icon"] = {
-				Visible = function()
-					return not isOwner()
-				end,
-			},
-			["Background/Gift/Button/Label"] = {
-				Position = function()
-					return if isOwner()
-						then ownedLabel.Properties.Position
-						else giftLabel.Properties.Position
-				end,
-				Size = function()
-					return if isOwner()
-						then ownedLabel.Properties.Size
-						else giftLabel.Properties.Size
-				end,
-				Text = function()
-					return if isOwner() then "Owns it" else "Gift"
-				end,
-			},
+	const foundRows = values(function(): { MarketplaceClientService.GiftReceiver }
+		const receiver = currentSearch().Receiver
+		return if receiver then { receiver } else {}
+	end, function(receiver: MarketplaceClientService.GiftReceiver, index: () -> number)
+		local function isOwner(): boolean
+			return receiver.IsOwner
+		end
+		return giftRow({
+			UserId = receiver.UserId,
+			Name = receiver.Name,
+			DisplayName = receiver.DisplayName,
+			LayoutOrder = index,
+			IsOwner = isOwner,
+			Activated = function()
+				const outcome = giveTo(receiver.UserId, receiver.DisplayName, isOwner)
+				-- They got the pass after the search: show it on the row.
+				if outcome == "Owned" and lastSearch().Receiver == receiver then
+					const owner = table.clone(receiver)
+					owner.IsOwner = true
+					lastSearch({ Status = "Found", Pass = giftPass(), Receiver = owner })
+				end
+			end,
 		})
 	end)
 
 	local function card(part: string): { [string]: any }
 		return nodeAt(ShopLayout, `{PASS_CARDS[giftPass()] or PASS_CARDS.VIP}/{part}`).Properties
 	end
+	local function isThisServer(): boolean
+		return not isGlobal()
+	end
 
-	return {
+	const searchBox = nodeAt(layout, `{window}/Search/TextBox`).Properties
+	const boxSize = searchBox.Size :: UDim2
+	const bindings: Bindings = {
+		[`{window}/Subtitle`] = {
+			Text = function()
+				return if isGlobal()
+					then "Find anyone on Roblox"
+					else "Pick a player in this server"
+			end,
+		},
 		[`{window}/Close/Button`] = {
 			Activated = function()
 				InterfaceClientService:OpenWindow("Shop")
@@ -894,35 +1010,70 @@ local function giftPicker(): Bindings
 			end,
 		},
 		[`{window}/Search/TextBox`] = {
+			PlaceholderText = function()
+				return if isGlobal() then "Type a username..." else searchBox.PlaceholderText
+			end,
+			-- The Find button covers the box's right end.
+			Size = function()
+				return if isGlobal()
+					then UDim2.fromOffset(GLOBAL_SEARCH_WIDTH, boxSize.Y.Offset)
+					else boxSize
+			end,
+			Text = search,
+			FocusLost = function(isEnterPressed: boolean)
+				if isEnterPressed and isGlobal() then
+					find()
+				end
+			end,
 			changed("Text", function(text: string)
 				search(text)
 			end),
 		},
-		[rows] = {
-			playerRows,
-			-- An empty list keeps its frame and says how to fill it.
-			create("TextLabel")({
-				Name = "Empty",
-				BackgroundTransparency = 1,
-				FontFace = giftLabel.Properties.FontFace,
-				LayoutOrder = 0,
-				Size = UDim2.new(1, 0, 0, 60),
-				Text = function()
-					return if #others() == 0
-						then "Nobody else is here yet. Invite a friend!"
-						else "No player by that name"
-				end,
-				TextColor3 = Color3.fromRGB(215, 220, 230),
-				TextSize = 20,
-				TextWrapped = true,
-				Visible = function()
-					return #shown() == 0
-				end,
-
-				create("UIStroke")({ Thickness = 2 }),
-			}),
+		[`{window}/Search/Find`] = { Visible = isGlobal },
+		[`{window}/Search/Find/Button`] = { Activated = find },
+		[`{window}/Players`] = { Visible = isThisServer, playerRows },
+		[`{window}/Results`] = { Visible = isGlobal, foundRows },
+		[`{window}/Hint`] = {
+			Text = function()
+				if isGlobal() then
+					return FIND_HINTS[currentSearch().Status] or ""
+				end
+				return if #others() == 0
+					then "Nobody else is here yet. Try the Global tab!"
+					else "No player by that name"
+			end,
+			Visible = function()
+				return if isGlobal() then currentSearch().Receiver == nil else #shown() == 0
+			end,
 		},
 	}
+	-- The design draws This Server selected and Global not.
+	const selectedColor =
+		nodeAt(layout, `{window}/Tabs/ThisServer/Button/Label`).Properties.TextColor3
+	const plainColor = nodeAt(layout, `{window}/Tabs/Global/Button/Label`).Properties.TextColor3
+	const tabs: { [string]: () -> boolean } = {
+		ThisServer = isThisServer,
+		Global = isGlobal :: any,
+	}
+	for tab, isSelected in tabs do
+		const button = `{window}/Tabs/{tab}/Button`
+		bindings[button] = {
+			Activated = function()
+				if not isSelected() then
+					isGlobal(tab == "Global")
+					search("")
+					lastSearch(IDLE)
+				end
+			end,
+		}
+		bindings[`{button}/SelectedFace`] = { Visible = isSelected }
+		bindings[`{button}/Label`] = {
+			TextColor3 = function()
+				return if isSelected() then selectedColor else plainColor
+			end,
+		}
+	end
+	return bindings
 end
 
 local function shop(layout: Node): Bindings
@@ -1342,7 +1493,7 @@ function Module.forWindow(name: string, layout: Node): Bindings?
 	elseif name == "Titles" then
 		return titles(layout)
 	elseif name == "GiftPicker" then
-		return giftPicker()
+		return giftPicker(layout)
 	elseif name == "Floors" then
 		return floors(layout)
 	elseif name == "Shop" then
