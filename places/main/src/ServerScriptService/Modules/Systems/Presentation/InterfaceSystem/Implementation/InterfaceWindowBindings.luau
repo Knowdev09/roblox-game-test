@@ -66,6 +66,12 @@ const DailyRewardSharedService = require(
 const OfflineEarningsSharedService = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/OfflineEarningsSystem/SystemPackage/OfflineEarningsSharedService"
 )
+const RebirthBrainrots = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/RebirthSystem/Implementation/RebirthBrainrots"
+)
+const RebirthConfig = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/RebirthSystem/Implementation/RebirthConfig"
+)
 const RebirthSharedService = require(
 	"@game/ServerScriptService/Modules/Systems/Progression/RebirthSystem/SystemPackage/RebirthSharedService"
 )
@@ -95,6 +101,7 @@ const MIRRORED_FIELDS = {
 	"Titles",
 	"Potions",
 	"Index",
+	"Inventory",
 }
 const SETTING_KEYS = { "Music", "SoundEffects", "LowGraphics", "HideOtherPlots", "Notifications" }
 -- Roblox fonts draw this private-use character as the Robux symbol.
@@ -549,7 +556,23 @@ local function rebirth(layout: Node): Bindings
 	local function hasCash(): boolean
 		return (field("Coins") or 0) >= cost()
 	end
+	const mutation = RebirthConfig.BrainrotMutation
+	const brainrotCount = RebirthConfig.BrainrotCount
+	const requiredBrainrots =
+		`{brainrotCount} {mutation} brainrot{if brainrotCount == 1 then "" else "s"}`
+	local function brainrots(): number
+		const inventory = field("Inventory")
+		return if inventory then RebirthBrainrots.count(inventory.Stacks, mutation) else 0
+	end
+	local function hasBrainrots(): boolean
+		return brainrots() >= brainrotCount
+	end
+	local function luckPercent(count: number): number
+		return math.round(count * RebirthConfig.LuckPerRebirth * 100)
+	end
 	const requirements = "Rebirth/Window/Requirements/List"
+	const brainrotPath = `{requirements}/Brainrot/Background`
+	const rewards = "Rebirth/Window/Rewards/List"
 	const path = `{requirements}/Cash/Background`
 	-- The design draws the cash row met and the brainrot row not met.
 	const metColor = nodeAt(layout, `{path}/Progress`).Properties.TextColor3
@@ -561,6 +584,22 @@ local function rebirth(layout: Node): Bindings
 		[`{path}/State`] = {
 			ImageRectOffset = function()
 				return if hasCash() then metRect else unmetRect
+			end,
+		},
+		[`{brainrotPath}/State`] = {
+			ImageRectOffset = function()
+				return if hasBrainrots() then metRect else unmetRect
+			end,
+		},
+		[`{brainrotPath}/Text`] = {
+			Text = requiredBrainrots,
+		},
+		[`{brainrotPath}/Progress`] = {
+			Text = function()
+				return `{brainrots()} / {brainrotCount}`
+			end,
+			TextColor3 = function()
+				return if hasBrainrots() then metColor else unmetColor
 			end,
 		},
 		["Rebirth/Window/Subtitle"] = {
@@ -586,10 +625,20 @@ local function rebirth(layout: Node): Bindings
 		["Rebirth/Window/Rewards/List/StarterCash/Background/Text"] = {
 			Text = `{InterfaceFormat.formatCash(RebirthSharedService:GetSettings().StarterCash)} cash`,
 		},
+		[`{rewards}/Luck/Background/Text`] = {
+			Text = `+{luckPercent(1)}% luck`,
+		},
+		[`{rewards}/Luck/Background/Progress`] = {
+			Text = function()
+				return `+{luckPercent(rebirths())}%  >  +{luckPercent(rebirths() + 1)}%`
+			end,
+		},
+		-- Nothing unlocks mutations yet, so the window does not promise one.
+		[`{rewards}/Unlock`] = { Visible = false },
 		["Rebirth/Window/Rebirth/Button"] = {
 			Activated = function()
 				InterfaceClientService:Confirm(
-					"Rebirth? Your cash goes back to the start.",
+					`Rebirth? It uses up all your cash and {requiredBrainrots}.`,
 					function()
 						if RebirthClientService:RebirthAsync() then
 							notify("Success", `Rebirth {rebirths()} reached!`)

@@ -11,10 +11,13 @@ type Config = {
 	Products: { [string]: number },
 	Bundles: { [string]: { string } },
 	PassGifts: { [string]: string },
+	ProductGifts: { [string]: string },
+	ManagerPacks: { [string]: number },
 	PassRewards: { [string]: { Reward } },
 	Potions: { [string]: { Boost: string, Seconds: number } },
 	PotionDoseSeconds: number,
 	CashBundles: { [string]: { Minutes: number, MinimumCash: number } },
+	CashMinimumGrowth: number,
 	StarterPack: { Reward },
 	VipCashMultiplier: number,
 	VipDailyRewardMultiplier: number,
@@ -44,6 +47,17 @@ const CONFIG: Config = {
 		GiftDoubleLuck = 3743331113,
 		GiftMasters = 3743331117,
 		GiftSteal = 3743331121,
+		-- 0 is not made yet: nobody can buy it. Each product's Robux price is
+		-- set on Roblox; the shop reads it from there.
+		ManagerPack1 = 0,
+		ManagerPack3 = 0,
+		ManagerPack5 = 0,
+		GiftManagerPack1 = 0,
+		GiftManagerPack3 = 0,
+		GiftManagerPack5 = 0,
+		GiftCash5 = 0,
+		GiftCash30 = 0,
+		GiftCash120 = 0,
 	},
 
 	-- Owning a bundle pass counts as owning each pass listed.
@@ -58,6 +72,24 @@ const CONFIG: Config = {
 		GiftDoubleLuck = "DoubleLuck",
 		GiftMasters = "Masters",
 		GiftSteal = "Steal",
+	},
+
+	-- Gift product key to the product whose reward the receiver gets.
+	ProductGifts = {
+		GiftManagerPack1 = "ManagerPack1",
+		GiftManagerPack3 = "ManagerPack3",
+		GiftManagerPack5 = "ManagerPack5",
+		GiftCash5 = "Cash5",
+		GiftCash30 = "Cash30",
+		GiftCash120 = "Cash120",
+	},
+
+	-- Pack product key to how many packs it opens. The odds are ManagerConfig's
+	-- weights.
+	ManagerPacks = {
+		ManagerPack1 = 1,
+		ManagerPack3 = 3,
+		ManagerPack5 = 5,
 	},
 
 	-- Given once, the first time the player owns the pass (bought or gifted).
@@ -77,13 +109,15 @@ const CONFIG: Config = {
 	-- from the Shop: a 30 minute potion is two doses.
 	PotionDoseSeconds = 15 * 60,
 
-	-- Cash bundle product key to the minutes of income it gives. A player
-	-- with little income gets at least MinimumCash.
+	-- Cash bundle product key to the minutes of income it gives; see
+	-- cashBundleAmount. MinimumCash is for a player who never rebirthed.
 	CashBundles = {
 		Cash5 = { Minutes = 5, MinimumCash = 1000 },
 		Cash30 = { Minutes = 30, MinimumCash = 5000 },
 		Cash120 = { Minutes = 120, MinimumCash = 20000 },
 	},
+	-- PLACEHOLDER: what each rebirth multiplies MinimumCash by.
+	CashMinimumGrowth = 2,
 
 	-- As the StarterPack window shows; its Gold brainrot waits on the
 	-- brainrot system.

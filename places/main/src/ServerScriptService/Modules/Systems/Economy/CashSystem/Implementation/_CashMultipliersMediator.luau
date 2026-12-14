@@ -20,7 +20,7 @@ const CashConfig = require("./CashConfig")
 local Module = {}
 
 function Module:Init()
-	CashServerService:RegisterMultiplier("CashBoost", function(player)
+	CashServerService:RegisterTemporaryMultiplier("CashBoost", function(player)
 		return BoostServerService:GetMultiplier(player, "Cash")
 	end)
 	CashServerService:RegisterMultiplier("DoubleCashPass", function(player)

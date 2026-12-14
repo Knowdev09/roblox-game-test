@@ -18,28 +18,28 @@ const REBIRTH_COOLDOWN = 2
 ]]
 export type Requirement = (player: Player, cost: number) -> boolean
 --[[
-	Pays for the rebirth once every requirement passed. Returns false if it
-	could not be paid, which cancels the rebirth.
+	Takes one part of the price once every requirement passed. It must not
+	yield: the whole rebirth happens in one moment, so a player who leaves is
+	saved either before it or after it, never halfway.
 ]]
-export type Payment = (player: Player, cost: number) -> boolean
+export type Payment = (player: Player, cost: number) -> ()
 
 local Module = setmetatable({}, RebirthSharedService)
 
 -- Fires with the player and their new rebirth count after a rebirth, so
--- other systems wipe and reward.
+-- other systems wipe and reward. Listeners change data without yielding, for
+-- the same reason payments do.
 Module.Rebirthed = Signal.new()
 
 const requirements: { [string]: Requirement } = {}
-local payment: Payment = function(_player, _cost)
-	return true
-end
+const payments: { [string]: Payment } = {}
 
 function Module:RegisterRequirement(name: string, requirement: Requirement)
 	requirements[name] = requirement
 end
 
-function Module:SetPayment(newPayment: Payment)
-	payment = newPayment
+function Module:RegisterPayment(name: string, payment: Payment)
+	payments[name] = payment
 end
 
 function Module:GetCost(player: Player): number?
@@ -61,8 +61,8 @@ function Module:RequestRebirth(player: Player): boolean
 			return false
 		end
 	end
-	if not payment(player, cost) then
-		return false
+	for _, payment in payments do
+		payment(player, cost)
 	end
 
 	const rebirths = data.Rebirths(function(count: number)

@@ -7,6 +7,8 @@ local Module = {
 	Coins = 0,
 	-- Every coin ever earned, for the cash leaderboard. Spending never lowers it.
 	TotalEarned = 0,
+	-- CashSystem: most cash earned per second since the last rebirth.
+	BestIncome = 0,
 	-- Seconds played, for the time played leaderboard.
 	PlayTime = 0,
 	Rebirths = 0,
@@ -15,9 +17,11 @@ local Module = {
 	Receipts = {} :: { string },
 	-- MarketplaceSystem: passes received as gifts, by pass key.
 	GiftedPasses = {} :: { [string]: boolean },
-	-- MarketplaceSystem: UserId the next bought gift goes to, 0 for none. Saved
-	-- so a purchase Roblox retries after a rejoin still reaches them.
-	GiftTarget = 0,
+	-- MarketplaceSystem: UserId the next bought gift goes to, by gift product.
+	GiftTargets = {} :: { [string]: number },
+	-- MarketplaceSystem: UserId of each bought gift not delivered yet, by
+	-- PurchaseId, so a purchase Roblox retries still reaches them.
+	GiftPurchases = {} :: { [string]: number },
 	-- MarketplaceSystem: passes whose one-time reward was given, by pass key.
 	PassRewardsGiven = {} :: { [string]: boolean },
 
@@ -78,6 +82,13 @@ local Module = {
 		-- The item key in each slot, "" for an empty one.
 		Hotbar = { "", "", "", "", "", "" },
 		Favorites = {} :: { [string]: boolean },
+	},
+
+	-- ManagerSystem: copies owned by manager key, and the manager on each floor
+	-- by floor number as text.
+	Managers = {
+		Owned = {} :: { [string]: number },
+		Assigned = {} :: { [string]: string },
 	},
 }
 

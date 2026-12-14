@@ -20,8 +20,8 @@ export type ProductInfo = {
 
 local Module = setmetatable({}, MarketplaceSharedService)
 
--- Fires with the pass key and the giver's name when another player's gift
--- arrives. Connect during Init: a gift can be waiting when the player joins.
+-- Fires with "Pass" or "Product", its key and the giver's name when another
+-- player's gift arrives. Connect during Init: a gift can be waiting when the player joins.
 Module.GiftReceived = Signal.new()
 
 local network: Networker.Client? = nil
@@ -129,10 +129,10 @@ function Module:PromptGiftAsync(giftProductKey: string, receiverUserId: number):
 end
 
 --[[
-	Server message: another player gave this one a pass.
+	Server message: another player gave this one a pass or a product.
 ]]
-function Module:ReceiveGift(passKey: string, giver: string)
-	Module.GiftReceived:Fire(passKey, giver)
+function Module:ReceiveGift(kind: "Pass" | "Product", key: string, giver: string)
+	Module.GiftReceived:Fire(kind, key, giver)
 end
 
 function Module:Start()

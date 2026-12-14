@@ -13,8 +13,9 @@ function Module:Init()
 		return CashServerService:GetCash(player) >= cost
 	end)
 	-- A rebirth wipes all cash, so paying is setting it to the starter cash.
-	RebirthServerService:SetPayment(function(player: Player): boolean
-		return CashServerService:SetCash(player, RebirthServerService:GetSettings().StarterCash)
+	RebirthServerService:RegisterPayment("Cash", function(player: Player)
+		CashServerService:SetCash(player, RebirthServerService:GetSettings().StarterCash)
+		CashServerService:ResetBestIncome(player)
 	end)
 end
 

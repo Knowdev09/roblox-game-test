@@ -6,6 +6,12 @@ const BoostServerService = require(
 const CashServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/CashSystem/SystemPackage/CashServerService"
 )
+const DataServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Core/DataSystem/SystemPackage/DataServerService"
+)
+const ManagerServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/ManagerSystem/SystemPackage/ManagerServerService"
+)
 const OfflineEarningsServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/OfflineEarningsSystem/SystemPackage/OfflineEarningsServerService"
 )
@@ -16,6 +22,7 @@ const RewardServerService = require(
 const MarketplaceServerService = require("../SystemPackage/MarketplaceServerService")
 
 const MarketplaceConfig = require("./MarketplaceConfig")
+const cashBundleAmount = require("./cashBundleAmount")
 
 const OFFLINE_EARNINGS_MULTIPLIER = 2
 
@@ -26,7 +33,18 @@ function Module:Init()
 		MarketplaceServerService:RegisterPassBundle(bundleKey, passKeys)
 	end
 	for giftKey, passKey in MarketplaceConfig.PassGifts do
-		MarketplaceServerService:RegisterPassGift(giftKey, passKey)
+		MarketplaceServerService:RegisterGift(giftKey, { PassKey = passKey })
+	end
+	for giftKey, productKey in MarketplaceConfig.ProductGifts do
+		MarketplaceServerService:RegisterGift(giftKey, { ProductKey = productKey })
+	end
+	for productKey, count in MarketplaceConfig.ManagerPacks do
+		MarketplaceServerService:RegisterProductHandler(
+			productKey,
+			function(player: Player): boolean
+				return ManagerServerService:OpenPacks(player, count)
+			end
+		)
 	end
 
 	for passKey, rewards in MarketplaceConfig.PassRewards do
@@ -56,8 +74,17 @@ function Module:Init()
 		MarketplaceServerService:RegisterProductHandler(
 			productKey,
 			function(player: Player): boolean
-				const earned = CashServerService:GetIncomePerSecond(player) * bundle.Minutes * 60
-				return CashServerService:AddCash(player, math.max(earned, bundle.MinimumCash))
+				const data = DataServerService:GetData(player)
+				return data ~= nil
+					and CashServerService:AddCash(
+						player,
+						cashBundleAmount(
+							bundle,
+							CashServerService:GetBestIncome(player),
+							data.Rebirths(),
+							MarketplaceConfig.CashMinimumGrowth
+						)
+					)
 			end
 		)
 	end
