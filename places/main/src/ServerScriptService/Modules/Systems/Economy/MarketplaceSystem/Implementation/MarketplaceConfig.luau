@@ -57,6 +57,13 @@ const CONFIG: Config = {
 		GiftCash5 = 3745950079,
 		GiftCash30 = 3745950107,
 		GiftCash120 = 3745944304,
+		Steal1 = 3745991449,
+		Steal2 = 3745991455,
+		Steal3 = 3745991462,
+		Steal4 = 3745991469,
+		Steal5 = 3745991482,
+		SpinAgain = 3745991491,
+		MysteryCapsule = 3745991498,
 	},
 
 	-- Owning a bundle pass counts as owning each pass listed.
@@ -118,11 +125,11 @@ const CONFIG: Config = {
 	-- PLACEHOLDER: what each rebirth multiplies MinimumCash by.
 	CashMinimumGrowth = 2,
 
-	-- As the StarterPack window shows; its Gold brainrot waits on the
-	-- brainrot system.
+	-- PLACEHOLDER brainrot: the design names Tung Sahur, who has no model yet.
 	StarterPack = {
 		{ Kind = "Cash", Amount = 25000 },
 		{ Kind = "Boost", Key = "Luck", Amount = 30 * 60 },
+		{ Kind = "Brainrot", Key = "Gold/Bananini Kittini", Amount = 1 },
 	},
 
 	-- VIP perks; its chat tag and gold name are in the Social systems.

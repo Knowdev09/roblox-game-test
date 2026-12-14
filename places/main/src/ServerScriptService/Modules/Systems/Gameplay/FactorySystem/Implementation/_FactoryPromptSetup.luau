@@ -225,6 +225,38 @@ local function checkItem(root: Folder, position: Vector3, isCarrying: boolean)
 	end
 end
 
+-- The prompts of the machines in the headquarters.
+local function checkMachines(isBuilt: boolean, pivot: CFrame, isHolding: boolean)
+	local function setMachine(
+		name: string,
+		spot: Vector3,
+		action: string?,
+		object: string,
+		machine: string
+	)
+		setPrompt(
+			name,
+			pivot * (spot + Vector3.yAxis * PROMPT_HEIGHT),
+			if isBuilt then action else nil,
+			object,
+			function()
+				FactoryClientService.MachineRequested:Fire(machine)
+			end
+		)
+	end
+	setMachine(
+		"MutationMachine",
+		FactoryLayout.MutationMachine,
+		if isHolding then "Mutate" else nil,
+		"Mutation Machine",
+		"Mutate"
+	)
+	setMachine("PrizeWheel", FactoryLayout.PrizeWheel, "Spin", "Daily Spin", "Spin")
+	for index, spot in FactoryLayout.CapsuleMachines do
+		setMachine(`CapsuleMachine{index}`, spot, "Open", "Mystery Capsule", "Capsule")
+	end
+end
+
 local function check(root: Folder)
 	const player = Players.LocalPlayer
 	const character = player.Character
@@ -244,6 +276,7 @@ local function check(root: Folder)
 	const floor = FactoryLayout.floorAt(pivot:PointToObjectSpace(rootPart.Position).Y)
 	checkFloor(state:FindFirstChild(`Floor{floor}`), floor, pivot, carried)
 	const isHolding = player:GetAttribute(InventorySharedService.HeldAttribute) ~= nil
+	checkMachines(state:GetAttribute("Built") == true, pivot, isHolding)
 	setPrompt(
 		"Display",
 		pivot * (FactoryLayout.Landing + Vector3.yAxis * PROMPT_HEIGHT),

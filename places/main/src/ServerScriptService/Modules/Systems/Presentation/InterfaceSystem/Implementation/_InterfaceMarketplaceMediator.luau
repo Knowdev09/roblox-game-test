@@ -6,16 +6,31 @@ const Players = game:GetService("Players")
 const MarketplaceClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/MarketplaceSystem/SystemPackage/MarketplaceClientService"
 )
+const MachineSharedService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/MachineSystem/SystemPackage/MachineSharedService"
+)
 const MarketplaceConfig = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/MarketplaceSystem/Implementation/MarketplaceConfig"
+)
+
+const StealSharedService = require(
+	"@game/ServerScriptService/Modules/Systems/Economy/StealSystem/SystemPackage/StealSharedService"
 )
 
 const InterfaceClientService = require("../SystemPackage/InterfaceClientService")
 
 -- What each product gave, when it isn't a potion, a cash bundle or a gift.
 const PRODUCT_GAVE: { [string]: string } = {
-	StarterPack = "Cash and a Luck potion added",
+	StarterPack = "Cash, 2x Luck and a Gold brainrot added",
 	OfflineEarnings2x = "Your offline earnings were doubled",
+}
+for _, product in StealSharedService.Products do
+	PRODUCT_GAVE[product] = "It's in your backpack"
+end
+-- Products whose own screen shows what came out.
+const REVEALED: { [string]: boolean } = {
+	[MachineSharedService.SpinProduct] = true,
+	[MachineSharedService.CapsuleProduct] = true,
 }
 const PASS_GAVE = "Your perks are on now"
 const DEFAULT_GAVE = "Thanks for supporting the game!"
@@ -37,8 +52,8 @@ local function productGave(key: string): string
 end
 
 local function thankAsync(kind: "Pass" | "Product", key: string?)
-	if key and MarketplaceConfig.ManagerPacks[key] then
-		-- The manager reveal shows what a pack gave.
+	if key and (MarketplaceConfig.ManagerPacks[key] or REVEALED[key]) then
+		-- A reveal shows what it gave.
 		return
 	end
 	if not key then

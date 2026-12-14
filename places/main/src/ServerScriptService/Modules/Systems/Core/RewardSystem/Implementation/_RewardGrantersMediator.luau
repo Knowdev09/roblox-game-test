@@ -6,6 +6,9 @@ const BoostServerService = require(
 const CashServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/CashSystem/SystemPackage/CashServerService"
 )
+const InventoryServerService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/InventorySystem/SystemPackage/InventoryServerService"
+)
 const ManagerServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/ManagerSystem/SystemPackage/ManagerServerService"
 )
@@ -24,6 +27,10 @@ function Module:Init()
 	end)
 	RewardServerService:RegisterGranter("Manager", function(player, reward)
 		return reward.Key ~= nil and ManagerServerService:Grant(player, reward.Key, reward.Amount)
+	end)
+	-- Key is the entry key of a brainrot.
+	RewardServerService:RegisterGranter("Brainrot", function(player, reward)
+		return reward.Key ~= nil and InventoryServerService:Add(player, reward.Key, reward.Amount)
 	end)
 	RewardServerService:RegisterGranter("ManagerPack", function(player, reward)
 		return ManagerServerService:OpenPacks(player, reward.Amount)

@@ -25,6 +25,9 @@ local Module = {
 	-- MarketplaceSystem: passes whose one-time reward was given, by pass key.
 	PassRewardsGiven = {} :: { [string]: boolean },
 
+	-- StealSystem: entry key of the brainrot last picked to steal, by product.
+	PendingSteals = {} :: { [string]: string },
+
 	-- BoostSystem: seconds left on each timed boost, by boost key.
 	Boosts = {} :: { [string]: number },
 	-- BoostSystem: potion doses bought and not used yet, by boost key.
@@ -113,7 +116,7 @@ local Module = {
 	-- TutorialSystem: steps done.
 	TutorialStep = 0,
 
-	-- DailySpinSystem: when (os.time) the last free spin was.
+	-- MachineSystem: when (os.time) the last free spin was.
 	LastSpin = 0,
 }
 

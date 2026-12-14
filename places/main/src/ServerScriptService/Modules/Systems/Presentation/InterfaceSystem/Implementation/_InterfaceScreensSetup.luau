@@ -52,6 +52,8 @@ function Module:Start()
 	end
 	InterfaceClientService:MountScreen(InterfaceScreens.confirm)
 	InterfaceClientService:MountScreen(InterfaceScreens.managerReveal)
+	InterfaceClientService:MountScreen(InterfaceScreens.capsuleReveal)
+	InterfaceClientService:MountScreen(InterfaceScreens.mutationReveal)
 	InterfaceClientService:MountScreen(InterfaceScreens.thanks)
 	InterfaceClientService:MountScreen(function()
 		return InterfaceScreens.rebirth(InterfaceWindowBindings.RebirthPlay, function()

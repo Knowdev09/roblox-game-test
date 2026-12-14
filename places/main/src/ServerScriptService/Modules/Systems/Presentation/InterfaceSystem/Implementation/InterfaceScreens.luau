@@ -19,12 +19,16 @@ const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
 const InterfaceScreen = require("../SystemPackage/InterfaceScreen")
 const InterfaceParts = require("./InterfaceParts")
 const LoadingScreen = require("./LoadingScreen")
+const MachineWindows = require("./MachineWindows")
 const ManagerReveal = require("./ManagerReveal")
 const RebirthAnimation = require("./RebirthAnimation")
 
 const AdminLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Admin")
 const BackpackLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Backpack")
 const BoostsLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Boosts")
+const CapsuleOpenLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/CapsuleOpen")
+const CapsuleRevealLayout =
+	require("@game/ServerScriptService/Modules/InterfaceLayouts/CapsuleReveal")
 const ConfirmLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Confirm")
 const DailyRewardsLayout =
 	require("@game/ServerScriptService/Modules/InterfaceLayouts/DailyRewards")
@@ -37,6 +41,10 @@ const HudLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/HU
 const IndexLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Index")
 const ManagerRevealLayout =
 	require("@game/ServerScriptService/Modules/InterfaceLayouts/ManagerReveal")
+const MutateConfirmLayout =
+	require("@game/ServerScriptService/Modules/InterfaceLayouts/MutateConfirm")
+const MutationRevealLayout =
+	require("@game/ServerScriptService/Modules/InterfaceLayouts/MutationReveal")
 const NotificationsLayout =
 	require("@game/ServerScriptService/Modules/InterfaceLayouts/Notifications")
 const OfflineEarningsLayout =
@@ -45,6 +53,7 @@ const RebirthLayout = require("@game/ServerScriptService/Modules/InterfaceLayout
 const SettingsLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Settings")
 const ThankYouLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/ThankYou")
 const ShopLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Shop")
+const SpinRewardLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/SpinReward")
 const StarterPackLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/StarterPack")
 const TitlesLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Titles")
 
@@ -58,6 +67,7 @@ type Node = InterfaceLayout.Node
 
 -- Windows other systems open by name.
 const WINDOWS: { [string]: Node } = {
+	CapsuleOpen = CapsuleOpenLayout :: any,
 	DailyRewards = DailyRewardsLayout :: any,
 	-- Its tiles are built from a sample tile at runtime.
 	FloorManager = InterfaceLayout.withoutItems(
@@ -74,10 +84,12 @@ const WINDOWS: { [string]: Node } = {
 	GroupReward = GroupRewardLayout :: any,
 	-- Its cards are built from the sample cards at runtime.
 	Index = InterfaceLayout.withoutItems(IndexLayout :: any, "Index/Window/List"),
+	MutateConfirm = MutateConfirmLayout :: any,
 	OfflineEarnings = OfflineEarningsLayout :: any,
 	Rebirth = RebirthLayout :: any,
 	Settings = SettingsLayout :: any,
 	Shop = ShopLayout :: any,
+	SpinReward = SpinRewardLayout :: any,
 	StarterPack = StarterPackLayout :: any,
 	-- The design has five rows; the pass titles come after them.
 	Titles = InterfaceLayout.withCopies(
@@ -551,6 +563,14 @@ function Module.managerReveal(): Instance
 	return ManagerReveal.screen(REVEAL_DISPLAY_ORDER)
 end
 
+function Module.capsuleReveal(): Instance
+	return MachineWindows.capsuleReveal(REVEAL_DISPLAY_ORDER)
+end
+
+function Module.mutationReveal(): Instance
+	return MachineWindows.mutationReveal(REVEAL_DISPLAY_ORDER)
+end
+
 --[[
 	The rebirth animation, over everything but the loading screen.
 ]]
@@ -626,6 +646,8 @@ function Module.images(): { string }
 		ThankYouLayout,
 		NotificationsLayout,
 		ManagerRevealLayout,
+		CapsuleRevealLayout,
+		MutationRevealLayout,
 		announcementToast(),
 	}
 	for _, layout in WINDOWS do

@@ -3,6 +3,7 @@
 const Players = game:GetService("Players")
 
 const Networker = require("@game/ReplicatedStorage/Packages/Networker")
+const Signal = require("@game/ReplicatedStorage/Packages/Signal")
 
 const DataServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Core/DataSystem/SystemPackage/DataServerService"
@@ -27,6 +28,9 @@ type Held = {
 }
 
 local Module = {}
+
+-- Fires with the player and the key of items they just got.
+Module.Added = Signal.new()
 
 const held: { [Player]: Held? } = {}
 local buildTool: ToolBuilder = function(_key, _character)
@@ -77,6 +81,7 @@ function Module:Add(player: Player, key: string, count: number?): boolean
 		Count = (if stack then stack.Count else 0) + amount,
 		ObtainedAt = if stack then stack.ObtainedAt else os.time(),
 	})
+	Module.Added:Fire(player, key)
 	return true
 end
 

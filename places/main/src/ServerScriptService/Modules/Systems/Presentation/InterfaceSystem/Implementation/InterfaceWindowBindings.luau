@@ -65,6 +65,7 @@ const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
 const FloorManagerWindow = require("./FloorManagerWindow")
 const FloorsWindow = require("./FloorsWindow")
 const InterfaceParts = require("./InterfaceParts")
+const MachineWindows = require("./MachineWindows")
 
 const DailyRewardSharedService = require(
 	"@game/ServerScriptService/Modules/Systems/Progression/DailyRewardSystem/SystemPackage/DailyRewardSharedService"
@@ -119,6 +120,7 @@ const MIRRORED_FIELDS = {
 	"Managers",
 	"BestIncome",
 	"Factory",
+	"LastSpin",
 }
 const SETTING_KEYS = { "Music", "SoundEffects", "LowGraphics", "HideOtherPlots", "Notifications" }
 -- Roblox fonts draw this private-use character as the Robux symbol.
@@ -231,6 +233,8 @@ const PRICED_PRODUCTS = {
 	"GiftCash5",
 	"GiftCash30",
 	"GiftCash120",
+	"SpinAgain",
+	"MysteryCapsule",
 }
 -- Where each pass's card sits in the Shop design, for the gift picker's
 -- header.
@@ -258,6 +262,23 @@ local function priceText(kind: "Pass" | "Product", key: string): () -> string
 		return if price then `{ROBUX} {price}` else "..."
 	end
 end
+
+MachineWindows.configure({
+	Coins = function()
+		return field("Coins") or 0
+	end,
+	Rebirths = function()
+		return field("Rebirths") or 0
+	end,
+	LastSpin = function()
+		return field("LastSpin") or 0
+	end,
+	Now = now,
+	IsBlocked = arePacksBlocked,
+	Price = function(product: string): string
+		return priceText("Product", product)()
+	end,
+})
 
 --[[
 	A button label's box across the whole button width, keeping the design's
@@ -307,6 +328,9 @@ local function formatReward(reward: Reward): string
 		return InterfaceFormat.formatCash(reward.Amount)
 	elseif reward.Kind == "Boost" then
 		return `{reward.Amount // 60}m 2x {reward.Key}`
+	elseif reward.Kind == "Brainrot" then
+		const entry = BrainrotCatalog.getEntry(reward.Key or "")
+		return if entry then `{entry.Mutation} {entry.Name}` else "Brainrot"
 	end
 	return reward.Kind
 end
@@ -1539,6 +1563,17 @@ local function starterPack(layout: Node): Bindings
 			bindings["StarterPack/Window/Cash/Label"] = { Text = `{formatReward(reward)} Cash` }
 		elseif reward.Kind == "Boost" then
 			bindings["StarterPack/Window/Potion/Label"] = { Text = formatReward(reward) }
+		elseif reward.Kind == "Brainrot" then
+			const entry = BrainrotCatalog.getEntry(reward.Key or "")
+			const label =
+				InterfaceParts.fitText(nodeAt(layout, "StarterPack/Window/Brainrot/Label"))
+			label.Text = formatReward(reward)
+			bindings["StarterPack/Window/Brainrot/Label"] = label
+			bindings["StarterPack/Window/Brainrot/Icon"] = {
+				Image = if entry then BrainrotCatalog.picture(entry.Mutation, entry.Name) else "",
+				ImageRectOffset = Vector2.zero,
+				ImageRectSize = Vector2.zero,
+			}
 		end
 	end
 	return bindings
@@ -1578,7 +1613,7 @@ function Module.forWindow(name: string, layout: Node): Bindings?
 	elseif name == "StarterPack" then
 		return starterPack(layout)
 	end
-	return nil
+	return MachineWindows.bindings(name, layout)
 end
 
 --[[

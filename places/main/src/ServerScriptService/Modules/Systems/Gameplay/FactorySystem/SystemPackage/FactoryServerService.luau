@@ -245,6 +245,8 @@ local function refreshState(factory: Factory)
 	factory.State:SetAttribute("Floors", saved.Floors())
 	factory.State:SetAttribute("Slots", Module.getSlots(saved.SlotLevel()))
 	factory.State:SetAttribute("Income", income)
+	const data = DataServerService:GetData(factory.Player)
+	factory.State:SetAttribute("Rebirths", if data then data.Rebirths() else 0)
 	for floor in factory.Simulation.Floors do
 		const config = factory.State:FindFirstChild(`Floor{floor}`)
 		if config then

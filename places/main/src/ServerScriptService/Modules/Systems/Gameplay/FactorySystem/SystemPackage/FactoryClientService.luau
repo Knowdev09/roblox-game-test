@@ -19,6 +19,9 @@ local Module = setmetatable({}, FactorySharedService)
 Module.Noticed = Signal.new()
 -- Fires with a floor when the player wants to pick its manager.
 Module.ManagerRequested = Signal.new()
+-- Fires when the player uses a machine in the headquarters: "Mutate", "Spin"
+-- or "Capsule".
+Module.MachineRequested = Signal.new()
 -- Fires with a plot and an item when the player wants someone's brainrot.
 Module.StealRequested = Signal.new()
 
