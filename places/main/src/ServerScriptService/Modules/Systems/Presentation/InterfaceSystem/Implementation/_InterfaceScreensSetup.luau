@@ -8,6 +8,9 @@ const Vide = require("@game/ReplicatedStorage/Packages/vide")
 const DataClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Core/DataSystem/SystemPackage/DataClientService"
 )
+const FactoryClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/FactorySystem/SystemPackage/FactoryClientService"
+)
 const TopbarClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/TopbarSystem/SystemPackage/TopbarClientService"
 )
@@ -21,10 +24,12 @@ const source = Vide.source
 
 -- The loading screen stops waiting for images after this long.
 const IMAGES_TIMEOUT_SECONDS = 10
+const INCOME_SECONDS = 1
 
 local Module = {}
 
 const cash = source(0)
+const income = source(0)
 const boosts = source({} :: { [string]: number })
 const isDataLoaded = source(false)
 const isLoadingShown = source(true)
@@ -32,7 +37,7 @@ local areImagesLoaded = false
 
 function Module:Start()
 	InterfaceClientService:MountScreen(function()
-		return InterfaceScreens.hud(cash, InterfaceWindowBindings.hasIndexReward)
+		return InterfaceScreens.hud(cash, income, InterfaceWindowBindings.hasIndexReward)
 	end)
 	InterfaceClientService:MountScreen(function()
 		return InterfaceScreens.boosts(boosts)
@@ -48,6 +53,11 @@ function Module:Start()
 	InterfaceClientService:MountScreen(InterfaceScreens.confirm)
 	InterfaceClientService:MountScreen(InterfaceScreens.managerReveal)
 	InterfaceClientService:MountScreen(InterfaceScreens.thanks)
+	InterfaceClientService:MountScreen(function()
+		return InterfaceScreens.rebirth(InterfaceWindowBindings.RebirthPlay, function()
+			InterfaceWindowBindings.RebirthPlay(nil)
+		end)
+	end)
 	InterfaceClientService:MountScreen(InterfaceScreens.notifications)
 	local function hideLoading()
 		isLoadingShown(false)
@@ -82,6 +92,14 @@ function Module:Start()
 	task.spawn(function()
 		ContentProvider:PreloadAsync(InterfaceScreens.images() :: { any })
 		areImagesLoaded = true
+	end)
+
+	task.spawn(function()
+		while true do
+			const factory = FactoryClientService:GetOwnState()
+			income(if factory then factory:GetAttribute("Income") :: number? or 0 else 0)
+			task.wait(INCOME_SECONDS)
+		end
 	end)
 
 	task.spawn(function()

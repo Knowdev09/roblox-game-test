@@ -1,7 +1,7 @@
 --!strict
 
 --[[
-	How the server marks a held brainrot for the clients' label: the part at
+	How the server marks a brainrot carried overhead for the clients' label: the part at
 	its feet carries the tag and the attributes.
 ]]
 

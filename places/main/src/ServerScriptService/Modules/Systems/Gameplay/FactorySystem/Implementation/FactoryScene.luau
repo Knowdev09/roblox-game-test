@@ -1,0 +1,498 @@
+--!strict
+
+--[[
+	Draws one plot's factory on the client: the brainrots on its belts and
+	display, its customers, and everyone working on the floor being looked at.
+	Everything follows the times in the plot's state folder, so every client
+	sees the same without the server moving a single part.
+]]
+
+const BrainrotModels = require("@game/ServerScriptService/Modules/Utilities/BrainrotModels")
+
+const FactoryLayout = require("../SystemPackage/FactoryLayout")
+const FactorySharedService = require("../SystemPackage/FactorySharedService")
+const FactoryCharacters = require("./FactoryCharacters")
+
+const ITEM_SIZE = 3.5
+const MANAGER_SIZE = 5
+const PART_SIZE = Vector3.new(1.6, 1.6, 1.6)
+const PART_COLOR = Color3.fromRGB(255, 176, 46)
+-- A customer walks in for this long before taking a brainrot.
+const APPROACH_SECONDS = 4.5
+-- Customers stand this far in front of what they look at.
+const CUSTOMER_GAP = 3
+-- More customers than this on a plot only cost frames.
+const MAX_CUSTOMERS = 10
+-- Above a character's head, for what they carry.
+const CARRY_HEIGHT = 5.4
+-- Parts of a worker's time: to the toolbox, back, then crafting.
+const TO_TOOLBOX_SHARE = 0.3
+const WALK_SHARE = 0.6
+const FINISHED_GAP = 3.2
+const DESK_COUNT = FactorySharedService.DeskCount
+-- The display faces the shop's entrance.
+const DISPLAY_TURN = CFrame.identity
+
+type ItemState = {
+	Key: string,
+	Floor: number?,
+	Speed: number,
+	StartedAt: number,
+	MainAt: number,
+	Slot: number?,
+	TakenAt: number?,
+	PaidAt: number?,
+	-- The slot it was shown in, after a customer took it.
+	LastSlot: number?,
+}
+type ItemView = {
+	State: ItemState,
+	Built: BrainrotModels.Built?,
+	Customer: FactoryCharacters.Character?,
+	Connection: RBXScriptConnection,
+	LastPoint: Vector3?,
+	IsIdling: boolean,
+}
+type FloorView = {
+	Config: Instance,
+	Number: number,
+	Folder: Folder,
+	Workers: { [string]: FactoryCharacters.Character },
+	Parts: { [number]: BasePart },
+	Carried: BrainrotModels.Built?,
+	CarriedKey: string?,
+	Finished: { BrainrotModels.Built },
+	FinishedKeys: string,
+	Manager: BrainrotModels.Built?,
+	ManagerKey: string?,
+}
+
+local Scene = {}
+Scene.__index = Scene
+
+export type Scene = typeof(setmetatable(
+	{} :: {
+		_State: Instance,
+		_Plot: Model,
+		_Pivot: CFrame,
+		_Folder: Folder,
+		_Items: { [Instance]: ItemView },
+		_Connections: { RBXScriptConnection },
+		_Floor: FloorView?,
+	},
+	Scene
+))
+
+local Module = {}
+
+local function readItem(config: Instance, last: ItemState?): ItemState
+	const slot = config:GetAttribute("Slot") :: number?
+	return {
+		Key = config:GetAttribute("Key") :: string,
+		Floor = config:GetAttribute("Floor") :: number?,
+		Speed = config:GetAttribute("Speed") :: number,
+		StartedAt = config:GetAttribute("StartedAt") :: number,
+		MainAt = config:GetAttribute("MainAt") :: number,
+		Slot = slot,
+		TakenAt = config:GetAttribute("TakenAt") :: number?,
+		PaidAt = config:GetAttribute("PaidAt") :: number?,
+		LastSlot = slot or (if last then last.LastSlot else nil),
+	}
+end
+
+local function destroyBuilt(built: BrainrotModels.Built?)
+	if built then
+		built.Model:Destroy()
+		built.Base:Destroy()
+	end
+end
+
+local function spawnBrainrot(key: string, size: number, parent: Instance): BrainrotModels.Built?
+	const built = BrainrotModels.build(key, size)
+	if built then
+		built.Base.Anchored = true
+		built.Base.Parent = built.Model
+		built.Model.Parent = parent
+	end
+	return built
+end
+
+function Module.new(state: Instance, plot: Model, parent: Instance): Scene
+	const folder = Instance.new("Folder")
+	folder.Name = state.Name
+	folder.Parent = parent
+	const self = setmetatable({
+		_State = state,
+		_Plot = plot,
+		_Pivot = plot:GetPivot(),
+		_Folder = folder,
+		_Items = {},
+		_Connections = {},
+		_Floor = nil :: FloorView?,
+	}, Scene) :: any
+
+	const items = state:WaitForChild("Items")
+	local function onItemAdded(config: Instance)
+		const view: ItemView = {
+			State = readItem(config, nil),
+			Built = spawnBrainrot(config:GetAttribute("Key") :: string, ITEM_SIZE, folder),
+			Customer = nil,
+			Connection = nil :: any,
+			LastPoint = nil,
+			IsIdling = false,
+		}
+		view.Connection = config.AttributeChanged:Connect(function()
+			view.State = readItem(config, view.State)
+		end)
+		self._Items[config] = view
+	end
+	local function onItemRemoved(config: Instance)
+		const view = self._Items[config]
+		if view then
+			self._Items[config] = nil
+			view.Connection:Disconnect()
+			destroyBuilt(view.Built)
+			if view.Customer then
+				view.Customer.Model:Destroy()
+			end
+		end
+	end
+	self._Connections = {
+		items.ChildAdded:Connect(onItemAdded),
+		items.ChildRemoved:Connect(onItemRemoved),
+	}
+	for _, config in items:GetChildren() do
+		onItemAdded(config)
+	end
+	return self
+end
+
+-- Where a customer is: walking in, waiting, carrying to the counter, or
+-- leaving. Nil while out of sight.
+local function customerAt(
+	state: ItemState,
+	now: number
+): (Vector3?, Vector3, FactoryCharacters.Motion)
+	const takenAt = state.TakenAt
+	const slot = state.LastSlot
+	if not takenAt or not slot or now < takenAt - APPROACH_SECONDS then
+		return nil, Vector3.zero, "Idle"
+	end
+	const shelf = FactoryLayout.slot(slot) * Vector3.new(1, 0, 1)
+		+ Vector3.new(0, FactoryLayout.Counter.Y, -CUSTOMER_GAP)
+	local from, to, alpha
+	if now < takenAt then
+		from, to = FactoryLayout.StreetSide, shelf
+		alpha = 1 - (takenAt - now) / APPROACH_SECONDS
+	elseif not state.PaidAt or now < state.PaidAt then
+		from, to = shelf, FactoryLayout.Counter
+		alpha = (now - takenAt) / FactorySharedService.CheckoutSeconds
+	else
+		from, to = FactoryLayout.Counter, FactoryLayout.StreetSide
+		alpha = (now - state.PaidAt) / FactorySharedService.LeaveSeconds
+	end
+	const motion: FactoryCharacters.Motion = if alpha < 1 then "Walk" else "Idle"
+	return from:Lerp(to, math.clamp(alpha, 0, 1)), to - from, motion
+end
+
+local function stepItem(
+	self: Scene,
+	view: ItemView,
+	now: number,
+	deltaTime: number,
+	canAddCustomer: boolean
+): boolean
+	const state = view.State
+	const place, direction, motion: FactoryCharacters.Motion = customerAt(state, now)
+	local customer = view.Customer
+	if place and not customer and canAddCustomer and FactoryCharacters.isReady() then
+		customer = FactoryCharacters.create("Customer", state.StartedAt, self._Folder)
+		view.Customer = customer
+	end
+	if place and customer then
+		FactoryCharacters.move(
+			customer,
+			self._Pivot * place,
+			self._Pivot:VectorToWorldSpace(direction),
+			motion,
+			deltaTime
+		)
+	end
+
+	const built = view.Built
+	if not built then
+		return customer ~= nil
+	end
+	if state.PaidAt then
+		-- A customer has it. Without room for another customer, it just goes.
+		if customer then
+			const root = customer.Root.CFrame
+			built.Base.CFrame = root.Rotation
+				+ root.Position
+				+ Vector3.yAxis * (CARRY_HEIGHT - customer.Height)
+		else
+			destroyBuilt(built)
+			view.Built = nil
+		end
+		return customer ~= nil
+	end
+
+	const point = FactoryLayout.itemPoint(state, now)
+	if view.LastPoint ~= point then
+		const last = view.LastPoint
+		view.LastPoint = point
+		const heading = if last then (point - last) * Vector3.new(1, 0, 1) else Vector3.zero
+		const turn = if state.Slot
+			then DISPLAY_TURN
+			elseif heading.Magnitude > 0.001 then CFrame.lookAlong(Vector3.zero, heading)
+			else (self._Pivot:Inverse() * built.Base.CFrame).Rotation
+		built.Base.CFrame = self._Pivot * (turn + point)
+	end
+	if state.Slot and not view.IsIdling then
+		view.IsIdling = true
+		BrainrotModels.playIdle(built.Model, state.Key)
+	end
+	return customer ~= nil
+end
+
+local function destroyFloor(view: FloorView)
+	view.Folder:Destroy()
+end
+
+local function floorPoint(self: Scene, floor: number, spot: Vector3): Vector3
+	return self._Pivot * (spot + FactoryLayout.floorOffset(floor))
+end
+
+local function attribute(config: Instance, name: string): any
+	return config:GetAttribute(name)
+end
+
+-- What the label above a desk says about its part.
+local function deskText(state: string?, share: number): string
+	if state == "Working" then
+		return `{math.floor(math.clamp(share, 0, 1) * 100)}%`
+	end
+	return if state == "Done" then "Done" elseif state == "Material" then "Craft it" else "Ready"
+end
+
+local function showDeskText(self: Scene, floor: number, desk: number, text: string)
+	const factory = self._Plot:FindFirstChild("Factory")
+	const model = if factory then factory:FindFirstChild(`Floor{floor}`) else nil
+	const desks = if model then model:FindFirstChild("Desks") else nil
+	const deskModel = if desks then desks:FindFirstChild(`Desk{desk}`) else nil
+	const label = if deskModel then deskModel:FindFirstChild("Progress", true) else nil
+	if label and label:IsA("TextLabel") and label.Text ~= text then
+		label.Text = text
+	end
+end
+
+local function stepDesk(self: Scene, view: FloorView, index: number, now: number, deltaTime: number)
+	const config = view.Config
+	const state = attribute(config, `Desk{index}`)
+	const startedAt, endsAt =
+		attribute(config, `Desk{index}Start`), attribute(config, `Desk{index}End`)
+	const share = if endsAt > startedAt then (now - startedAt) / (endsAt - startedAt) else 1
+	const isByWorker = attribute(config, `Desk{index}ByWorker`)
+	const isWorking = state == "Working"
+	-- A worker fetches the part first, so it isn't on the desk yet.
+	const isFetching = isWorking and isByWorker and share < WALK_SHARE
+	const isCarrying = isFetching and share > TO_TOOLBOX_SHARE
+	showDeskText(self, view.Number, index, deskText(state, share))
+
+	const desk = floorPoint(self, view.Number, FactoryLayout.deskSpot(index))
+	const name = `Worker{index}`
+	local worker = view.Workers[name]
+	if attribute(config, name) and not worker and FactoryCharacters.isReady() then
+		worker = FactoryCharacters.create("Worker", view.Number * 10 + index, view.Folder)
+		view.Workers[name] = worker
+	end
+	if worker then
+		const toolbox = floorPoint(self, view.Number, FactoryLayout.Toolbox)
+		const faceDesk = self._Pivot:VectorToWorldSpace(Vector3.zAxis)
+		if isFetching and not isCarrying then
+			const alpha = share / TO_TOOLBOX_SHARE
+			FactoryCharacters.move(
+				worker,
+				desk:Lerp(toolbox, alpha),
+				toolbox - desk,
+				"Walk",
+				deltaTime
+			)
+		elseif isCarrying then
+			const alpha = (share - TO_TOOLBOX_SHARE) / (WALK_SHARE - TO_TOOLBOX_SHARE)
+			FactoryCharacters.move(
+				worker,
+				toolbox:Lerp(desk, alpha),
+				desk - toolbox,
+				"Walk",
+				deltaTime
+			)
+		else
+			const motion: FactoryCharacters.Motion = if isWorking and isByWorker
+				then "Work"
+				else "Idle"
+			FactoryCharacters.move(worker, desk, faceDesk, motion, deltaTime)
+		end
+	end
+
+	local part: BasePart? = view.Parts[index]
+	const hasPart = isCarrying or (state ~= "Empty" and not isFetching)
+	if hasPart and not part then
+		const created = Instance.new("Part")
+		created.Anchored = true
+		created.CanCollide = false
+		created.CanQuery = false
+		created.CanTouch = false
+		created.Color = PART_COLOR
+		created.Material = Enum.Material.SmoothPlastic
+		created.Size = PART_SIZE
+		created.Parent = view.Folder
+		view.Parts[index] = created
+		part = created
+	elseif not hasPart and part then
+		part:Destroy()
+		view.Parts[index] = nil :: any
+		return
+	end
+	if part then
+		const onDesk = floorPoint(self, view.Number, FactoryLayout.deskTop(index))
+			+ Vector3.yAxis * PART_SIZE.Y / 2
+		-- Crafting shakes it a little.
+		const shake = if isWorking and not isFetching then math.sin(now * 30) * 0.06 else 0
+		part.CFrame = if isCarrying and worker
+			then worker.Root.CFrame * CFrame.new(0, CARRY_HEIGHT - worker.Height + 0.8, 0)
+			else CFrame.new(onDesk + Vector3.yAxis * shake)
+	end
+end
+
+local function stepCarrier(self: Scene, view: FloorView, now: number, deltaTime: number)
+	const config = view.Config
+	if not attribute(config, "Carrier") or not FactoryCharacters.isReady() then
+		return
+	end
+	const carrier = view.Workers.Carrier
+		or FactoryCharacters.create("Carrier", view.Number * 10, view.Folder)
+	view.Workers.Carrier = carrier
+	const startedAt, endsAt = attribute(config, "CarryStart"), attribute(config, "CarryEnd")
+	const share = if endsAt > startedAt then (now - startedAt) / (endsAt - startedAt) else 1
+	const press = floorPoint(self, view.Number, FactoryLayout.Assembly)
+	const belt = floorPoint(self, view.Number, FactoryLayout.BeltStart)
+	if share < 0.5 then
+		const place = press:Lerp(belt, share * 2)
+		FactoryCharacters.move(carrier, place, belt - press, "Walk", deltaTime)
+	elseif share < 1 then
+		const place = belt:Lerp(press, share * 2 - 1)
+		FactoryCharacters.move(carrier, place, press - belt, "Walk", deltaTime)
+	else
+		const facePress = self._Pivot:VectorToWorldSpace(Vector3.zAxis)
+		FactoryCharacters.move(carrier, press, facePress, "Idle", deltaTime)
+	end
+
+	const key = attribute(config, "Carried")
+	if key ~= view.CarriedKey then
+		destroyBuilt(view.Carried)
+		view.CarriedKey = key
+		view.Carried = if key then spawnBrainrot(key, ITEM_SIZE, view.Folder) else nil
+	end
+	if view.Carried then
+		const root = carrier.Root.CFrame
+		view.Carried.Base.CFrame = root.Rotation
+			+ root.Position
+			+ Vector3.yAxis * (CARRY_HEIGHT - carrier.Height)
+	end
+end
+
+local function stepFinished(self: Scene, view: FloorView)
+	const keys = attribute(view.Config, "Finished") or ""
+	if keys ~= view.FinishedKeys then
+		view.FinishedKeys = keys
+		for _, built in view.Finished do
+			destroyBuilt(built)
+		end
+		view.Finished = {}
+		const list: { string } = if keys == "" then {} else string.split(keys, ",")
+		for index, key in list do
+			const built = spawnBrainrot(key, ITEM_SIZE, view.Folder)
+			if built then
+				const top = FactoryLayout.AssemblyTop + Vector3.xAxis * ((index - 2) * FINISHED_GAP)
+				built.Base.CFrame = self._Pivot
+					* CFrame.new(top + FactoryLayout.floorOffset(view.Number))
+				table.insert(view.Finished, built)
+			end
+		end
+	end
+
+	const managerKey = attribute(view.Config, "Manager")
+	if managerKey ~= view.ManagerKey then
+		view.ManagerKey = managerKey
+		destroyBuilt(view.Manager)
+		const manager = if managerKey
+			then spawnBrainrot(managerKey, MANAGER_SIZE, view.Folder)
+			else nil
+		view.Manager = manager
+		if manager then
+			manager.Base.CFrame = self._Pivot
+				* CFrame.new(FactoryLayout.Manager + FactoryLayout.floorOffset(view.Number))
+				* CFrame.Angles(0, math.pi, 0)
+			BrainrotModels.playIdle(manager.Model, managerKey)
+		end
+	end
+end
+
+local function stepFloor(self: Scene, floor: number, now: number, deltaTime: number)
+	local view = self._Floor
+	const config = self._State:FindFirstChild(`Floor{floor}`)
+	if view and view.Config ~= config then
+		destroyFloor(view)
+		view = nil
+		self._Floor = nil
+	end
+	if not view and config then
+		const folder = Instance.new("Folder")
+		folder.Name = config.Name
+		folder.Parent = self._Folder
+		view = {
+			Config = config,
+			Number = floor,
+			Folder = folder,
+			Workers = {},
+			Parts = {},
+			Finished = {},
+			FinishedKeys = "",
+		} :: FloorView
+		self._Floor = view
+	end
+	if view then
+		for index = 1, DESK_COUNT do
+			stepDesk(self, view, index, now, deltaTime)
+		end
+		stepCarrier(self, view, now, deltaTime)
+		stepFinished(self, view)
+	end
+end
+
+--[[
+	Moves everything to where it is now. floor is the floor the player is on:
+	only its workers are drawn.
+]]
+function Scene.Step(self: Scene, floor: number, now: number, deltaTime: number)
+	local customers = 0
+	for _, view in self._Items do
+		if stepItem(self, view, now, deltaTime, customers < MAX_CUSTOMERS) then
+			customers += 1
+		end
+	end
+	stepFloor(self, floor, now, deltaTime)
+end
+
+function Scene.Destroy(self: Scene)
+	for _, connection in self._Connections do
+		connection:Disconnect()
+	end
+	for _, view in self._Items do
+		view.Connection:Disconnect()
+	end
+	self._Folder:Destroy()
+end
+
+return Module

@@ -42,44 +42,44 @@ ManagerSharedService:Configure({
 })
 
 const PLAYER = {} :: any
-local openFloors = 2
+local openFloors = 3
 ManagerServerService:SetFloorProvider(function()
 	return openFloors
 end)
 
 describe("ManagerServerService", function()
 	beforeEach(function()
-		openFloors = 2
+		openFloors = 3
 		data = FakeData.new({ Managers = { Owned = { Fast = 1 }, Assigned = {} } })
 	end)
 
 	it("boosts only the floor the manager is on, and only what it boosts", function()
-		expect(ManagerServerService:RequestAssign(PLAYER, 2, "Fast")).toBe(true)
+		expect(ManagerServerService:RequestAssign(PLAYER, 3, "Fast")).toBe(true)
 
-		expect(ManagerServerService:GetMultiplier(PLAYER, 2, "Speed")).toBe(1.5)
-		expect(ManagerServerService:GetMultiplier(PLAYER, 2, "Value")).toBe(1)
-		expect(ManagerServerService:GetMultiplier(PLAYER, 1, "Speed")).toBe(1)
+		expect(ManagerServerService:GetMultiplier(PLAYER, 3, "Speed")).toBe(1.5)
+		expect(ManagerServerService:GetMultiplier(PLAYER, 3, "Value")).toBe(1)
+		expect(ManagerServerService:GetMultiplier(PLAYER, 2, "Speed")).toBe(1)
 	end)
 
 	it("stops boosting a floor that is locked again", function()
-		ManagerServerService:RequestAssign(PLAYER, 2, "Fast")
+		ManagerServerService:RequestAssign(PLAYER, 3, "Fast")
 
-		openFloors = 1
+		openFloors = 2
 
-		expect(ManagerServerService:GetMultiplier(PLAYER, 2, "Speed")).toBe(1)
+		expect(ManagerServerService:GetMultiplier(PLAYER, 3, "Speed")).toBe(1)
 	end)
 
 	it("refuses bad floors and managers and changes nothing", function()
 		const accepted = {}
 		for case, request in
 			{
-				["locked floor"] = { 3, "Fast" },
-				["floor 0"] = { 0, "Fast" },
-				["half a floor"] = { 1.5, "Fast" },
+				["locked floor"] = { 4, "Fast" },
+				["the headquarters"] = { 1, "Fast" },
+				["half a floor"] = { 2.5, "Fast" },
 				["not a number"] = { 0 / 0, "Fast" },
-				["floor as text"] = { "1", "Fast" },
-				["unknown manager"] = { 1, "Nobody" },
-				["manager that is not text"] = { 1, {} },
+				["floor as text"] = { "2", "Fast" },
+				["unknown manager"] = { 2, "Nobody" },
+				["manager that is not text"] = { 2, {} },
 			} :: { [string]: { any } }
 		do
 			if ManagerServerService:RequestAssign(PLAYER, request[1], request[2]) ~= false then
@@ -92,7 +92,7 @@ describe("ManagerServerService", function()
 	end)
 
 	it("keeps every manager when a rebirth frees them", function()
-		ManagerServerService:RequestAssign(PLAYER, 1, "Fast")
+		ManagerServerService:RequestAssign(PLAYER, 2, "Fast")
 
 		ManagerServerService:ReleaseAll(PLAYER)
 

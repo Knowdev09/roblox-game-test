@@ -10,6 +10,9 @@
       },
       "Brainrots": {
         "$path": "src/ReplicatedStorage/Brainrots.rbxm"
+      },
+      "PlotModels": {
+        "$path": "src/ReplicatedStorage/PlotModels.rbxm"
       }
     },
     "ServerScriptService": {

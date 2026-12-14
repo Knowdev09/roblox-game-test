@@ -90,6 +90,31 @@ local Module = {
 		Owned = {} :: { [string]: number },
 		Assigned = {} :: { [string]: string },
 	},
+
+	-- FactorySystem. A rebirth starts all of it over, except Made.
+	Factory = {
+		Built = false,
+		-- The highest floor open. Floor 2 comes with the factory.
+		Floors = 2,
+		-- Workers and carriers by floor and button, such as "2/Worker1".
+		Hired = {} :: { [string]: boolean },
+		-- Levels bought on the upgrade board, and display slot sets.
+		Upgrades = {
+			WorkerSpeed = 0,
+			WalkSpeed = 0,
+			Price = 0,
+			ConveyorSpeed = 0,
+		},
+		SlotLevel = 0,
+		-- Brainrots ever made.
+		Made = 0,
+	},
+
+	-- TutorialSystem: steps done.
+	TutorialStep = 0,
+
+	-- DailySpinSystem: when (os.time) the last free spin was.
+	LastSpin = 0,
 }
 
 export type Data = typeof(Module)

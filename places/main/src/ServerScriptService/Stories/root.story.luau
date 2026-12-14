@@ -32,7 +32,7 @@ return function(target: Frame)
 
 	const destroy = root(function()
 		const screens = {
-			InterfaceScreens.hud(source(SAMPLE_CASH)),
+			InterfaceScreens.hud(source(SAMPLE_CASH), source(0), source(false)),
 			InterfaceScreens.boosts(source(SAMPLE_BOOSTS)),
 		}
 		for _, name in InterfaceScreens.WindowNames do

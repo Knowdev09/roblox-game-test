@@ -20,6 +20,7 @@ const InterfaceScreen = require("../SystemPackage/InterfaceScreen")
 const InterfaceParts = require("./InterfaceParts")
 const LoadingScreen = require("./LoadingScreen")
 const ManagerReveal = require("./ManagerReveal")
+const RebirthAnimation = require("./RebirthAnimation")
 
 const AdminLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Admin")
 const BackpackLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Backpack")
@@ -63,7 +64,8 @@ const WINDOWS: { [string]: Node } = {
 		FloorManagerLayout :: any,
 		"FloorManager/Window/Managers"
 	),
-	Floors = FloorsLayout :: any,
+	-- Its rows are built from the sample rows at runtime.
+	Floors = InterfaceLayout.withoutItems(FloorsLayout :: any, "Floors/Window/List"),
 	-- Its player rows are built from the first sample row at runtime.
 	GiftPicker = InterfaceLayout.withoutItems(
 		InterfaceLayout.withoutItems(GiftPickerLayout :: any, "GiftPicker/Window/Players"),
@@ -125,6 +127,7 @@ const CONFIRM_DISPLAY_ORDER = 20
 const REVEAL_DISPLAY_ORDER = 22
 const THANKS_DISPLAY_ORDER = 25
 const NOTIFICATIONS_DISPLAY_ORDER = 30
+const REBIRTH_DISPLAY_ORDER = 35
 const LOADING_DISPLAY_ORDER = 40
 
 local Module = {}
@@ -148,10 +151,15 @@ local function formatTimeLeft(seconds: number): string
 end
 
 --[[
-	The HUD: window buttons and the cash plate, showing cash(). The Index
-	button shows a "!" while hasIndexReward().
+	The HUD: window buttons and the cash plate, showing cash() and
+	the income() per second. The Index button shows a "!" while
+	hasIndexReward().
 ]]
-function Module.hud(cash: () -> number, hasIndexReward: () -> boolean): Instance
+function Module.hud(
+	cash: () -> number,
+	income: () -> number,
+	hasIndexReward: () -> boolean
+): Instance
 	const bindings: InterfaceLayout.Bindings = {
 		[""] = {
 			Visible = function()
@@ -163,8 +171,11 @@ function Module.hud(cash: () -> number, hasIndexReward: () -> boolean): Instance
 				return InterfaceFormat.formatCash(cash())
 			end,
 		},
-		-- Income comes from the factory, which is not built yet.
-		["Cash/Income"] = { Text = InterfaceFormat.formatIncome(0) },
+		["Cash/Income"] = {
+			Text = function()
+				return InterfaceFormat.formatIncome(income())
+			end,
+		},
 		["Cash/Plus/Button"] = {
 			Activated = function()
 				InterfaceClientService:OpenWindow("Shop", "Cash")
@@ -244,7 +255,7 @@ function Module.confirm(): Instance
 		Close = close,
 		DisplayOrder = CONFIRM_DISPLAY_ORDER,
 		Bindings = {
-			["Confirm/Window/Message"] = { Text = message },
+			["Confirm/Window/Message"] = { Text = message, TextWrapped = true },
 			["Confirm/Window/Yes/Button"] = {
 				Activated = function()
 					const request = InterfaceClientService:GetConfirmRequest()
@@ -538,6 +549,13 @@ end
 
 function Module.managerReveal(): Instance
 	return ManagerReveal.screen(REVEAL_DISPLAY_ORDER)
+end
+
+--[[
+	The rebirth animation, over everything but the loading screen.
+]]
+function Module.rebirth(play: () -> RebirthAnimation.Play?, finished: () -> ()): Instance
+	return RebirthAnimation.screen({ Play = play, Finished = finished }, REBIRTH_DISPLAY_ORDER)
 end
 
 function Module.loading(props: LoadingScreen.Props): Instance

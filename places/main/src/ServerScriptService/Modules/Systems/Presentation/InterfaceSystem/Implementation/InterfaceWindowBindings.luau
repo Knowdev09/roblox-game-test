@@ -48,7 +48,6 @@ const BrainrotCatalog = require("@game/ServerScriptService/Modules/DataCatalogs/
 const GiftPickerLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/GiftPicker")
 const IndexLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Index")
 const ShopLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Shop")
-const TitlesLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Titles")
 
 const IndexConfig = require(
 	"@game/ServerScriptService/Modules/Systems/Progression/IndexSystem/Implementation/IndexConfig"
@@ -64,6 +63,7 @@ const InterfaceClientService = require("../SystemPackage/InterfaceClientService"
 const InterfaceFormat = require("../SystemPackage/InterfaceFormat")
 const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
 const FloorManagerWindow = require("./FloorManagerWindow")
+const FloorsWindow = require("./FloorsWindow")
 const InterfaceParts = require("./InterfaceParts")
 
 const DailyRewardSharedService = require(
@@ -118,12 +118,11 @@ const MIRRORED_FIELDS = {
 	"Inventory",
 	"Managers",
 	"BestIncome",
+	"Factory",
 }
 const SETTING_KEYS = { "Music", "SoundEffects", "LowGraphics", "HideOtherPlots", "Notifications" }
 -- Roblox fonts draw this private-use character as the Robux symbol.
 const ROBUX = utf8.char(0xE002)
--- Height of the dark lip at the bottom of the gray button art.
-const FLOOR_BUTTON_LIP = 8
 -- Title rows that borrow Title1's gray row art, tinted.
 const TITLE_ROW_TINTS: { [number]: Color3 } = {
 	-- The export cut Title5's row art short (no bottom border, Bugs #11).
@@ -186,6 +185,9 @@ type Reward = RewardTypes.Reward
 type Requirement = TitleSharedService.Requirement
 
 local Module = {}
+
+-- The rebirth animation to play now, or nil.
+Module.RebirthPlay = source(nil :: { From: number, To: number }?)
 
 -- The player's data, by field, once loaded. nil until then.
 const fields: { [string]: Vide.Source<any> } = {}
@@ -612,15 +614,21 @@ local function rebirth(layout: Node): Bindings
 				return `+{luckPercent(rebirths())}%  >  +{luckPercent(rebirths() + 1)}%`
 			end,
 		},
-		-- Nothing unlocks mutations yet, so the window does not promise one.
-		[`{rewards}/Unlock`] = { Visible = false },
+		-- Only the first rebirth unlocks diamond brainrots.
+		[`{rewards}/Unlock`] = {
+			Visible = function()
+				return rebirths() == 0
+			end,
+		},
 		["Rebirth/Window/Rebirth/Button"] = {
 			Activated = function()
 				InterfaceClientService:Confirm(
-					`Rebirth? It uses up all your cash and {requiredBrainrots}.`,
+					`Rebirth? It uses up all your cash, your factory and {requiredBrainrots}.`,
 					function()
+						const before = rebirths()
 						if RebirthClientService:RebirthAsync() then
-							notify("Success", `Rebirth {rebirths()} reached!`)
+							InterfaceClientService:CloseWindow()
+							Module.RebirthPlay({ From = before, To = before + 1 })
 						else
 							notify("Error", "You can't rebirth yet")
 						end
@@ -748,46 +756,6 @@ local function titles(layout: Node): Bindings
 		}
 	end
 	return bindings
-end
-
---[[
-	The export cut Floor4 short (50 of 76 px), with half its locked button.
-	It takes Floor3's row size and art, and the Titles design's gray button,
-	stretched by its middle, with the lock icon centered on it.
-]]
-local function floors(layout: Node): Bindings
-	const list = "Floors/Window/List"
-	const row = nodeAt(layout, `{list}/Floor3`).Properties
-	const background = nodeAt(layout, `{list}/Floor3/Background`).Properties
-	const go = nodeAt(layout, `{list}/Floor3/Background/Go`).Properties
-	const gray =
-		nodeAt(TitlesLayout, "Titles/Window/List/Title1/Background/Equip/Button").Properties
-	const graySize = gray.ImageRectSize :: Vector2
-	const goSize = go.Size :: UDim2
-	const icon = nodeAt(layout, `{list}/Floor4/Background/Go/Button/Icon`).Properties
-	const iconSize = (icon.Size :: UDim2).X.Offset
-	return {
-		[`{list}/Floor4`] = { Size = row.Size },
-		[`{list}/Floor4/Background`] = {
-			ImageRectOffset = background.ImageRectOffset,
-			ImageRectSize = background.ImageRectSize,
-		},
-		[`{list}/Floor4/Background/Go`] = { Position = go.Position, Size = go.Size },
-		[`{list}/Floor4/Background/Go/Button`] = {
-			Image = gray.Image,
-			ImageRectOffset = gray.ImageRectOffset,
-			ImageRectSize = graySize,
-			ScaleType = Enum.ScaleType.Slice,
-			SliceCenter = Rect.new(16, 16, graySize.X - 16, graySize.Y - 16),
-		},
-		-- Centered over the button's face, above its bottom lip.
-		[`{list}/Floor4/Background/Go/Button/Icon`] = {
-			Position = UDim2.fromOffset(
-				(goSize.X.Offset - iconSize) / 2,
-				(goSize.Y.Offset - FLOOR_BUTTON_LIP - iconSize) / 2
-			),
-		},
-	}
 end
 
 -- What the gift picker's header shows for a gift product: the icon and name
@@ -1600,7 +1568,11 @@ function Module.forWindow(name: string, layout: Node): Bindings?
 	elseif name == "FloorManager" then
 		return FloorManagerWindow.bindings(layout, fields.Managers)
 	elseif name == "Floors" then
-		return floors(layout)
+		return FloorsWindow.bindings(function()
+			return field("Factory")
+		end, function()
+			return field("Coins") or 0
+		end)
 	elseif name == "Shop" then
 		return shop(layout)
 	elseif name == "StarterPack" then

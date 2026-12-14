@@ -16,7 +16,7 @@ const REQUEST_COOLDOWN = 0.2
 type BoostKind = ManagerSharedService.BoostKind
 
 --[[
-	How many floors the player has open, counted from floor 1.
+	The highest floor the player has open, or 0 for none.
 ]]
 export type FloorProvider = (player: Player) -> number
 
@@ -39,7 +39,9 @@ function Module:SetFloorProvider(provider: FloorProvider)
 end
 
 function Module:IsFloorOpen(player: Player, floor: number): boolean
-	return floor >= 1 and floor % 1 == 0 and floor <= getOpenFloors(player)
+	return floor >= ManagerSharedService.FirstFloor
+		and floor % 1 == 0
+		and floor <= getOpenFloors(player)
 end
 
 --[[
@@ -173,7 +175,7 @@ function Module:RequestRelease(player: Player, floor: unknown): boolean
 end
 
 --[[
-	Client request: how many floors the player has open.
+	Client request: the highest floor the player has open.
 ]]
 function Module:RequestOpenFloors(player: Player): number
 	return getOpenFloors(player)

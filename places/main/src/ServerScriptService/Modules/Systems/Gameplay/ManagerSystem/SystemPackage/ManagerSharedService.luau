@@ -28,6 +28,10 @@ export type Saved = {
 local Module = {}
 Module.__index = Module
 
+-- The lowest floor a manager can work on: floor 1 is the headquarters, which
+-- makes no brainrots.
+Module.FirstFloor = 2
+
 local managers: { Manager } = {}
 
 function Module:Configure(newManagers: { Manager })

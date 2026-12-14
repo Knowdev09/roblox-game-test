@@ -25,7 +25,7 @@ const InterfaceScreen = require(
 )
 
 const InventorySharedService = require("../SystemPackage/InventorySharedService")
-const HeldBrainrot = require("./HeldBrainrot")
+const HeldBrainrot = require("@game/ServerScriptService/Modules/Utilities/HeldBrainrot")
 
 const create = Vide.create
 const source = Vide.source

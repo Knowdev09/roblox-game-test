@@ -1,0 +1,187 @@
+--!strict
+
+--[[
+	The factory's rules and numbers: what each floor makes, what everything
+	costs and how fast it runs. Floor 1 is the headquarters; floors from
+	FirstFloor up make brainrots.
+]]
+
+const BrainrotCatalog = require("@game/ServerScriptService/Modules/DataCatalogs/BrainrotCatalog")
+
+export type UpgradeKind = "WorkerSpeed" | "WalkSpeed" | "Price" | "ConveyorSpeed"
+export type Upgrade = { BaseCost: number, CostGrowth: number, Step: number, MaxLevel: number }
+
+local Module = {}
+Module.__index = Module
+
+-- PLACEHOLDERS: every number and brainrot below waits on the vault's Config To
+-- Ask. They aim at a second production floor after about 10 minutes.
+
+-- What each production floor makes, lowest first.
+Module.FloorBrainrots = {
+	"Madudung",
+	"Avocadini Guffo",
+	"Bananini Kittini",
+	"Brr Brr Patapim",
+	"Chimpanzini Bananini",
+	"Cappuccino Assassino",
+	"Cocofanto Elefanto",
+	"Bombardiro Crocodilo",
+	"Los Tralaleritos",
+	"Dragon Cannelloni",
+}
+Module.Upgrades = {
+	WorkerSpeed = { BaseCost = 150, CostGrowth = 1.9, Step = 0.1, MaxLevel = 20 },
+	WalkSpeed = { BaseCost = 150, CostGrowth = 1.9, Step = 0.1, MaxLevel = 20 },
+	Price = { BaseCost = 400, CostGrowth = 2.1, Step = 0.1, MaxLevel = 20 },
+	ConveyorSpeed = { BaseCost = 250, CostGrowth = 2, Step = 0.15, MaxLevel = 10 },
+} :: { [UpgradeKind]: Upgrade }
+const WORKER_PRICES = { 10, 20, 30, 40 }
+const CARRIER_PRICE = 100
+const STAFF_PRICE_GROWTH = 6
+const FLOOR_PRICE = 1_000
+const FLOOR_PRICE_GROWTH = 6.5
+const SLOT_PRICES = { 500, 10_000, 250_000 }
+-- Seconds a worker walks and crafts for one part, and a carrier's whole trip.
+const WALK_SECONDS = 4.8
+const CRAFT_SECONDS = 3.2
+const CARRY_SECONDS = 3.2
+const PLAYER_CRAFT_SECONDS = 1.5
+const BELT_SPEED = 10
+const GOLD_CHANCE = 0.05
+const DIAMOND_CHANCE = 0.02
+const MAX_MUTATION_CHANCE = 0.5
+-- A customer thinks this long before taking a brainrot, longer for a mutated
+-- one, so its owner can take it first.
+const BROWSE_SECONDS = 5
+const MUTATED_BROWSE_SECONDS = 12
+
+Module.DeskCount = 4
+Module.FirstFloor = 2
+Module.MaxFloor = Module.FirstFloor + #Module.FloorBrainrots - 1
+Module.SlotsPerUpgrade = 6
+Module.MaxSlots = 24
+Module.PlayerCraftSeconds = PLAYER_CRAFT_SECONDS
+-- Finished brainrots that fit on a floor's assembly table.
+Module.StackLimit = 3
+-- Studs between brainrots on the main belt.
+Module.BeltSpacing = 5
+-- From leaving the display to paying, and from paying to being out of sight.
+Module.CheckoutSeconds = 5
+Module.LeaveSeconds = 6
+-- The player's attribute for what they carry from a desk to the next step:
+-- "Part", a brainrot's entry key, or nil.
+Module.CarryAttribute = "FactoryCarry"
+Module.CarriedPart = "Part"
+-- In ReplicatedStorage: a folder per plot with the state clients draw.
+Module.StateFolderName = "Factories"
+
+--[[
+	The name of the brainrot a floor makes, or nil for a floor that makes none.
+]]
+function Module.getBrainrot(floor: number): string?
+	return Module.FloorBrainrots[floor - Module.FirstFloor + 1]
+end
+
+--[[
+	What a button on a production floor costs: "Worker1" to "Worker4" or
+	"Carrier". Nil for anything else.
+]]
+function Module.getStaffPrice(floor: number, button: string): number?
+	const base = if button == "Carrier"
+		then CARRIER_PRICE
+		else WORKER_PRICES[tonumber(string.match(button, "^Worker(%d)$")) or 0]
+	return if base and Module.getBrainrot(floor)
+		then base * STAFF_PRICE_GROWTH ^ (floor - Module.FirstFloor)
+		else nil
+end
+
+--[[
+	What opening a floor costs, or nil for the first one and past the last.
+]]
+function Module.getFloorPrice(floor: number): number?
+	return if floor > Module.FirstFloor and floor <= Module.MaxFloor
+		then math.floor(FLOOR_PRICE * FLOOR_PRICE_GROWTH ^ (floor - Module.FirstFloor - 1))
+		else nil
+end
+
+--[[
+	What the next level of an upgrade costs, or nil at its highest level.
+]]
+function Module.getUpgradePrice(kind: UpgradeKind, level: number): number?
+	const upgrade = Module.Upgrades[kind]
+	return if level < upgrade.MaxLevel
+		then math.floor(upgrade.BaseCost * upgrade.CostGrowth ^ level)
+		else nil
+end
+
+function Module.getUpgradeMultiplier(kind: UpgradeKind, level: number): number
+	return 1 + Module.Upgrades[kind].Step * level
+end
+
+function Module.getSlots(level: number): number
+	return math.min(Module.SlotsPerUpgrade * (level + 1), Module.MaxSlots)
+end
+
+--[[
+	What the next set of display slots costs, or nil when all are open.
+]]
+function Module.getSlotPrice(level: number): number?
+	return SLOT_PRICES[level + 1]
+end
+
+--[[
+	Seconds a worker needs for one part. A floor finishes one brainrot in that
+	time, because its four workers run side by side.
+]]
+function Module.getWorkerSeconds(walkSpeed: number, workSpeed: number, floorSpeed: number): number
+	return (WALK_SECONDS / walkSpeed + CRAFT_SECONDS / workSpeed) / floorSpeed
+end
+
+function Module.getCarrySeconds(walkSpeed: number): number
+	return CARRY_SECONDS / walkSpeed
+end
+
+function Module.getBeltSpeed(multiplier: number): number
+	return BELT_SPEED * multiplier
+end
+
+--[[
+	The chances of a gold and a diamond brainrot.
+]]
+function Module.getMutationChances(luck: number, hasDiamond: boolean): (number, number)
+	const gold = math.min(GOLD_CHANCE * luck, MAX_MUTATION_CHANCE / 2)
+	const diamond = if hasDiamond
+		then math.min(DIAMOND_CHANCE * luck, MAX_MUTATION_CHANCE / 2)
+		else 0
+	return gold, diamond
+end
+
+--[[
+	The mutation for a roll from 0 to 1.
+]]
+function Module.getMutation(
+	roll: number,
+	luck: number,
+	hasDiamond: boolean
+): BrainrotCatalog.Mutation
+	const gold, diamond = Module.getMutationChances(luck, hasDiamond)
+	return if roll < diamond then "Diamond" elseif roll < diamond + gold then "Gold" else "Normal"
+end
+
+--[[
+	Seconds a displayed brainrot waits before a customer takes it.
+]]
+function Module.getBrowseSeconds(key: string): number
+	const entry = BrainrotCatalog.getEntry(key)
+	return if entry and entry.Mutation ~= "Normal" then MUTATED_BROWSE_SECONDS else BROWSE_SECONDS
+end
+
+--[[
+	The most brainrots a second the belt and the display let through.
+]]
+function Module.getThroughput(beltSpeed: number, slots: number): number
+	return math.min(beltSpeed / Module.BeltSpacing, slots / BROWSE_SECONDS)
+end
+
+return Module

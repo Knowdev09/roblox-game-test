@@ -17,9 +17,29 @@ export type Rarity = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary" | "My
 export type Brainrot = { Name: string, Rarity: Rarity }
 export type Entry = { Name: string, Rarity: Rarity, Mutation: Mutation }
 
--- Undecided: cash a customer pays for each brainrot without a mutation, by
--- name. A brainrot missing here shows "$--". See the vault's Config To Ask.
-const BASE_WORTH: { [string]: number? } = {}
+-- PLACEHOLDERS, until they are decided: cash a customer pays for a brainrot
+-- without a mutation. One that a factory floor makes is worth what its floor
+-- does; the others go by rarity. See the vault's Config To Ask.
+const BASE_WORTH: { [string]: number? } = {
+	["Madudung"] = 25,
+	["Avocadini Guffo"] = 90,
+	["Bananini Kittini"] = 300,
+	["Brr Brr Patapim"] = 1_100,
+	["Chimpanzini Bananini"] = 3_750,
+	["Cappuccino Assassino"] = 13_000,
+	["Cocofanto Elefanto"] = 46_000,
+	["Bombardiro Crocodilo"] = 160_000,
+	["Los Tralaleritos"] = 560_000,
+	["Dragon Cannelloni"] = 2_000_000,
+}
+const RARITY_WORTH: { [string]: number } = {
+	Common = 25,
+	Uncommon = 300,
+	Rare = 3_750,
+	Epic = 46_000,
+	Legendary = 560_000,
+	Mythic = 2_000_000,
+}
 const MUTATION_WORTH: { [string]: number } = { Normal = 1, Gold = 2, Diamond = 3 }
 
 local Module = {}
@@ -110,12 +130,15 @@ function Module.getEntry(entryKey: string): Entry?
 end
 
 --[[
-	The cash an entry sells for before any boosts, or nil while undecided.
+	The cash an entry sells for before any boosts, or nil for an unknown key.
 ]]
 function Module.worth(entryKey: string): number?
 	const entry = entries[entryKey]
-	const base = if entry then BASE_WORTH[entry.Name] else nil
-	return if entry and base then base * MUTATION_WORTH[entry.Mutation] else nil
+	if not entry then
+		return nil
+	end
+	const base = BASE_WORTH[entry.Name] or RARITY_WORTH[entry.Rarity]
+	return base * MUTATION_WORTH[entry.Mutation]
 end
 
 --[[

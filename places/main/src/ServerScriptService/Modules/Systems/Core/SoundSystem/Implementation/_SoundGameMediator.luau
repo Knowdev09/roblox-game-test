@@ -6,12 +6,17 @@ const Players = game:GetService("Players")
 const DataClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Core/DataSystem/SystemPackage/DataClientService"
 )
+const FactoryClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/FactorySystem/SystemPackage/FactoryClientService"
+)
 
 const SoundClientService = require("../SystemPackage/SoundClientService")
 
--- shortcut: one cash cue at most this often; give factory sales their own
--- cue once income ticks every second, or this will chime nonstop.
 const CASH_COOLDOWN = 1
+-- The factory's sales play a quiet cue, and not every one of them. Cash worth
+-- this many seconds of income came from something else.
+const SALE_COOLDOWN = 3
+const SALE_INCOME_SECONDS = 20
 
 local Module = {}
 
@@ -39,9 +44,13 @@ function Module:Start()
 		local rebirths = data.Rebirths()
 		local lastCashCue = 0
 		data.Coins.Changed(function(newCoins: number)
-			if newCoins > coins and os.clock() - lastCashCue >= CASH_COOLDOWN then
+			const factory = FactoryClientService:GetOwnState()
+			const income = if factory then factory:GetAttribute("Income") :: number? or 0 else 0
+			const isSale = newCoins - coins < income * SALE_INCOME_SECONDS
+			const cooldown = if isSale then SALE_COOLDOWN else CASH_COOLDOWN
+			if newCoins > coins and os.clock() - lastCashCue >= cooldown then
 				lastCashCue = os.clock()
-				SoundClientService:Play("Cash")
+				SoundClientService:Play(if isSale then "Sale" else "Cash")
 			end
 			coins = newCoins
 		end)

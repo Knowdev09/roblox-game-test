@@ -46,7 +46,10 @@ type Saved = ManagerSharedService.Saved
 
 local Module = {}
 
-const floor = source(1)
+const FIRST_FLOOR = ManagerSharedService.FirstFloor
+
+const floor = source(FIRST_FLOOR)
+-- The highest floor open.
 const openFloors = source(0)
 const selected = source(nil :: string?)
 
@@ -55,6 +58,15 @@ const selected = source(nil :: string?)
 ]]
 function Module.openFor(key: string)
 	selected(key)
+	InterfaceClientService:OpenWindow("FloorManager")
+end
+
+--[[
+	Opens the window on one floor.
+]]
+function Module.openOn(number: number)
+	selected(nil)
+	floor(number)
 	InterfaceClientService:OpenWindow("FloorManager")
 end
 
@@ -157,7 +169,7 @@ function Module.bindings(layout: Node, managers: () -> Saved?): Bindings
 	end
 	local function canAssign(): boolean
 		const key = selected()
-		return key ~= nil and key ~= here() and openFloors() > 0
+		return key ~= nil and key ~= here() and openFloors() >= FIRST_FLOOR
 	end
 
 	const isOpen = InterfaceClientService:IsWindowOpen("FloorManager")
@@ -168,9 +180,9 @@ function Module.bindings(layout: Node, managers: () -> Saved?): Bindings
 		task.spawn(function()
 			const count = ManagerClientService:GetOpenFloorsAsync()
 			openFloors(count)
-			local shown = math.clamp(floor(), 1, math.max(count, 1))
+			local shown = math.clamp(floor(), FIRST_FLOOR, math.max(count, FIRST_FLOOR))
 			if selected() and saved().Assigned[tostring(shown)] then
-				for free = 1, count do
+				for free = FIRST_FLOOR, count do
 					if not saved().Assigned[tostring(free)] then
 						shown = free
 						break
@@ -184,7 +196,7 @@ function Module.bindings(layout: Node, managers: () -> Saved?): Bindings
 	local function assign()
 		const key = selected()
 		const target = floor()
-		if openFloors() < 1 then
+		if openFloors() < FIRST_FLOOR then
 			InterfaceClientService:Notify("Info", "Open a floor first")
 		elseif not key then
 			InterfaceClientService:Notify("Info", "Pick a manager below first")
@@ -298,7 +310,7 @@ function Module.bindings(layout: Node, managers: () -> Saved?): Bindings
 	const bindings: Bindings = {
 		[WINDOW] = {
 			arrow("Previous", "<", PREVIOUS_POSITION, function()
-				return floor() > 1
+				return floor() > FIRST_FLOOR
 			end, function()
 				floor(floor() - 1)
 			end),
@@ -313,7 +325,8 @@ function Module.bindings(layout: Node, managers: () -> Saved?): Bindings
 					Position = COUNT_POSITION,
 					Size = COUNT_SIZE,
 					Text = function()
-						return `{floor()}/{math.max(openFloors(), 1)}`
+						const first = FIRST_FLOOR - 1
+						return `{floor() - first}/{math.max(openFloors() - first, 1)}`
 					end,
 					TextSize = 24,
 					TextXAlignment = Enum.TextXAlignment.Center,

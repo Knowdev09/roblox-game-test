@@ -24,6 +24,8 @@ const CUES: { [string]: SoundClientService.Cue } = {
 	PutAway = { SoundId = "rbxassetid://15675012262", Volume = 0.3, PlaybackSpeed = 1.2 },
 	-- Game events.
 	Cash = { SoundId = "rbxassetid://127645268874265", Volume = 0.35 },
+	-- A customer paying, once the factory runs by itself.
+	Sale = { SoundId = "rbxassetid://127645268874265", Volume = 0.1 },
 	Purchase = { SoundId = "rbxassetid://9113728049", Volume = 0.5 },
 	Rebirth = { SoundId = "rbxassetid://1836473422", Volume = 0.5 },
 }
