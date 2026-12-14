@@ -156,9 +156,10 @@ function Module:IsWindowOpen(name: string): () -> boolean
 end
 
 --[[
-	Shows a toast for a few seconds. The oldest goes when too many show.
+	Shows a toast for a few seconds, or for the seconds given. The oldest goes
+	when too many show.
 ]]
-function Module:Notify(kind: NotificationKind, text: string)
+function Module:Notify(kind: NotificationKind, text: string, seconds: number?)
 	nextNotificationId += 1
 	const notification: Notification = table.freeze({
 		Id = nextNotificationId,
@@ -174,7 +175,7 @@ function Module:Notify(kind: NotificationKind, text: string)
 	notifications(shown)
 	Module.Notified:Fire(kind)
 
-	task.delay(NOTIFICATION_SECONDS, function()
+	task.delay(seconds or NOTIFICATION_SECONDS, function()
 		const leaving = table.clone(leavingNotifications())
 		leaving[notification.Id] = true
 		leavingNotifications(leaving)
