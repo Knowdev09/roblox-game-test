@@ -12,6 +12,7 @@ const source = Vide.source
 -- Long enough to read a short message, short enough not to pile up.
 const NOTIFICATION_SECONDS = 3
 const MAX_NOTIFICATIONS = 4
+const GAME_UI_NAME = "GameUI"
 -- How long a toast plays its exit animation before it goes.
 const NOTIFICATION_EXIT_SECONDS = 0.25
 
@@ -60,6 +61,8 @@ const thanks = source(nil :: Thanks?)
 local windowBeforeThanks: string? = nil
 const pendingScreens: { () -> Instance } = {}
 local playerGui: Instance? = nil
+-- The game's one ScreenGui. Every screen is a layer in it.
+local gameUi: ScreenGui? = nil
 local nextNotificationId = 0
 
 local function setOpenWindow(name: string?)
@@ -71,12 +74,32 @@ end
 
 local function mountScreen(build: () -> Instance)
 	-- Each screen lasts the whole session, so its destroy function is not kept.
-	mount(build, playerGui :: Instance)
+	mount(function()
+		const screen = build()
+		-- Studio test tools bring their own ScreenGui and stay out of GameUI.
+		screen.Parent = if screen:IsA("ScreenGui") then playerGui else gameUi
+		return nil
+	end)
+end
+
+local function createGameUi(): ScreenGui
+	const gui = Instance.new("ScreenGui")
+	gui.Name = GAME_UI_NAME
+	gui.ResetOnSpawn = false
+	-- The designs' own inset setting.
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	-- Lets full-screen covers (loading, rebirth) reach behind a phone's notch.
+	gui.ClipToDeviceSafeArea = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	return gui
 end
 
 function Module:Init()
 	task.spawn(function()
-		playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+		const gui = createGameUi()
+		gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+		gameUi = gui
+		playerGui = gui.Parent
 		for _, build in pendingScreens do
 			mountScreen(build)
 		end
@@ -85,8 +108,9 @@ function Module:Init()
 end
 
 --[[
-	Builds a ScreenGui with vide and puts it in the player's PlayerGui, once
-	that exists. The builder runs inside a vide scope.
+	Builds a screen with vide and adds it to the GameUI ScreenGui, once that
+	exists. The builder runs inside a vide scope and returns the screen's layer
+	(see InterfaceLayout).
 ]]
 function Module:MountScreen(build: () -> Instance)
 	if playerGui then

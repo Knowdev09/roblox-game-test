@@ -15,4 +15,11 @@ function Module:GetIcon(name: string): TopbarPlus.Icon?
 	return TopbarPlus.getIcon(name)
 end
 
+--[[
+	Shows or hides every top bar icon at once.
+]]
+function Module:SetEnabled(isEnabled: boolean)
+	TopbarPlus.setTopbarEnabled(isEnabled)
+end
+
 return Module

@@ -17,7 +17,9 @@ const InterfaceClientService = require("../SystemPackage/InterfaceClientService"
 const InterfaceFormat = require("../SystemPackage/InterfaceFormat")
 const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
 const InterfaceScreen = require("../SystemPackage/InterfaceScreen")
+const LoadingScreen = require("./LoadingScreen")
 
+const BackpackLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Backpack")
 const BoostsLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Boosts")
 const ConfirmLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Confirm")
 const DailyRewardsLayout =
@@ -27,7 +29,6 @@ const GiftPickerLayout = require("@game/ServerScriptService/Modules/InterfaceLay
 const GroupRewardLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/GroupReward")
 const HudLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/HUD")
 const IndexLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Index")
-const LoadingLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Loading")
 const NotificationsLayout =
 	require("@game/ServerScriptService/Modules/InterfaceLayouts/Notifications")
 const OfflineEarningsLayout =
@@ -113,11 +114,6 @@ const THANKS_DISPLAY_ORDER = 25
 const NOTIFICATIONS_DISPLAY_ORDER = 30
 const LOADING_DISPLAY_ORDER = 40
 
-const LOADING_STATUS = "Loading your factory..."
-const LOADED_STATUS = "Ready!"
--- Share of the bar filled while data loads.
-const LOADING_SHARE = 0.6
-
 local Module = {}
 
 Module.WindowNames = {} :: { string }
@@ -137,12 +133,6 @@ local function formatTimeLeft(seconds: number): string
 	end
 	return string.format("%d:%02d", whole // 60, whole % 60)
 end
-
-export type LoadingProps = {
-	IsLoaded: () -> boolean,
-	IsShown: () -> boolean,
-	Skip: () -> (),
-}
 
 --[[
 	The HUD: window buttons and the cash plate, showing cash(). The Index
@@ -493,38 +483,8 @@ function Module.notifications(): Instance
 	})
 end
 
-function Module.loading(props: LoadingProps): Instance
-	const layout = LoadingLayout :: any
-	const fillNode = InterfaceLayout.find(layout, "Center/Progress/Fill") :: Node
-	const trackNode = InterfaceLayout.find(layout, "Center/Progress/Track") :: Node
-	const fullWidth = (trackNode.Properties.Size :: UDim2).X.Offset
-		- 2 * (fillNode.Properties.Position :: UDim2).X.Offset
-	const fillHeight = (fillNode.Properties.Size :: UDim2).Y.Offset
-
-	const fillWidth = spring(function()
-		return if props.IsLoaded() then fullWidth else fullWidth * LOADING_SHARE
-	end, 0.4)
-
-	return InterfaceLayout.screen({
-		Layout = layout,
-		Visible = props.IsShown,
-		DisplayOrder = LOADING_DISPLAY_ORDER,
-		Bindings = {
-			["Center/Progress/Fill"] = {
-				Size = function()
-					return UDim2.fromOffset(fillWidth(), fillHeight)
-				end,
-			},
-			["Center/Status"] = {
-				Text = function()
-					return if props.IsLoaded() then LOADED_STATUS else LOADING_STATUS
-				end,
-			},
-			["Skip/Button"] = {
-				Activated = props.Skip,
-			},
-		},
-	})
+function Module.loading(props: LoadingScreen.Props): Instance
+	return LoadingScreen.screen(props, LOADING_DISPLAY_ORDER)
 end
 
 --[[
@@ -561,7 +521,14 @@ function Module.images(): { string }
 		end
 	end
 	for _, layout in
-		{ HudLayout, BoostsLayout, ConfirmLayout, ThankYouLayout, NotificationsLayout } :: { any }
+		{
+			HudLayout,
+			BackpackLayout,
+			BoostsLayout,
+			ConfirmLayout,
+			ThankYouLayout,
+			NotificationsLayout,
+		} :: { any }
 	do
 		collect(layout)
 	end
@@ -586,8 +553,10 @@ function Module.imageWarmup(images: { string }): Instance
 			Size = UDim2.fromOffset(1, 1),
 		})
 	end
-	return create("ScreenGui")({
+	return create("Frame")({
 		Name = "ImageWarmup",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
 		pixels,
 	})
 end

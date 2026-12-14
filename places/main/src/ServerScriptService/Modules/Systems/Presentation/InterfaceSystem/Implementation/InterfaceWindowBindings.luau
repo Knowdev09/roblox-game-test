@@ -110,8 +110,8 @@ const TITLE_ROW_TINTS: { [number]: Color3 } = {
 	[7] = Color3.fromRGB(255, 190, 40),
 }
 const POTION_DOSE_MINUTES = MarketplaceConfig.PotionDoseSeconds // 60
--- Packs need the brainrot system; their buttons say so until then.
-const PACKS = { "LuckyPack", "GoldPack", "MegaPack" }
+-- Packs in each bundle of the Manager Pack card.
+const PACK_BUNDLES = { 1, 3, 5 }
 const DAILY_DAYS = 7
 const ERROR_COLOR = Color3.fromRGB(255, 95, 95)
 const CODES_CARD_WIDTH = 592
@@ -215,11 +215,11 @@ const PRICED_PRODUCTS = {
 -- Where each pass's card sits in the Shop design, for the gift picker's
 -- header.
 const PASS_CARDS: { [string]: string } = {
-	VIP = "Shop/Window/List/PassRow1/VIP/Background",
+	VIP = "Shop/Window/List/BundleRow/VIP/Background",
+	Masters = "Shop/Window/List/BundleRow/Masters/Background",
 	DoubleCash = "Shop/Window/List/PassRow1/DoubleCash/Background",
-	DoubleLuck = "Shop/Window/List/PassRow2/DoubleLuck/Background",
+	DoubleLuck = "Shop/Window/List/PassRow1/DoubleLuck/Background",
 	Steal = "Shop/Window/List/PassRow2/Steal/Background",
-	Masters = "Shop/Window/List/MastersRow/Masters/Background",
 }
 
 local function field(name: string): any
@@ -1125,18 +1125,21 @@ local function shop(layout: Node): Bindings
 			end,
 		}
 	end
-	const passRows: { [string]: string } = {
-		VIP = "PassRow1",
-		DoubleCash = "PassRow1",
-		DoubleLuck = "PassRow2",
-		Steal = "PassRow2",
-		Masters = "MastersRow",
-	}
-	for pass, row in passRows do
+	-- Buttons for things that can't be bought yet: gray, and they say so.
+	local function bindComingSoon(button: string, message: string)
+		const gray = grayWhen(nodeAt(layout, button).Properties, function()
+			return true
+		end)
+		gray.Activated = function()
+			notify("Info", message)
+		end
+		bindings[button] = gray
+	end
+	for pass, card in PASS_CARDS do
 		local function isOwned(): boolean
 			return ownedPasses()[pass] == true
 		end
-		const button = `{list}/{row}/{pass}/Background/Buy/Button`
+		const button = `{card}/Buy/Button`
 		const buy = grayWhen(nodeAt(layout, button).Properties, isOwned)
 		buy.Activated = function()
 			if isOwned() then
@@ -1150,16 +1153,22 @@ local function shop(layout: Node): Bindings
 		bindRobuxButton(bindings, layout, button, function()
 			return if isOwned() then "Owned" else price()
 		end)
-		bindings[`{list}/{row}/{pass}/Background/Gift/Button`] = {
+		bindings[`{card}/Gift/Button`] = {
 			Activated = function()
 				giftPass(pass)
 				InterfaceClientService:OpenWindow("GiftPicker")
 			end,
 		}
 	end
-	bindings[`{list}/PassRow1/VIP/Background/Perk`] = {
-		Text = `{MarketplaceConfig.VipCashMultiplier}x cash, chat tag\n{MarketplaceConfig.VipDailyRewardMultiplier}x daily rewards`,
-	}
+	for _, pass in { "VIP", "Masters" } do
+		const benefits = `{PASS_CARDS[pass]}/Benefits`
+		bindings[`{benefits}/Cash/Background/Text`] = {
+			Text = `{MarketplaceConfig.VipCashMultiplier}x cash`,
+		}
+		bindings[`{benefits}/DailyRewards/Background/Text`] = {
+			Text = `{MarketplaceConfig.VipDailyRewardMultiplier}x daily rewards`,
+		}
+	end
 	for _, bundle in { "Cash5", "Cash30", "Cash120" } do
 		bindings[`{list}/CashRow/{bundle}/Background/Buy/Button`] = {
 			Activated = function()
@@ -1174,27 +1183,27 @@ local function shop(layout: Node): Bindings
 		)
 		-- shortcut: shows the minimum payout; show minutes of the player's
 		-- income once the factory replicates its income to the client.
+		const minimum = MarketplaceConfig.CashBundles[bundle].MinimumCash
 		bindings[`{list}/CashRow/{bundle}/Background/Amount`] = {
-			Text = InterfaceFormat.formatCash(MarketplaceConfig.CashBundles[bundle].MinimumCash),
+			Text = `{InterfaceFormat.formatCash(minimum)}+`,
 		}
+		bindComingSoon(
+			`{list}/CashRow/{bundle}/Background/Gift/Button`,
+			"Gifting cash is coming soon"
+		)
 	end
-	for _, pack in PACKS do
-		const button = `{list}/PackRow/{pack}/Background/Buy/Button`
-		const buy = grayWhen(nodeAt(layout, button).Properties, function()
-			return true
-		end)
-		buy.Activated = function()
-			notify("Info", "Packs are coming soon")
-		end
-		bindings[button] = buy
-		bindRobuxButton(bindings, layout, button, function()
+	for _, amount in PACK_BUNDLES do
+		const bundle = `{list}/PackRow/ManagerPack/Background/Bundle{amount}`
+		bindComingSoon(`{bundle}/Buy/Button`, "Manager Packs are coming soon")
+		bindComingSoon(`{bundle}/Gift/Button`, "Manager Packs are coming soon")
+		bindRobuxButton(bindings, layout, `{bundle}/Buy/Button`, function()
 			return "Soon"
 		end)
 	end
 	const mastersCash = MarketplaceConfig.PassRewards.Masters[1]
 	if mastersCash then
-		bindings[`{list}/MastersRow/Masters/Background/Perk3`] = {
-			Text = `+{formatReward(mastersCash)} cash instantly`,
+		bindings[`{PASS_CARDS.Masters}/Benefits/Bonus/Background/Text`] = {
+			Text = `+{formatReward(mastersCash)} cash now`,
 		}
 	end
 

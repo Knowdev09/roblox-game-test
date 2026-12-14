@@ -104,11 +104,28 @@ local function animateButton(properties: { [any]: any })
 	properties.MouseButton1Down = function()
 		isPressed(true)
 		Module.ButtonFeedback:Fire("Press")
-	end
-	properties.MouseButton1Up = function()
-		isPressed(false)
+		-- MouseButton1Up and MouseLeave don't come when a drag ends elsewhere.
+		local released: RBXScriptConnection
+		released = UserInputService.InputEnded:Connect(function(input: InputObject)
+			if
+				input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch
+			then
+				released:Disconnect()
+				isPressed(false)
+			end
+		end)
 	end
 end
+
+--[[
+	What a screen's design root becomes: a full-screen layer of the one GameUI
+	ScreenGui (see InterfaceClientService). ZIndex orders the layers.
+]]
+local LAYER_PROPERTIES = {
+	BackgroundTransparency = 1,
+	Size = UDim2.fromScale(1, 1),
+}
 
 local function build(
 	node: Node,
@@ -116,7 +133,10 @@ local function build(
 	bindings: Bindings,
 	usedPaths: { [string]: boolean }
 ): Instance
-	const properties: { [any]: any } = table.clone(node.Properties)
+	const isScreen = node.ClassName == "ScreenGui"
+	const className = if isScreen then "Frame" else node.ClassName
+	const properties: { [any]: any } =
+		table.clone(if isScreen then LAYER_PROPERTIES else node.Properties)
 	properties.Name = node.Name
 	if node.ClassName == "ImageButton" and node.Name == BUTTON_NAME then
 		animateButton(properties)
@@ -143,7 +163,7 @@ local function build(
 	end
 
 	-- vide types create by class name, which a layout only knows at runtime.
-	return (create :: any)(node.ClassName)(properties)
+	return (create :: any)(className)(properties)
 end
 
 local function mergeBindings(defaults: Bindings, overrides: Bindings?): Bindings
@@ -270,6 +290,30 @@ function Module.withoutItems(node: Node, path: string): Node
 	return strip(node, 1)
 end
 
+--[[
+	Returns a copy of the layout with the node at the path replaced by what
+	change returns for it.
+]]
+function Module.withChanged(node: Node, path: string, change: (node: Node) -> Node): Node
+	const names = string.split(path, "/")
+
+	local function copyTo(current: Node, depth: number): Node
+		if depth > #names then
+			return change(current)
+		end
+		const copy = table.clone(current)
+		copy.Children = table.clone(current.Children)
+		for index, child in current.Children do
+			if child.Name == names[depth] then
+				copy.Children[index] = copyTo(child, depth + 1)
+			end
+		end
+		return copy
+	end
+
+	return copyTo(node, 1)
+end
+
 local function mainFrameOf(layout: Node): Node
 	for _, child in layout.Children do
 		if child.ClassName == "Frame" then
@@ -296,10 +340,10 @@ function Module.window(props: WindowProps): Instance
 
 	const defaults: Bindings = {
 		[""] = {
-			Enabled = function()
+			Visible = function()
 				return props.IsOpen() or openness() > WINDOW_HIDDEN_OPENNESS
 			end,
-			DisplayOrder = props.DisplayOrder,
+			ZIndex = props.DisplayOrder,
 		},
 		[main.Name] = {
 			Position = function()
@@ -341,8 +385,8 @@ end
 function Module.screen(props: ScreenProps): Instance
 	const defaults: Bindings = {
 		[""] = {
-			Enabled = props.Visible or true,
-			DisplayOrder = props.DisplayOrder,
+			Visible = props.Visible or true,
+			ZIndex = props.DisplayOrder,
 		},
 	}
 	for _, part in props.Layout.Children do
