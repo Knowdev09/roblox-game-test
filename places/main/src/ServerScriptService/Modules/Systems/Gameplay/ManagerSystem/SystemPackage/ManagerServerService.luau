@@ -172,11 +172,18 @@ function Module:RequestRelease(player: Player, floor: unknown): boolean
 	return Module:Release(player, floor)
 end
 
+--[[
+	Client request: how many floors the player has open.
+]]
+function Module:RequestOpenFloors(player: Player): number
+	return getOpenFloors(player)
+end
+
 function Module:Init()
 	network = Networker.server.new(
 		"Manager",
 		Module :: any,
-		{ Module.RequestAssign :: any, Module.RequestRelease }
+		{ Module.RequestAssign :: any, Module.RequestRelease, Module.RequestOpenFloors }
 	)
 end
 

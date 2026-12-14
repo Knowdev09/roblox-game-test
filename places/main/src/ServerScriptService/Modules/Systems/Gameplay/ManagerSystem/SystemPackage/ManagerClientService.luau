@@ -36,6 +36,13 @@ function Module:ReleaseAsync(floor: number): boolean
 end
 
 --[[
+	How many floors the player has open, counted from floor 1. Yields.
+]]
+function Module:GetOpenFloorsAsync(): number
+	return getNetwork():fetch("RequestOpenFloors")
+end
+
+--[[
 	Server message: the player got these managers.
 ]]
 function Module:ReceiveManagers(keys: { string })

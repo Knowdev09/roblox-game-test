@@ -16,6 +16,8 @@ const InterfaceWindowBindings = require("./InterfaceWindowBindings")
 
 const DailyRewardsLayout =
 	require("@game/ServerScriptService/Modules/InterfaceLayouts/DailyRewards")
+const FloorManagerLayout =
+	require("@game/ServerScriptService/Modules/InterfaceLayouts/FloorManager")
 const SettingsLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Settings")
 const TitlesLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Titles")
 
@@ -36,6 +38,8 @@ const TOPBAR_WINDOWS: { TopbarWindow } = {
 		Layout = TitlesLayout :: any,
 		HasNews = InterfaceWindowBindings.hasNewTitle,
 	},
+	-- Until the factory has a manager spot to walk up to.
+	{ Name = "FloorManager", Caption = "Floor Manager", Layout = FloorManagerLayout :: any },
 }
 -- The badge made for small sizes; the HUD's has detail that blurs here.
 const BADGE_IMAGE = "rbxassetid://94068073369355"

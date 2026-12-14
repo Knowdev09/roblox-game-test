@@ -1,6 +1,7 @@
 --!strict
 
--- Every pass and product costs 1 Robux for testing until G sets prices.
+-- Every pass and product costs 1 Robux for testing until G sets prices. The
+-- shop reads each price from Roblox.
 -- Ids also go in the vault's Asset Registry.
 const RewardTypes =
 	require("@game/ServerScriptService/Modules/Systems/Core/RewardSystem/SystemPackage/RewardTypes")
@@ -47,17 +48,15 @@ const CONFIG: Config = {
 		GiftDoubleLuck = 3743331113,
 		GiftMasters = 3743331117,
 		GiftSteal = 3743331121,
-		-- 0 is not made yet: nobody can buy it. Each product's Robux price is
-		-- set on Roblox; the shop reads it from there.
-		ManagerPack1 = 0,
-		ManagerPack3 = 0,
-		ManagerPack5 = 0,
-		GiftManagerPack1 = 0,
-		GiftManagerPack3 = 0,
-		GiftManagerPack5 = 0,
-		GiftCash5 = 0,
-		GiftCash30 = 0,
-		GiftCash120 = 0,
+		ManagerPack1 = 3745950046,
+		ManagerPack3 = 3745944094,
+		ManagerPack5 = 3745944128,
+		GiftManagerPack1 = 3745950062,
+		GiftManagerPack3 = 3745944193,
+		GiftManagerPack5 = 3745944215,
+		GiftCash5 = 3745950079,
+		GiftCash30 = 3745950107,
+		GiftCash120 = 3745944304,
 	},
 
 	-- Owning a bundle pass counts as owning each pass listed.

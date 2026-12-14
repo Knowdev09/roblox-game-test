@@ -28,9 +28,6 @@ local function productGave(key: string): string
 		const doses = math.max(potion.Seconds // MarketplaceConfig.PotionDoseSeconds, 1)
 		const minutes = MarketplaceConfig.PotionDoseSeconds // 60
 		return `+{doses} potion{if doses == 1 then "" else "s"} ({minutes} min) added`
-	elseif MarketplaceConfig.ManagerPacks[key] then
-		const count = MarketplaceConfig.ManagerPacks[key]
-		return `{count} new manager{if count == 1 then "" else "s"} for your floors`
 	elseif MarketplaceConfig.CashBundles[key] then
 		return "Cash added to your balance"
 	elseif MarketplaceConfig.PassGifts[key] or MarketplaceConfig.ProductGifts[key] then
@@ -40,6 +37,10 @@ local function productGave(key: string): string
 end
 
 local function thankAsync(kind: "Pass" | "Product", key: string?)
+	if key and MarketplaceConfig.ManagerPacks[key] then
+		-- The manager reveal shows what a pack gave.
+		return
+	end
 	if not key then
 		InterfaceClientService:ShowThanks({ ItemName = "Purchase", Gave = DEFAULT_GAVE })
 		return
@@ -55,6 +56,12 @@ end
 
 function Module:Init()
 	MarketplaceClientService.GiftReceived:Connect(function(kind: string, key: string, giver: string)
+		const packs = MarketplaceConfig.ManagerPacks[key]
+		if packs then
+			const what = if packs == 1 then "a Manager Pack" else `{packs} Manager Packs`
+			InterfaceClientService:Notify("Info", `{giver} sent you {what}!`)
+			return
+		end
 		const info = MarketplaceClientService:GetInfoAsync(kind :: "Pass" | "Product", key)
 		InterfaceClientService:ShowThanks({
 			ItemName = if info then info.Name else key,

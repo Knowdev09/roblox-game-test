@@ -3,8 +3,8 @@
 const ManagerSharedService = require("../SystemPackage/ManagerSharedService")
 
 -- PLACEHOLDERS, every one: which brainrots are managers, their rarities,
--- boosts and weights wait on the vault's Config To Ask note. Packs have no
--- product yet, so no player can pay for these odds.
+-- boosts and weights wait on the vault's Config To Ask note. The Shop shows
+-- players the chances these weights give.
 const MANAGERS: { ManagerSharedService.Manager } = {
 	{ Key = "Normal/Madudung", Rarity = "Common", Boosts = { Speed = 0.1 }, Weight = 40 },
 	{ Key = "Normal/Brr Brr Patapim", Rarity = "Uncommon", Boosts = { Value = 0.1 }, Weight = 25 },

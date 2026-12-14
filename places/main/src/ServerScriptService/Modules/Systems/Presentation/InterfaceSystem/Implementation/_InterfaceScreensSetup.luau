@@ -16,6 +16,7 @@ const InterfaceClientService = require("../SystemPackage/InterfaceClientService"
 const InterfaceScreens = require("./InterfaceScreens")
 const InterfaceWindowBindings = require("./InterfaceWindowBindings")
 const LoadingAnimation = require("./LoadingAnimation")
+const ManagerReveal = require("./ManagerReveal")
 
 const source = Vide.source
 
@@ -48,6 +49,7 @@ function Module:Start()
 		end)
 	end
 	InterfaceClientService:MountScreen(InterfaceScreens.confirm)
+	InterfaceClientService:MountScreen(InterfaceScreens.managerReveal)
 	InterfaceClientService:MountScreen(InterfaceScreens.thanks)
 	InterfaceClientService:MountScreen(InterfaceScreens.notifications)
 	InterfaceClientService:MountScreen(function()
@@ -61,12 +63,16 @@ function Module:Start()
 	end)
 
 	-- Both draw above the loading screen: the jump button would cover Skip and
-	-- the top bar icons the title.
+	-- the top bar icons the title. The icons would also cover the Floor
+	-- Manager's header and the manager reveal's count on short screens.
+	const isFloorManagerOpen = InterfaceClientService:IsWindowOpen("FloorManager")
 	Vide.root(function()
 		Vide.effect(function()
 			const isShown = isLoadingShown()
 			GuiService.TouchControlsEnabled = not isShown
-			TopbarClientService:SetEnabled(not isShown)
+			TopbarClientService:SetEnabled(
+				not isShown and not isFloorManagerOpen() and not ManagerReveal.isShown()
+			)
 		end)
 	end)
 

@@ -7,6 +7,7 @@
 ]]
 
 const Players = game:GetService("Players")
+const PolicyService = game:GetService("PolicyService")
 const TweenService = game:GetService("TweenService")
 
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
@@ -55,16 +56,24 @@ const IndexConfig = require(
 const MarketplaceConfig = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/MarketplaceSystem/Implementation/MarketplaceConfig"
 )
+const cashBundleAmount = require(
+	"@game/ServerScriptService/Modules/Systems/Economy/MarketplaceSystem/Implementation/cashBundleAmount"
+)
 
 const InterfaceClientService = require("../SystemPackage/InterfaceClientService")
 const InterfaceFormat = require("../SystemPackage/InterfaceFormat")
 const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
+const FloorManagerWindow = require("./FloorManagerWindow")
+const InterfaceParts = require("./InterfaceParts")
 
 const DailyRewardSharedService = require(
 	"@game/ServerScriptService/Modules/Systems/Progression/DailyRewardSystem/SystemPackage/DailyRewardSharedService"
 )
 const OfflineEarningsSharedService = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/OfflineEarningsSystem/SystemPackage/OfflineEarningsSharedService"
+)
+const ManagerSharedService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/ManagerSystem/SystemPackage/ManagerSharedService"
 )
 const RebirthBrainrots = require(
 	"@game/ServerScriptService/Modules/Systems/Progression/RebirthSystem/Implementation/RebirthBrainrots"
@@ -80,6 +89,11 @@ const RewardTypes =
 const TitleSharedService = require(
 	"@game/ServerScriptService/Modules/Systems/Social/TitleSystem/SystemPackage/TitleSharedService"
 )
+
+const RARITY_COLORS = InterfaceParts.RarityColors
+const MYTHIC_GRADIENT = InterfaceParts.MythicGradient
+const grayWhen = InterfaceParts.grayWhen
+const nodeAt = InterfaceParts.nodeAt
 
 const action = Vide.action
 const changed = Vide.changed
@@ -102,6 +116,8 @@ const MIRRORED_FIELDS = {
 	"Potions",
 	"Index",
 	"Inventory",
+	"Managers",
+	"BestIncome",
 }
 const SETTING_KEYS = { "Music", "SoundEffects", "LowGraphics", "HideOtherPlots", "Notifications" }
 -- Roblox fonts draw this private-use character as the Robux symbol.
@@ -124,23 +140,6 @@ const ERROR_COLOR = Color3.fromRGB(255, 95, 95)
 const CODES_CARD_WIDTH = 592
 -- The Gift Picker's search box in the Global tab, from the Figma design.
 const GLOBAL_SEARCH_WIDTH = 324
--- Colors of a brainrot's name, from the vault's Index note.
-const RARITY_COLORS: { [string]: Color3 } = {
-	Common = Color3.fromRGB(217, 217, 217),
-	Uncommon = Color3.fromRGB(91, 230, 91),
-	Rare = Color3.fromRGB(59, 164, 255),
-	Epic = Color3.fromRGB(215, 63, 226),
-	Legendary = Color3.fromRGB(243, 239, 16),
-	-- White, so the rainbow gradient shows its own colors.
-	Mythic = Color3.new(1, 1, 1),
-}
-const MYTHIC_GRADIENT = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 90, 90)),
-	ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 200, 60)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(100, 235, 110)),
-	ColorSequenceKeypoint.new(0.75, Color3.fromRGB(80, 180, 255)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(215, 110, 255)),
-})
 -- Covers the near-black picture box of the Index card art, which would hide
 -- the pictures' black stroke and the silhouettes.
 const INDEX_PLATE_COLOR = Color3.fromRGB(98, 108, 128)
@@ -199,8 +198,11 @@ const now = source(os.time())
 const prices = source({} :: { [string]: number })
 -- Passes this player owns (bought, gifted or in a bundle), kept by connect().
 const ownedPasses = source({} :: { [string]: boolean })
--- The pass the gift picker gives.
-const giftPass = source("VIP")
+-- The gift product the gift picker sells.
+const giftProduct = source("GiftVIP")
+-- Roblox forbids selling random items to some players. True until connect()
+-- learns that this player may buy them.
+const arePacksBlocked = source(true)
 
 const PRICED_PASSES = { "VIP", "DoubleCash", "DoubleLuck", "Steal", "Masters" }
 const PRICED_PRODUCTS = {
@@ -218,6 +220,15 @@ const PRICED_PRODUCTS = {
 	"GiftDoubleLuck",
 	"GiftMasters",
 	"GiftSteal",
+	"ManagerPack1",
+	"ManagerPack3",
+	"ManagerPack5",
+	"GiftManagerPack1",
+	"GiftManagerPack3",
+	"GiftManagerPack5",
+	"GiftCash5",
+	"GiftCash30",
+	"GiftCash120",
 }
 -- Where each pass's card sits in the Shop design, for the gift picker's
 -- header.
@@ -228,6 +239,7 @@ const PASS_CARDS: { [string]: string } = {
 	DoubleLuck = "Shop/Window/List/PassRow1/DoubleLuck/Background",
 	Steal = "Shop/Window/List/PassRow2/Steal/Background",
 }
+const PACK_CARD = "Shop/Window/List/PackRow/ManagerPack/Background"
 
 local function field(name: string): any
 	return fields[name]()
@@ -243,14 +255,6 @@ local function priceText(kind: "Pass" | "Product", key: string): () -> string
 		const price = prices()[`{kind}:{key}`]
 		return if price then `{ROBUX} {price}` else "..."
 	end
-end
-
-local function nodeAt(layout: Node, path: string): Node
-	const node = InterfaceLayout.find(layout, path)
-	if not node then
-		error(`Layout {layout.Name} has no part at "{path}"`)
-	end
-	return node
 end
 
 --[[
@@ -287,31 +291,6 @@ local function bindRobuxButton(
 		Position = box.Position,
 		Size = box.Size,
 		Text = text,
-	}
-end
-
---[[
-	Properties that draw a colored button gray while isGray(), for buttons
-	whose design has no disabled look: the Titles design's gray button,
-	stretched by its middle.
-]]
-local function grayWhen(design: { [string]: any }, isGray: () -> boolean): { [any]: any }
-	const gray =
-		nodeAt(TitlesLayout, "Titles/Window/List/Title1/Background/Equip/Button").Properties
-	const graySize = gray.ImageRectSize :: Vector2
-	const designSlice = design.SliceCenter or Rect.new(0, 0, 0, 0)
-	const graySlice = Rect.new(16, 16, graySize.X - 16, graySize.Y - 16)
-	local function pick(whenGray: any, otherwise: any): () -> any
-		return function()
-			return if isGray() then whenGray else otherwise
-		end
-	end
-	return {
-		Image = pick(gray.Image, design.Image),
-		ImageRectOffset = pick(gray.ImageRectOffset, design.ImageRectOffset or Vector2.zero),
-		ImageRectSize = pick(graySize, design.ImageRectSize or Vector2.zero),
-		ScaleType = pick(Enum.ScaleType.Slice, design.ScaleType or Enum.ScaleType.Stretch),
-		SliceCenter = pick(graySlice, designSlice),
 	}
 end
 
@@ -811,18 +790,39 @@ local function floors(layout: Node): Bindings
 	}
 end
 
-local function giftProductFor(pass: string): string?
-	for giftKey, giftedPass in MarketplaceConfig.PassGifts do
-		if giftedPass == pass then
-			return giftKey
-		end
+-- What the gift picker's header shows for a gift product: the icon and name
+-- of its Shop card.
+local function giftLook(giftKey: string): { Icon: { [string]: any }, Name: string }
+	const pass = MarketplaceConfig.PassGifts[giftKey]
+	if pass then
+		return {
+			Icon = nodeAt(ShopLayout, `{PASS_CARDS[pass]}/Icon`).Properties,
+			Name = nodeAt(ShopLayout, `{PASS_CARDS[pass]}/Title`).Properties.Text,
+		}
 	end
-	return nil
+	const product = MarketplaceConfig.ProductGifts[giftKey]
+	const packs = MarketplaceConfig.ManagerPacks[product]
+	if packs then
+		return {
+			Icon = nodeAt(ShopLayout, `{PACK_CARD}/Bundle{packs}/Icon`).Properties,
+			Name = if packs == 1 then "Manager Pack" else `{packs} Manager Packs`,
+		}
+	end
+	const card = `Shop/Window/List/CashRow/{product}/Background`
+	return {
+		Icon = nodeAt(ShopLayout, `{card}/Icon`).Properties,
+		Name = nodeAt(ShopLayout, `{card}/Minutes`).Properties.Text,
+	}
+end
+
+local function openGiftPicker(giftKey: string)
+	giftProduct(giftKey)
+	InterfaceClientService:OpenWindow("GiftPicker")
 end
 
 type GlobalSearch = {
 	Status: MarketplaceClientService.FindOutcome | "Idle" | "Searching",
-	Pass: string,
+	Gift: string,
 	Receiver: MarketplaceClientService.GiftReceiver?,
 }
 
@@ -876,7 +876,7 @@ local function giftRow(props: GiftRowProps): Instance
 end
 
 --[[
-	Picks who gets the pass giftPass() names. This Server lists every other
+	Picks who gets the gift giftProduct() names. This Server lists every other
 	player here, filtered by the search box; Global finds anyone on Roblox by
 	exact username. The X goes back to the Shop.
 ]]
@@ -916,28 +916,27 @@ local function giftPicker(layout: Node): Bindings
 		return list
 	end
 
-	-- The Global tab's last search: who owns the pass depends on the pass, so
-	-- it counts only for the one it was made for.
-	const IDLE: GlobalSearch = { Status = "Idle", Pass = "" }
+	-- The Global tab's last search: who already owns a gift depends on the
+	-- gift, so it counts only for the one it was made for.
+	const IDLE: GlobalSearch = { Status = "Idle", Gift = "" }
 	const lastSearch = source(IDLE)
 	local function currentSearch(): GlobalSearch
 		const current = lastSearch()
-		return if current.Pass == giftPass() then current else IDLE
+		return if current.Gift == giftProduct() then current else IDLE
 	end
 
 	local function find()
-		const pass = giftPass()
-		const giftKey = giftProductFor(pass)
-		if not giftKey or string.match(search(), "^%s*$") then
+		const giftKey = giftProduct()
+		if string.match(search(), "^%s*$") then
 			lastSearch(IDLE)
 			return
 		end
-		const searching: GlobalSearch = { Status = "Searching", Pass = pass }
+		const searching: GlobalSearch = { Status = "Searching", Gift = giftKey }
 		lastSearch(searching)
 		const status, receiver = MarketplaceClientService:FindReceiverAsync(giftKey, search())
 		-- A newer search, or a switch of tabs, replaces this one.
 		if lastSearch() == searching then
-			lastSearch({ Status = status, Pass = pass, Receiver = receiver })
+			lastSearch({ Status = status, Gift = giftKey, Receiver = receiver })
 		end
 	end
 
@@ -948,14 +947,13 @@ local function giftPicker(layout: Node): Bindings
 		displayName: string,
 		isOwner: () -> boolean
 	): MarketplaceClientService.GiftOutcome
-		const giftKey = giftProductFor(giftPass())
-		if isStarting or not giftKey then
+		if isStarting then
 			return "TryAgain"
 		end
 		local outcome: MarketplaceClientService.GiftOutcome = "Owned"
 		if not isOwner() then
 			isStarting = true
-			outcome = MarketplaceClientService:PromptGiftAsync(giftKey, userId)
+			outcome = MarketplaceClientService:PromptGiftAsync(giftProduct(), userId)
 			isStarting = false
 		end
 		if outcome == "Owned" then
@@ -974,7 +972,12 @@ local function giftPicker(layout: Node): Bindings
 		end))
 		local function isOwner(): boolean
 			attributesVersion()
-			const attribute = MarketplaceClientService.PASS_ATTRIBUTE_PREFIX .. giftPass()
+			const pass = MarketplaceConfig.PassGifts[giftProduct()]
+			-- Cash and packs can be given again and again.
+			if not pass then
+				return false
+			end
+			const attribute = MarketplaceClientService.PASS_ATTRIBUTE_PREFIX .. pass
 			return player:GetAttribute(attribute) == true
 		end
 		return giftRow({
@@ -1008,15 +1011,15 @@ local function giftPicker(layout: Node): Bindings
 				if outcome == "Owned" and lastSearch().Receiver == receiver then
 					const owner = table.clone(receiver)
 					owner.IsOwner = true
-					lastSearch({ Status = "Found", Pass = giftPass(), Receiver = owner })
+					lastSearch({ Status = "Found", Gift = giftProduct(), Receiver = owner })
 				end
 			end,
 		})
 	end)
 
-	local function card(part: string): { [string]: any }
-		return nodeAt(ShopLayout, `{PASS_CARDS[giftPass()] or PASS_CARDS.VIP}/{part}`).Properties
-	end
+	const look = derive(function()
+		return giftLook(giftProduct())
+	end)
 	local function isThisServer(): boolean
 		return not isGlobal()
 	end
@@ -1038,24 +1041,23 @@ local function giftPicker(layout: Node): Bindings
 		},
 		[`{window}/Item/Icon`] = {
 			Image = function()
-				return card("Icon").Image
+				return look().Icon.Image
 			end,
 			ImageRectOffset = function()
-				return card("Icon").ImageRectOffset
+				return look().Icon.ImageRectOffset
 			end,
 			ImageRectSize = function()
-				return card("Icon").ImageRectSize
+				return look().Icon.ImageRectSize
 			end,
 		},
 		[`{window}/Item/ItemName`] = {
 			Text = function()
-				return card("Title").Text
+				return look().Name
 			end,
 		},
 		[`{window}/Item/Price`] = {
 			Text = function()
-				const giftKey = giftProductFor(giftPass())
-				return if giftKey then priceText("Product", giftKey)() else ""
+				return priceText("Product", giftProduct())()
 			end,
 		},
 		[`{window}/Search/TextBox`] = {
@@ -1125,6 +1127,38 @@ local function giftPicker(layout: Node): Bindings
 	return bindings
 end
 
+-- The managers on the Manager Pack card, each with its real chance. The
+-- design has six tiles and a big one for the secret manager.
+local function bindPackManagers(bindings: Bindings, layout: Node)
+	const managers = ManagerSharedService:GetManagers()
+	local tile = 0
+	for _, manager in managers do
+		const entry = BrainrotCatalog.getEntry(manager.Key)
+		if not entry then
+			continue
+		end
+		local name = "Secret"
+		if manager.Rarity ~= "Secret" then
+			tile += 1
+			name = `Manager{tile}`
+		end
+		const button = `{PACK_CARD}/Managers/{name}/Button`
+		const image, offset, size = BrainrotCatalog.smallPicture(entry.Mutation, entry.Name)
+		bindings[`{button}/Picture`] = {
+			Image = image,
+			ImageRectOffset = offset,
+			ImageRectSize = size,
+		}
+		const label = InterfaceParts.fitName(nodeAt(layout, `{button}/ManagerName`), function()
+			return manager.Rarity
+		end)
+		label.Text = entry.Name
+		bindings[`{button}/ManagerName`] = label
+		const percent = ManagerSharedService.chance(managers, manager.Key) * 100
+		bindings[`{button}/Line`] = { Text = string.format("%.3g%%", percent) }
+	end
+end
+
 local function shop(layout: Node): Bindings
 	const bindings: Bindings = {}
 	const list = "Shop/Window/List"
@@ -1174,16 +1208,6 @@ local function shop(layout: Node): Bindings
 			end,
 		}
 	end
-	-- Buttons for things that can't be bought yet: gray, and they say so.
-	local function bindComingSoon(button: string, message: string)
-		const gray = grayWhen(nodeAt(layout, button).Properties, function()
-			return true
-		end)
-		gray.Activated = function()
-			notify("Info", message)
-		end
-		bindings[button] = gray
-	end
 	for pass, card in PASS_CARDS do
 		local function isOwned(): boolean
 			return ownedPasses()[pass] == true
@@ -1204,8 +1228,7 @@ local function shop(layout: Node): Bindings
 		end)
 		bindings[`{card}/Gift/Button`] = {
 			Activated = function()
-				giftPass(pass)
-				InterfaceClientService:OpenWindow("GiftPicker")
+				openGiftPicker(`Gift{pass}`)
 			end,
 		}
 	end
@@ -1230,25 +1253,47 @@ local function shop(layout: Node): Bindings
 			`{list}/CashRow/{bundle}/Background/Buy/Button`,
 			priceText("Product", bundle)
 		)
-		-- shortcut: shows the minimum payout; show minutes of the player's
-		-- income once the factory replicates its income to the client.
-		const minimum = MarketplaceConfig.CashBundles[bundle].MinimumCash
 		bindings[`{list}/CashRow/{bundle}/Background/Amount`] = {
-			Text = `{InterfaceFormat.formatCash(minimum)}+`,
+			Text = function()
+				return InterfaceFormat.formatCash(
+					cashBundleAmount(
+						MarketplaceConfig.CashBundles[bundle],
+						field("BestIncome") or 0,
+						field("Rebirths") or 0,
+						MarketplaceConfig.CashMinimumGrowth
+					)
+				)
+			end,
 		}
-		bindComingSoon(
-			`{list}/CashRow/{bundle}/Background/Gift/Button`,
-			"Gifting cash is coming soon"
-		)
+		bindings[`{list}/CashRow/{bundle}/Background/Gift/Button`] = {
+			Activated = function()
+				openGiftPicker(`Gift{bundle}`)
+			end,
+		}
 	end
-	for _, amount in PACK_BUNDLES do
-		const bundle = `{list}/PackRow/ManagerPack/Background/Bundle{amount}`
-		bindComingSoon(`{bundle}/Buy/Button`, "Manager Packs are coming soon")
-		bindComingSoon(`{bundle}/Gift/Button`, "Manager Packs are coming soon")
-		bindRobuxButton(bindings, layout, `{bundle}/Buy/Button`, function()
-			return "Soon"
+	for _, packs in PACK_BUNDLES do
+		const key = `ManagerPack{packs}`
+		local function bindPackButton(button: string, sell: () -> ())
+			const properties = grayWhen(nodeAt(layout, button).Properties, arePacksBlocked)
+			properties.Activated = function()
+				if arePacksBlocked() then
+					notify("Info", "Manager Packs can't be bought in your region")
+				else
+					sell()
+				end
+			end
+			bindings[button] = properties
+		end
+		const buyButton = `{PACK_CARD}/Bundle{packs}/Buy/Button`
+		bindPackButton(buyButton, function()
+			promptProduct(key)
+		end)
+		bindRobuxButton(bindings, layout, buyButton, priceText("Product", key))
+		bindPackButton(`{PACK_CARD}/Bundle{packs}/Gift/Button`, function()
+			openGiftPicker(`Gift{key}`)
 		end)
 	end
+	bindPackManagers(bindings, layout)
 	const mastersCash = MarketplaceConfig.PassRewards.Masters[1]
 	if mastersCash then
 		bindings[`{PASS_CARDS.Masters}/Benefits/Bonus/Background/Text`] = {
@@ -1552,6 +1597,8 @@ function Module.forWindow(name: string, layout: Node): Bindings?
 		return titles(layout)
 	elseif name == "GiftPicker" then
 		return giftPicker(layout)
+	elseif name == "FloorManager" then
+		return FloorManagerWindow.bindings(layout, fields.Managers)
 	elseif name == "Floors" then
 		return floors(layout)
 	elseif name == "Shop" then
@@ -1585,15 +1632,28 @@ function Module.connect(data: any)
 			:Connect(refreshOwned)
 		refreshOwned()
 	end
+	local function loadPrice(kind: "Pass" | "Product", key: string)
+		task.spawn(function()
+			const price = MarketplaceClientService:GetPriceAsync(kind, key)
+			const loaded = table.clone(prices())
+			loaded[`{kind}:{key}`] = price :: any
+			prices(loaded)
+		end)
+	end
+	for _, key in PRICED_PASSES do
+		loadPrice("Pass", key)
+	end
+	for _, key in PRICED_PRODUCTS do
+		loadPrice("Product", key)
+	end
 	task.spawn(function()
-		const loaded: { [string]: number } = {}
-		for _, key in PRICED_PASSES do
-			loaded[`Pass:{key}`] = MarketplaceClientService:GetPriceAsync("Pass", key) :: any
+		-- Errors when Roblox's web API is down; packs then stay blocked.
+		const isKnown, policy = pcall(function(): any
+			return PolicyService:GetPolicyInfoForPlayerAsync(player)
+		end)
+		if isKnown then
+			arePacksBlocked(policy.ArePaidRandomItemsRestricted == true)
 		end
-		for _, key in PRICED_PRODUCTS do
-			loaded[`Product:{key}`] = MarketplaceClientService:GetPriceAsync("Product", key) :: any
-		end
-		prices(loaded)
 	end)
 	task.spawn(function()
 		while true do

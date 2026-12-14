@@ -18,17 +18,22 @@ const InterfaceFormat = require("../SystemPackage/InterfaceFormat")
 const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
 const InterfaceScreen = require("../SystemPackage/InterfaceScreen")
 const LoadingScreen = require("./LoadingScreen")
+const ManagerReveal = require("./ManagerReveal")
 
 const BackpackLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Backpack")
 const BoostsLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Boosts")
 const ConfirmLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Confirm")
 const DailyRewardsLayout =
 	require("@game/ServerScriptService/Modules/InterfaceLayouts/DailyRewards")
+const FloorManagerLayout =
+	require("@game/ServerScriptService/Modules/InterfaceLayouts/FloorManager")
 const FloorsLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Floors")
 const GiftPickerLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/GiftPicker")
 const GroupRewardLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/GroupReward")
 const HudLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/HUD")
 const IndexLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Index")
+const ManagerRevealLayout =
+	require("@game/ServerScriptService/Modules/InterfaceLayouts/ManagerReveal")
 const NotificationsLayout =
 	require("@game/ServerScriptService/Modules/InterfaceLayouts/Notifications")
 const OfflineEarningsLayout =
@@ -51,6 +56,11 @@ type Node = InterfaceLayout.Node
 -- Windows other systems open by name.
 const WINDOWS: { [string]: Node } = {
 	DailyRewards = DailyRewardsLayout :: any,
+	-- Its tiles are built from a sample tile at runtime.
+	FloorManager = InterfaceLayout.withoutItems(
+		FloorManagerLayout :: any,
+		"FloorManager/Window/Managers"
+	),
 	Floors = FloorsLayout :: any,
 	-- Its player rows are built from the first sample row at runtime.
 	GiftPicker = InterfaceLayout.withoutItems(
@@ -110,6 +120,7 @@ const RAYS_SPEED = 30
 const HUD_DISPLAY_ORDER = 0
 const WINDOW_DISPLAY_ORDER = 10
 const CONFIRM_DISPLAY_ORDER = 20
+const REVEAL_DISPLAY_ORDER = 22
 const THANKS_DISPLAY_ORDER = 25
 const NOTIFICATIONS_DISPLAY_ORDER = 30
 const LOADING_DISPLAY_ORDER = 40
@@ -483,6 +494,10 @@ function Module.notifications(): Instance
 	})
 end
 
+function Module.managerReveal(): Instance
+	return ManagerReveal.screen(REVEAL_DISPLAY_ORDER)
+end
+
 function Module.loading(props: LoadingScreen.Props): Instance
 	return LoadingScreen.screen(props, LOADING_DISPLAY_ORDER)
 end
@@ -528,6 +543,7 @@ function Module.images(): { string }
 			ConfirmLayout,
 			ThankYouLayout,
 			NotificationsLayout,
+			ManagerRevealLayout,
 		} :: { any }
 	do
 		collect(layout)
