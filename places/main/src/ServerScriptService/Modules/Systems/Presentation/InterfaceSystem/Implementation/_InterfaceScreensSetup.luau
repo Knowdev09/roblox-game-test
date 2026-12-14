@@ -15,13 +15,10 @@ const TopbarClientService = require(
 const InterfaceClientService = require("../SystemPackage/InterfaceClientService")
 const InterfaceScreens = require("./InterfaceScreens")
 const InterfaceWindowBindings = require("./InterfaceWindowBindings")
-const LoadingAnimation = require("./LoadingAnimation")
 const ManagerReveal = require("./ManagerReveal")
 
 const source = Vide.source
 
--- Long enough for the penguin's last jump and dab.
-const LOADED_HOLD_SECONDS = LoadingAnimation.FinaleSeconds
 -- The loading screen stops waiting for images after this long.
 const IMAGES_TIMEOUT_SECONDS = 10
 
@@ -52,26 +49,29 @@ function Module:Start()
 	InterfaceClientService:MountScreen(InterfaceScreens.managerReveal)
 	InterfaceClientService:MountScreen(InterfaceScreens.thanks)
 	InterfaceClientService:MountScreen(InterfaceScreens.notifications)
+	local function hideLoading()
+		isLoadingShown(false)
+	end
 	InterfaceClientService:MountScreen(function()
 		return InterfaceScreens.loading({
 			IsLoaded = isDataLoaded,
 			IsShown = isLoadingShown,
-			Skip = function()
-				isLoadingShown(false)
-			end,
+			Skip = hideLoading,
+			Finished = hideLoading,
 		})
 	end)
 
 	-- Both draw above the loading screen: the jump button would cover Skip and
-	-- the top bar icons the title. The icons would also cover the Floor
-	-- Manager's header and the manager reveal's count on short screens.
-	const isFloorManagerOpen = InterfaceClientService:IsWindowOpen("FloorManager")
+	-- the top bar icons the title. The icons would also cover windows
+	-- on phones.
 	Vide.root(function()
 		Vide.effect(function()
 			const isShown = isLoadingShown()
 			GuiService.TouchControlsEnabled = not isShown
 			TopbarClientService:SetEnabled(
-				not isShown and not isFloorManagerOpen() and not ManagerReveal.isShown()
+				not isShown
+					and not InterfaceClientService:IsHudCovered()
+					and not ManagerReveal.isShown()
 			)
 		end)
 	end)
@@ -100,8 +100,6 @@ function Module:Start()
 			task.wait()
 		end
 		isDataLoaded(true)
-		task.wait(LOADED_HOLD_SECONDS)
-		isLoadingShown(false)
 	end)
 end
 

@@ -2,7 +2,7 @@
 
 --[[
 	The loading screen: the penguin hops over three ice floes until the game
-	is ready, dabs, and snow rises over the screen and drops away to show the
+	is ready, at least once from left to right, dabs, and snow rises over the screen and drops away to show the
 	game. Skipping goes straight to the snow. Whoever mounts it decides when
 	the game is ready and when the screen goes.
 ]]
@@ -32,6 +32,8 @@ export type Props = {
 	-- Turning false plays the closing animation.
 	IsShown: () -> boolean,
 	Skip: () -> (),
+	-- Runs once the game is loaded and the penguin has dabbed.
+	Finished: () -> (),
 }
 
 const LOADING_STATUS = "Loading your factory..."
@@ -117,8 +119,17 @@ function Module.screen(props: Props, displayOrder: number): Instance
 	end)
 
 	const connection = RunService.PreRender:Connect(function(deltaTime: number)
-		if not isOver() then
-			clock(clock() + math.min(deltaTime, LONGEST_STEP))
+		-- Roblox's own loading screen can still cover the first jump.
+		if isOver() or not game:IsLoaded() then
+			return
+		end
+		clock(clock() + math.min(deltaTime, LONGEST_STEP))
+		const at = readyAt()
+		if at and not closedAt() then
+			const dabAt = if isReducedMotion then at else LoadingAnimation.dabAt(at)
+			if clock() >= dabAt + LoadingAnimation.DabSeconds then
+				props.Finished()
+			end
 		end
 	end)
 	cleanup(connection)
@@ -128,8 +139,13 @@ function Module.screen(props: Props, displayOrder: number): Instance
 			then LoadingAnimation.stillPose(props.IsLoaded())
 			else LoadingAnimation.pose(clock(), readyAt())
 	end)
+	-- The bar fills with the dab, so it never says ready while the penguin
+	-- still has jumps to make.
+	const isReady = derive(function()
+		return pose().Look == "Dab"
+	end)
 	const fillWidth = spring(function()
-		return if props.IsLoaded() then fullWidth else fullWidth * LOADING_SHARE
+		return if isReady() then fullWidth else fullWidth * LOADING_SHARE
 	end, 0.4)
 
 	-- The scene shrinks with the whole screen, below the HUD's smallest size,
@@ -247,7 +263,7 @@ function Module.screen(props: Props, displayOrder: number): Instance
 		},
 		["Bottom/Status"] = {
 			Text = function()
-				return if props.IsLoaded() then LOADED_STATUS else LOADING_STATUS
+				return if isReady() then LOADED_STATUS else LOADING_STATUS
 			end,
 		},
 		Skip = { Visible = isSceneVisible },

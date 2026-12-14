@@ -6,6 +6,8 @@ const RunService = game:GetService("RunService")
 const Signal = require("@game/ReplicatedStorage/Packages/Signal")
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
+const InterfaceScreen = require("./InterfaceScreen")
+
 const mount = Vide.mount
 const source = Vide.source
 
@@ -250,6 +252,16 @@ end
 ]]
 function Module:GetThanks(): Thanks?
 	return thanks()
+end
+
+--[[
+	Whether a window or popup needs the whole screen, as on phones and most
+	tablets: the HUD, top bar icons and hotbar make room. Read it inside a
+	binding to follow it.
+]]
+function Module:IsHudCovered(): boolean
+	return InterfaceScreen.isCramped()
+		and (openWindow() ~= nil or confirmRequest() ~= nil or thanks() ~= nil)
 end
 
 function Module:CloseThanks()

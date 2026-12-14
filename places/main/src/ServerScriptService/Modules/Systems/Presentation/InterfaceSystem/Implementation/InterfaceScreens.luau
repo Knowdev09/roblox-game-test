@@ -151,6 +151,11 @@ end
 ]]
 function Module.hud(cash: () -> number, hasIndexReward: () -> boolean): Instance
 	const bindings: InterfaceLayout.Bindings = {
+		[""] = {
+			Visible = function()
+				return not InterfaceClientService:IsHudCovered()
+			end,
+		},
 		["Cash/Amount"] = {
 			Text = function()
 				return InterfaceFormat.formatCash(cash())
@@ -192,7 +197,12 @@ function Module.hud(cash: () -> number, hasIndexReward: () -> boolean): Instance
 					InterfaceScreen.topbarHeight() + half,
 					math.min(height / 2, height * COLUMN_BOTTOM_SHARE - half)
 				)
-				return UDim2.new(designPosition.X, UDim.new(0, center))
+				return UDim2.new(
+					designPosition.X.Scale,
+					designPosition.X.Offset * InterfaceScreen.partScale(),
+					0,
+					center
+				)
 			end,
 		}
 		for _, name in names do
@@ -264,6 +274,9 @@ function Module.boosts(boosts: () -> { [string]: number }): Instance
 
 	const bindings: InterfaceLayout.Bindings = {
 		[BOOST_LIST] = {
+			Visible = function()
+				return not InterfaceClientService:IsHudCovered()
+			end,
 			Position = function()
 				if preferredInput() ~= Enum.PreferredInput.Touch then
 					return designPosition
@@ -271,7 +284,7 @@ function Module.boosts(boosts: () -> { [string]: number }): Instance
 				const scale = InterfaceScreen.partScale()
 				return UDim2.new(
 					1,
-					-(rightColumnEdge + (rightColumnWidth + BOOSTS_GAP) * scale),
+					-(rightColumnEdge + rightColumnWidth + BOOSTS_GAP) * scale,
 					0,
 					InterfaceScreen.viewport().Y * COLUMN_BOTTOM_SHARE
 				)

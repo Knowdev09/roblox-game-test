@@ -55,6 +55,7 @@ return function(target: Frame)
 			Favorites = favorites,
 			Held = held,
 			IsOpen = isOpen,
+			IsHotbarHidden = source(false),
 			IsAlive = source(true),
 			Toggle = function()
 				isOpen(not isOpen())

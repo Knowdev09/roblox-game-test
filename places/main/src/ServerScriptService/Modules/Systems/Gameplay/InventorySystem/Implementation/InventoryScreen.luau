@@ -50,6 +50,8 @@ export type Props = {
 	-- The key in the player's hand, or "".
 	Held: () -> string,
 	IsOpen: () -> boolean,
+	-- Another window needs the hotbar's space.
+	IsHotbarHidden: () -> boolean,
 	-- Nothing can be held while the player is dead.
 	IsAlive: () -> boolean,
 	Toggle: () -> (),
@@ -94,13 +96,14 @@ const MUTATION_CELLS: { [string]: Vector2? } = {
 }
 
 -- Short screens (phones) get a smaller margin, so the window can be larger.
-const SHORT_SCREEN_HEIGHT = 600
 const SHORT_BOTTOM_MARGIN = 8
 const TOP_GAP = 4
 const REFERENCE_HEIGHT = 1080
 const MINIMUM_SCALE = 0.55
 const MAXIMUM_SCALE = 3
 const MAXIMUM_WIDTH_SHARE = 0.95
+-- Design pixels on each side that the HUD's button columns take.
+const COLUMN_WIDTH = 144
 -- Below this scale the small buttons get larger invisible hit areas.
 const COMPACT_SCALE = 0.8
 
@@ -201,26 +204,48 @@ local function chipColor(name: string): Color3
 end
 
 --[[
-	Real pixels for one design pixel, the same for the hotbar and the window,
-	so both fit between the top bar and the bottom edge.
+	Real pixels for one design pixel of the hotbar, so the window fits between
+	it and the top bar, which hides on phones while the window is open.
 ]]
 function Module.scale(): number
 	const size = InterfaceScreen.viewport()
-	const margin = if size.Y < SHORT_SCREEN_HEIGHT then SHORT_BOTTOM_MARGIN else BOTTOM_MARGIN
+	const isShort = InterfaceScreen.isShort()
+	const margin = if isShort then SHORT_BOTTOM_MARGIN else BOTTOM_MARGIN
 	const height = margin + SLOT_HEIGHT + WINDOW_GAP + WINDOW_SIZE.Y
+	const topbarHeight = if isShort then 0 else InterfaceScreen.topbarHeight()
 	return math.min(
 		math.clamp(size.Y / REFERENCE_HEIGHT, MINIMUM_SCALE, MAXIMUM_SCALE),
-		(size.Y - InterfaceScreen.topbarHeight() - TOP_GAP) / height,
+		(size.Y - topbarHeight - TOP_GAP) / height,
 		size.X * MAXIMUM_WIDTH_SHARE / WINDOW_SIZE.X
 	)
 end
 
 -- A hotbar's distance from the bottom edge, in real pixels.
 local function bottomMargin(): number
-	const margin = if InterfaceScreen.viewport().Y < SHORT_SCREEN_HEIGHT
-		then SHORT_BOTTOM_MARGIN
-		else BOTTOM_MARGIN
+	const margin = if InterfaceScreen.isShort() then SHORT_BOTTOM_MARGIN else BOTTOM_MARGIN
 	return margin * Module.scale()
+end
+
+-- The distance from the bottom edge to the window, which sits on the hotbar.
+local function windowBottom(): number
+	return bottomMargin() + (SLOT_HEIGHT + WINDOW_GAP) * Module.scale()
+end
+
+-- The window's own scale: on phones it fills the space above the hotbar,
+-- between the HUD's columns.
+local function windowScale(): number
+	const scale = Module.scale()
+	if not InterfaceScreen.isShort() then
+		return scale
+	end
+	const size = InterfaceScreen.viewport()
+	return math.max(
+		scale,
+		math.min(
+			(size.Y - windowBottom() - TOP_GAP) / WINDOW_SIZE.Y,
+			(size.X - 2 * COLUMN_WIDTH * scale) / WINDOW_SIZE.X
+		)
+	)
 end
 
 --[[
@@ -614,6 +639,9 @@ function Module.build(props: Props): Instance
 
 	const hotbarBindings: Bindings = {
 		[""] = {
+			Visible = function()
+				return not props.IsHotbarHidden()
+			end,
 			Position = function()
 				return UDim2.new(0.5, 0, 1, -bottomMargin())
 			end,
@@ -939,14 +967,13 @@ function Module.build(props: Props): Instance
 	const windowBindings: Bindings = {
 		[""] = {
 			Position = function()
-				const scale = Module.scale()
-				const bottom = bottomMargin() + (SLOT_HEIGHT + WINDOW_GAP) * scale
-				return UDim2.new(0.5, 0, 1, OPEN_SLIDE * scale * (1 - motion()) - bottom)
+				const slide = OPEN_SLIDE * Module.scale() * (1 - motion())
+				return UDim2.new(0.5, 0, 1, slide - windowBottom())
 			end,
 		},
 		UIScale = {
 			Scale = function()
-				return Module.scale() * (CLOSED_SCALE + (1 - CLOSED_SCALE) * motion())
+				return windowScale() * (CLOSED_SCALE + (1 - CLOSED_SCALE) * motion())
 			end,
 		},
 		Window = {

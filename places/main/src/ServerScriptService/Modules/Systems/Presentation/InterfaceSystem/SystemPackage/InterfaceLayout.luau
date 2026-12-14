@@ -323,6 +323,26 @@ local function mainFrameOf(layout: Node): Node
 	error("A window layout needs a main frame")
 end
 
+-- The top and bottom edge of everything in a window's main frame, such as the
+-- Index's Claim All button below its window.
+local function verticalBounds(main: Node): (number, number)
+	const height = (main.Properties.Size :: UDim2).Y.Offset
+	local top, bottom = math.huge, -math.huge
+	for _, child in main.Children do
+		const size = child.Properties.Size :: UDim2?
+		if child.Name == "UIScale" or not size then
+			continue
+		end
+		const position = (child.Properties.Position or UDim2.new()) :: UDim2
+		const anchor = (child.Properties.AnchorPoint or Vector2.zero) :: Vector2
+		const childHeight = size.Y.Scale * height + size.Y.Offset
+		const childTop = position.Y.Scale * height + position.Y.Offset - anchor.Y * childHeight
+		top = math.min(top, childTop)
+		bottom = math.max(bottom, childTop + childHeight)
+	end
+	return top, bottom
+end
+
 --[[
 	A window screen (UI rules 3 to 5): its centered square main frame fills
 	80% of the screen height and slides up as it opens. The red X closes it.
@@ -331,7 +351,13 @@ function Module.window(props: WindowProps): Instance
 	const layout = props.Layout
 	const main = mainFrameOf(layout)
 	const designSize = (main.Properties.Size :: UDim2).Y.Offset
-	const fitScale = InterfaceScreen.windowScale(designSize)
+	const window = Module.find(main, "Window") or main
+	const top, bottom = verticalBounds(main)
+	const fitScale = InterfaceScreen.windowScale(
+		designSize,
+		Vector2.new((window.Properties.Size :: UDim2).X.Offset, bottom - top)
+	)
+	const offCenter = (top + bottom - designSize) / 2
 	-- 0 closed, 1 open. Closing plays the opening backwards, then switches
 	-- the window off.
 	const openness = spring(function()
@@ -347,7 +373,10 @@ function Module.window(props: WindowProps): Instance
 		},
 		[main.Name] = {
 			Position = function()
-				return CENTER_POSITION + WINDOW_CLOSED_OFFSET:Lerp(UDim2.new(), openness())
+				const shift = if InterfaceScreen.isShort() then offCenter * fitScale() else 0
+				return CENTER_POSITION
+					+ WINDOW_CLOSED_OFFSET:Lerp(UDim2.new(), openness())
+					- UDim2.fromOffset(0, shift)
 			end,
 		},
 		[`{main.Name}/UIScale`] = {

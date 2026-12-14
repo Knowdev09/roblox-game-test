@@ -62,6 +62,10 @@ function Module:Start()
 				return InventoryClientService:GetHeld()
 			end,
 			IsOpen = InterfaceClientService:IsWindowOpen(WINDOW_NAME),
+			IsHotbarHidden = function()
+				return InterfaceClientService:IsHudCovered()
+					and InterfaceClientService:GetOpenWindow() ~= WINDOW_NAME
+			end,
 			IsAlive = isAlive,
 			Toggle = function()
 				InterfaceClientService:ToggleWindow(WINDOW_NAME)

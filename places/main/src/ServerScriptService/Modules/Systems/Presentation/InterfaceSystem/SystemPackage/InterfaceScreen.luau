@@ -13,6 +13,14 @@ const REFERENCE_HEIGHT = 1080
 -- A window's square main frame fills 80% of the screen height (UI rule 5).
 const WINDOW_HEIGHT_SHARE = 0.8
 const WINDOW_WIDTH_SHARE = 0.95
+-- Phones: 80% leaves text too small to read there, so a window fills nearly
+-- the whole height. Small popups stop growing at the second share.
+const SHORT_SCREEN_HEIGHT = 600
+const SHORT_WINDOW_HEIGHT_SHARE = 0.94
+const SHORT_MAIN_HEIGHT_SHARE = 1.15
+-- Narrower than this (most tablets, upright phones), a window reaches the HUD
+-- columns.
+const NARROW_ASPECT = 1.5
 -- Below this, HUD buttons get too small to press on a phone.
 const MINIMUM_PART_SCALE = 0.55
 -- Roblox reserves this much at the top until the engine reports its own.
@@ -68,12 +76,37 @@ function Module.setViewport(size: Vector2)
 end
 
 --[[
-	A binding for the UIScale of a window's main frame, so the square fills
-	80% of the screen height without running off a narrow screen.
+	True on phones, where a window fills nearly the whole height. Read it
+	inside a binding to follow it.
 ]]
-function Module.windowScale(designSize: number): () -> number
+function Module.isShort(): boolean
+	return viewport().Y < SHORT_SCREEN_HEIGHT
+end
+
+--[[
+	True where a window and the HUD do not fit beside each other. Read it
+	inside a binding to follow it.
+]]
+function Module.isCramped(): boolean
+	const size = viewport()
+	return Module.isShort() or size.X < size.Y * NARROW_ASPECT
+end
+
+--[[
+	A binding for the UIScale of a window's main frame, so the square fills
+	80% of the screen height without running off a narrow screen. On phones
+	what the frame holds, of contentSize, fills the height instead.
+]]
+function Module.windowScale(designSize: number, contentSize: Vector2): () -> number
 	return function()
 		const size = viewport()
+		if Module.isShort() then
+			return math.min(
+				size.Y * SHORT_WINDOW_HEIGHT_SHARE / contentSize.Y,
+				size.Y * SHORT_MAIN_HEIGHT_SHARE / designSize,
+				size.X * WINDOW_WIDTH_SHARE / contentSize.X
+			)
+		end
 		return math.min(size.Y * WINDOW_HEIGHT_SHARE, size.X * WINDOW_WIDTH_SHARE) / designSize
 	end
 end

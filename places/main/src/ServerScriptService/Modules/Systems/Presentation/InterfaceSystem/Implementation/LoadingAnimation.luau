@@ -2,8 +2,8 @@
 
 --[[
 	Where the loading screen's penguin is at a moment in time. It hops along
-	the three ice floes while the game loads; once ready it hops to the middle
-	one and dabs. Positions are in the Loading design's Stage, and everything
+	the three ice floes while the game loads, from the left one to the right one
+	and back, and ends on the middle one with a dab. Positions are in the Loading design's Stage, and everything
 	is worked out from the time alone, so a slow frame never breaks a jump.
 ]]
 
@@ -29,8 +29,8 @@ export type Pose = {
 	LandedY: number,
 }
 
-const REST_SECONDS = 0.34
-const JUMP_SECONDS = 0.56
+const REST_SECONDS = 0.24
+const JUMP_SECONDS = 0.44
 const HOP_SECONDS = REST_SECONDS + JUMP_SECONDS
 const JUMP_HEIGHT = 170
 const JUMP_TILT = 9
@@ -47,11 +47,13 @@ const DAB_SQUASH = 0.26
 const STOPS = { Vector2.new(180, 460), Vector2.new(560, 490), Vector2.new(940, 460) }
 const ROUTE = { 1, 2, 3, 2 }
 const MIDDLE = 2
+-- Left to middle, middle to right, right to middle.
+const FIRST_PASS_HOPS = 3
 
 local Module = {}
 
--- From the game being ready until the dab has settled.
-Module.FinaleSeconds = 1.5
+-- From the last landing until the dab has settled.
+Module.DabSeconds = 0.9
 
 -- A squash that springs back to 0, starting at 1.
 local function settle(seconds: number, frequency: number): number
@@ -121,51 +123,41 @@ local function hopping(seconds: number): Pose
 end
 
 --[[
+	When the penguin lands on the middle floe to dab. It always crosses from
+	the left floe to the right one first, however soon the game is ready; a
+	game that takes longer ends on the next landing in the middle.
+]]
+function Module.dabAt(readyAt: number): number
+	const hops = math.max(math.ceil(readyAt / HOP_SECONDS), FIRST_PASS_HOPS)
+	-- Every odd landing is on the middle floe.
+	return (if hops % 2 == 1 then hops else hops + 1) * HOP_SECONDS
+end
+
+--[[
 	The penguin's pose, seconds after the screen showed. readyAt is when the
 	game finished loading, on the same clock, or nil while it loads.
 ]]
 function Module.pose(seconds: number, readyAt: number?): Pose
-	if not readyAt or seconds < readyAt then
+	const dabAt = if readyAt then Module.dabAt(readyAt) else math.huge
+	if seconds < dabAt then
 		return hopping(seconds)
 	end
 
-	const start = hopping(readyAt)
-	const since = seconds - readyAt
-	const sinceLanding = math.max(since - JUMP_SECONDS, 0)
-	const hasLanded = since >= JUMP_SECONDS
-	const dips = if hasLanded then dipsAt(seconds, MIDDLE, sinceLanding) else hopping(seconds).Dips
+	const sinceLanding = seconds - dabAt
+	const dips = dipsAt(seconds, MIDDLE, sinceLanding)
 	const middle = STOPS[MIDDLE] + Vector2.new(0, dips[MIDDLE])
-	if hasLanded then
-		return {
-			Look = "Dab",
-			X = middle.X,
-			Y = middle.Y,
-			GroundY = middle.Y,
-			Height = 0,
-			Stretch = 1 - DAB_SQUASH * settle(sinceLanding, 13),
-			Rotation = 0,
-			Dips = dips,
-			SinceLanding = sinceLanding,
-			LandedX = STOPS[MIDDLE].X,
-			LandedY = STOPS[MIDDLE].Y,
-		}
-	end
-
-	-- It may be ready in the middle of a jump, so this one starts from there.
-	const share = since / JUMP_SECONDS
-	const feet, height, tilt = inAir(share, Vector2.new(start.X, start.Y), middle)
 	return {
-		Look = "Jump",
-		X = feet.X,
-		Y = feet.Y - JUMP_HEIGHT * height,
-		GroundY = start.GroundY + (middle.Y - start.GroundY) * share,
-		Height = math.max(height, start.Height * (1 - share)),
-		Stretch = 1 + AIR_STRETCH * (1 - height),
-		Rotation = start.Rotation * (1 - share) + tilt,
+		Look = "Dab",
+		X = middle.X,
+		Y = middle.Y,
+		GroundY = middle.Y,
+		Height = 0,
+		Stretch = 1 - DAB_SQUASH * settle(sinceLanding, 13),
+		Rotation = 0,
 		Dips = dips,
-		SinceLanding = math.huge,
-		LandedX = start.X,
-		LandedY = start.GroundY,
+		SinceLanding = sinceLanding,
+		LandedX = STOPS[MIDDLE].X,
+		LandedY = STOPS[MIDDLE].Y,
 	}
 end
 
