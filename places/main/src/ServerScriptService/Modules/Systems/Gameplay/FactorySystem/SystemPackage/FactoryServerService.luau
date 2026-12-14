@@ -86,7 +86,7 @@ Module.Made = Signal.new()
 -- Fires with the player and what a customer paid them.
 Module.Sold = Signal.new()
 -- Fires with the player and what they just did: "Built", "Staff", "Floor", or
--- the name of an action below.
+-- the name of an action below and what it was used on.
 Module.Progressed = Signal.new()
 
 const factories: { [Player]: Factory } = {}
@@ -230,8 +230,8 @@ local function copyItem(items: Instance, item: FactorySimulation.Item)
 	config.Parent = items
 end
 
-local function progress(factory: Factory, action: string)
-	Module.Progressed:Fire(factory.Player, action)
+local function progress(factory: Factory, action: string, argument: unknown)
+	Module.Progressed:Fire(factory.Player, action, argument)
 end
 
 local function refreshState(factory: Factory)
@@ -344,7 +344,7 @@ local function buyFloor(factory: Factory)
 		refreshNextFloor(factory)
 		refreshState(factory)
 		notify(player, "Success", `Floor {floor} is open!`)
-		progress(factory, "Floor")
+		progress(factory, "Floor", nil)
 	end
 end
 
@@ -626,7 +626,7 @@ local function build(factory: Factory)
 		end
 		placeBuildings(factory)
 		notify(factory.Player, "Success", "Your factory is built!")
-		progress(factory, "Built")
+		progress(factory, "Built", nil)
 	end
 end
 
@@ -655,7 +655,7 @@ local function hire(factory: Factory, floor: number, button: string)
 		end
 		factory.Simulation:Hire(floor, button)
 		refreshState(factory)
-		progress(factory, "Staff")
+		progress(factory, "Staff", nil)
 	end
 end
 
@@ -726,11 +726,17 @@ local function deskAt(place: Vector3, argument: unknown): number?
 		else nil
 end
 
+-- Takes a part, or puts the one in hand back: with a part on every desk there
+-- would be no way to get rid of it, and no free hands to craft.
 actions.TakePart = function(factory, place, floor)
+	const carried = factory.Carry
 	if not factory.FloorModels[floor] or not isNear(place, FactoryLayout.Toolbox) then
 		return TOO_FAR
-	elseif factory.Carry then
+	elseif carried and carried.Key then
 		return HANDS_FULL
+	elseif carried then
+		putDown(factory)
+		return nil
 	end
 	carry(factory, floor, nil)
 	return nil
@@ -886,7 +892,7 @@ function Module:RequestAction(player: Player, name: unknown, argument: unknown):
 	end
 	const problem = action(factory, place, floor, argument)
 	if not problem then
-		progress(factory, name :: string)
+		progress(factory, name :: string, argument)
 	end
 	return problem
 end

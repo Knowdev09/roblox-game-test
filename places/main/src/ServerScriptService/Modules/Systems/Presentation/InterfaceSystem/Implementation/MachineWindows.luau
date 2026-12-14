@@ -100,6 +100,13 @@ local function notify(kind: InterfaceClientService.NotificationKind, text: strin
 end
 
 --[[
+	Whether a reveal is on screen. Read it inside a binding to follow it.
+]]
+function Module.isRevealShown(): boolean
+	return isCapsuleShown() or isMutationShown()
+end
+
+--[[
 	Clears a reveal still on screen, so it never covers what opens next.
 ]]
 function Module.hideReveals()

@@ -59,6 +59,7 @@ const notifications = source({} :: { Notification })
 const leavingNotifications = source({} :: { [number]: true })
 const confirmRequest = source(nil :: ConfirmRequest?)
 const thanks = source(nil :: Thanks?)
+const covers = source({} :: { () -> boolean })
 -- The window the thank-you popup closed, opened again when it goes.
 local windowBeforeThanks: string? = nil
 const pendingScreens: { () -> Instance } = {}
@@ -255,11 +256,25 @@ function Module:GetThanks(): Thanks?
 end
 
 --[[
-	Whether a window or popup needs the whole screen, as on phones and most
-	tablets: the HUD, top bar icons and hotbar make room. Read it inside a
-	binding to follow it.
+	Adds a screen the HUD makes room for on every device while isShown().
+]]
+function Module:AddCover(isShown: () -> boolean)
+	const new = table.clone(covers())
+	table.insert(new, isShown)
+	covers(new)
+end
+
+--[[
+	Whether something needs the whole screen: a cover, or on phones and most
+	tablets any window or popup. The HUD, top bar icons and hotbar make room.
+	Read it inside a binding to follow it.
 ]]
 function Module:IsHudCovered(): boolean
+	for _, isShown in covers() do
+		if isShown() then
+			return true
+		end
+	end
 	return InterfaceScreen.isCramped()
 		and (openWindow() ~= nil or confirmRequest() ~= nil or thanks() ~= nil)
 end

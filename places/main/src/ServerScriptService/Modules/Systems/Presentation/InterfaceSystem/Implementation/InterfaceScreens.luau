@@ -12,6 +12,9 @@ const UserInputService = game:GetService("UserInputService")
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
 const BrainrotCatalog = require("@game/ServerScriptService/Modules/DataCatalogs/BrainrotCatalog")
+const TutorialClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/TutorialSystem/SystemPackage/TutorialClientService"
+)
 
 const InterfaceClientService = require("../SystemPackage/InterfaceClientService")
 const InterfaceFormat = require("../SystemPackage/InterfaceFormat")
@@ -21,6 +24,7 @@ const InterfaceParts = require("./InterfaceParts")
 const LoadingScreen = require("./LoadingScreen")
 const MachineWindows = require("./MachineWindows")
 const ManagerReveal = require("./ManagerReveal")
+const PlayerList = require("./PlayerList")
 const RebirthAnimation = require("./RebirthAnimation")
 
 const AdminLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Admin")
@@ -56,6 +60,7 @@ const ShopLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/S
 const SpinRewardLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/SpinReward")
 const StarterPackLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/StarterPack")
 const TitlesLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Titles")
+const TutorialLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Tutorial")
 
 const cleanup = Vide.cleanup
 const create = Vide.create
@@ -130,10 +135,15 @@ const BOOST_ROWS: { [string]: string } = {
 	Cash = "CashBoost",
 	Luck = "LuckBoost",
 }
+-- How fast the tutorial bar follows the progress.
+const TUTORIAL_FILL_PERIOD = 0.4
+-- The design's box touches the hotbar.
+const TUTORIAL_GAP = 12
 -- Degrees a second the rays behind the thank-you icon turn.
 const RAYS_SPEED = 30
 
 const HUD_DISPLAY_ORDER = 0
+const PLAYER_LIST_DISPLAY_ORDER = 5
 const WINDOW_DISPLAY_ORDER = 10
 const CONFIRM_DISPLAY_ORDER = 20
 const REVEAL_DISPLAY_ORDER = 22
@@ -214,6 +224,12 @@ function Module.hud(
 		const designPosition = node.Properties.Position :: UDim2
 		const halfHeight = (node.Properties.Size :: UDim2).Y.Offset / 2
 		bindings[column] = {
+			-- The player list takes the right column's place.
+			Visible = if column == "Right"
+				then function()
+					return not PlayerList.isShown()
+				end
+				else true,
 			-- Centered, unless that runs under the top bar or into the thumbstick.
 			Position = function()
 				const height = InterfaceScreen.viewport().Y
@@ -340,6 +356,72 @@ function Module.boosts(boosts: () -> { [string]: number }): Instance
 		Bindings = bindings,
 		DisplayOrder = HUD_DISPLAY_ORDER,
 	})
+end
+
+--[[
+	The tutorial's box above the hotbar, with what guide() says. Hidden
+	without one.
+]]
+function Module.tutorial(guide: () -> TutorialClientService.Guide?): Instance
+	const layout = TutorialLayout :: any
+	const design = InterfaceParts.nodeAt(layout, "Box").Properties
+	const fill = InterfaceParts.nodeAt(layout, "Box/Progress/Fill").Properties
+	const track = InterfaceParts.nodeAt(layout, "Box/Progress/Track").Properties
+	const fillHeight = (fill.Size :: UDim2).Y.Offset
+	const fullWidth = (track.Size :: UDim2).X.Offset - 2 * (fill.Position :: UDim2).X.Offset
+	const progress = spring(function()
+		const current = guide()
+		return if current then current.Progress else 0
+	end, TUTORIAL_FILL_PERIOD)
+
+	const instruction = InterfaceParts.fitText(InterfaceParts.nodeAt(layout, "Box/Instruction"))
+	instruction.Text = function()
+		const current = guide()
+		return if current then current.Text else ""
+	end
+	const step = InterfaceParts.fitText(InterfaceParts.nodeAt(layout, "Box/Step"))
+	step.Text = function()
+		const current = guide()
+		return if current then `STEP {current.Step} / {current.StepCount}` else ""
+	end
+	return InterfaceLayout.screen({
+		Layout = layout,
+		Visible = function()
+			return guide() ~= nil and not InterfaceClientService:IsHudCovered()
+		end,
+		DisplayOrder = HUD_DISPLAY_ORDER,
+		Bindings = {
+			Box = {
+				-- The hotbar below shrinks on small screens, so the space for
+				-- it does too.
+				Position = function()
+					const offset = (design.Position :: UDim2).Y.Offset - TUTORIAL_GAP
+					return UDim2.new(0.5, 0, 1, offset * InterfaceScreen.partScale())
+				end,
+			},
+			["Box/Instruction"] = instruction,
+			["Box/Step"] = step,
+			["Box/Progress/Fill"] = {
+				-- Narrower than its round ends are tall, the slice breaks.
+				Size = function()
+					return UDim2.fromOffset(
+						math.clamp(fullWidth * progress(), fillHeight, fullWidth),
+						fillHeight
+					)
+				end,
+				Visible = function()
+					return progress() > 0
+				end,
+			},
+		},
+	})
+end
+
+--[[
+	The list of players in the server (see PlayerList).
+]]
+function Module.playerList(): Instance
+	return PlayerList.screen(PLAYER_LIST_DISPLAY_ORDER)
 end
 
 --[[
@@ -648,6 +730,8 @@ function Module.images(): { string }
 		ManagerRevealLayout,
 		CapsuleRevealLayout,
 		MutationRevealLayout,
+		TutorialLayout,
+		PlayerList.Layout,
 		announcementToast(),
 	}
 	for _, layout in WINDOWS do

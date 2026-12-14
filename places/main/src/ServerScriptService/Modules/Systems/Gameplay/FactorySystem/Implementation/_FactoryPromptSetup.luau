@@ -120,9 +120,9 @@ local function checkFloor(config: Instance?, floor: number, pivot: CFrame, carri
 
 	setWhen(
 		"Toolbox",
-		carried == nil,
+		not isCarryingBrainrot,
 		FactoryLayout.Toolbox,
-		"Take Part",
+		if isCarryingPart then "Put Part Back" else "Take Part",
 		"Toolbox",
 		act("TakePart")
 	)

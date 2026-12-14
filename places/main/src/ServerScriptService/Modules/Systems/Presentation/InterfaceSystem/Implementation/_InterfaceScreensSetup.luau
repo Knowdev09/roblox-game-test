@@ -18,7 +18,9 @@ const TopbarClientService = require(
 const InterfaceClientService = require("../SystemPackage/InterfaceClientService")
 const InterfaceScreens = require("./InterfaceScreens")
 const InterfaceWindowBindings = require("./InterfaceWindowBindings")
+const MachineWindows = require("./MachineWindows")
 const ManagerReveal = require("./ManagerReveal")
+const PlayerList = require("./PlayerList")
 
 const source = Vide.source
 
@@ -42,6 +44,8 @@ function Module:Start()
 	InterfaceClientService:MountScreen(function()
 		return InterfaceScreens.boosts(boosts)
 	end)
+	InterfaceClientService:MountScreen(InterfaceScreens.playerList)
+	task.spawn(PlayerList.hideRobloxListAsync)
 	for _, name in InterfaceScreens.WindowNames do
 		InterfaceClientService:MountScreen(function()
 			return InterfaceScreens.window(
@@ -51,6 +55,9 @@ function Module:Start()
 		end)
 	end
 	InterfaceClientService:MountScreen(InterfaceScreens.confirm)
+	for _, isShown in { ManagerReveal.isShown, MachineWindows.isRevealShown } do
+		InterfaceClientService:AddCover(isShown)
+	end
 	InterfaceClientService:MountScreen(InterfaceScreens.managerReveal)
 	InterfaceClientService:MountScreen(InterfaceScreens.capsuleReveal)
 	InterfaceClientService:MountScreen(InterfaceScreens.mutationReveal)
@@ -81,9 +88,7 @@ function Module:Start()
 			const isShown = isLoadingShown()
 			GuiService.TouchControlsEnabled = not isShown
 			TopbarClientService:SetEnabled(
-				not isShown
-					and not InterfaceClientService:IsHudCovered()
-					and not ManagerReveal.isShown()
+				not isShown and not InterfaceClientService:IsHudCovered()
 			)
 		end)
 	end)
