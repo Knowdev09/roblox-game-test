@@ -14,10 +14,13 @@ function Module:Init()
 		AdminServerService:AddAdmin(userId)
 	end
 
-	-- Only admins get an answer, so this also tells the client to offer the
-	-- panel.
+	-- The limits the panel shows. Only admins get an answer, so this also tells
+	-- the client to offer the panel.
 	AdminServerService:RegisterView("Access", function()
-		return true
+		return {
+			MaxAnnouncementLength = AdminConfig.MaxAnnouncementLength,
+			MaxAnnouncementSeconds = AdminConfig.MaxAnnouncementSeconds,
+		}
 	end)
 	AdminServerService:RegisterView("Events", function()
 		return AdminConfig.Events
@@ -32,7 +35,11 @@ function Module:Init()
 			const names = string.lower(`{player.Name} {player.DisplayName}`)
 			if string.find(names, query, 1, true) then
 				seen[player.UserId] = true
-				table.insert(found, { UserId = player.UserId, Name = player.Name, IsHere = true })
+				table.insert(found, {
+					UserId = player.UserId,
+					Name = player.Name,
+					DisplayName = player.DisplayName,
+				})
 			end
 		end
 		if query ~= "" then
@@ -40,7 +47,7 @@ function Module:Init()
 			if target and not seen[target.UserId] then
 				table.insert(
 					found,
-					{ UserId = target.UserId, Name = target.Name, IsHere = target.Player ~= nil }
+					{ UserId = target.UserId, Name = target.Name, DisplayName = target.Name }
 				)
 			end
 		end

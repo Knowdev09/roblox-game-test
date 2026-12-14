@@ -15,6 +15,7 @@ const CUES: { [string]: SoundClientService.Cue } = {
 	Success = { SoundId = "rbxassetid://15675043410", Volume = 0.45 },
 	Error = { SoundId = "rbxassetid://15675075163", Volume = 0.4 },
 	Info = { SoundId = "rbxassetid://15675085146", Volume = 0.3 },
+	Announcement = { SoundId = "rbxassetid://15675085146", Volume = 0.3 },
 	Mutation = { SoundId = "rbxassetid://15675043410", Volume = 0.5, PlaybackSpeed = 1.15 },
 	-- Inventory.
 	PickUp = { SoundId = "rbxassetid://15675059323", Volume = 0.4, PlaybackSpeed = 1.35 },

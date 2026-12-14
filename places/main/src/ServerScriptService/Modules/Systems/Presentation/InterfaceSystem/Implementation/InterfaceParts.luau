@@ -11,7 +11,9 @@ const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
 
 const TitlesLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Titles")
 
+const changed = Vide.changed
 const create = Vide.create
+const source = Vide.source
 
 type Node = InterfaceLayout.Node
 
@@ -79,9 +81,18 @@ end
 	any length. It never grows past the design's size.
 ]]
 function Module.fitText(design: Node): { [any]: any }
+	const textSize = design.Properties.TextSize :: number
+	const height = (design.Properties.Size :: UDim2).Y.Offset
+	-- A UIScale grows text but not this limit, which is in real pixels.
+	const limit = source(textSize)
 	return {
 		TextScaled = true,
-		create("UITextSizeConstraint")({ MaxTextSize = design.Properties.TextSize }),
+		changed("AbsoluteSize", function(size: Vector2)
+			if height > 0 and size.Y > 0 then
+				limit(textSize * size.Y / height)
+			end
+		end),
+		create("UITextSizeConstraint")({ MaxTextSize = limit }),
 	}
 end
 

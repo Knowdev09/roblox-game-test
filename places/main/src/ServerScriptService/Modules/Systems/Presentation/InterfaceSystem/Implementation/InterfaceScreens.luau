@@ -17,9 +17,11 @@ const InterfaceClientService = require("../SystemPackage/InterfaceClientService"
 const InterfaceFormat = require("../SystemPackage/InterfaceFormat")
 const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
 const InterfaceScreen = require("../SystemPackage/InterfaceScreen")
+const InterfaceParts = require("./InterfaceParts")
 const LoadingScreen = require("./LoadingScreen")
 const ManagerReveal = require("./ManagerReveal")
 
+const AdminLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Admin")
 const BackpackLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Backpack")
 const BoostsLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Boosts")
 const ConfirmLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Confirm")
@@ -434,6 +436,27 @@ function Module.thanks(): Instance
 	})
 end
 
+-- The admin panel's preview of an announcement, as a toast: real ones look the
+-- same. It is wider than the other toasts and holds 200 characters.
+local function announcementToast(): Node
+	const preview =
+		InterfaceLayout.find(AdminLayout :: any, "Admin/Window/AnnouncePage/Preview") :: Node
+	const background = table.clone(preview)
+	background.Name = "Background"
+	background.Children = {}
+	for _, child in preview.Children do
+		const part = table.clone(child)
+		part.Name = if child.Name == "Label" then "Message" else child.Name
+		table.insert(background.Children, part)
+	end
+	return {
+		ClassName = "Frame",
+		Name = "Announcement",
+		Properties = { BackgroundTransparency = 1, Size = preview.Properties.Size },
+		Children = { background },
+	}
+end
+
 --[[
 	The toasts for InterfaceClientService:Notify.
 ]]
@@ -444,6 +467,7 @@ function Module.notifications(): Instance
 	for _, kind in { "Success", "Error", "Mutation", "Info" } do
 		templates[kind] = InterfaceLayout.find(layout, `Toasts/{kind}`) :: Node
 	end
+	templates.Announcement = announcementToast()
 
 	const toasts = values(function()
 		return InterfaceClientService:GetNotifications()
@@ -461,7 +485,12 @@ function Module.notifications(): Instance
 			return math.clamp(1 - shown(), 0, 1)
 		end
 
-		return InterfaceLayout.render(templates[notification.Kind], {
+		const template = templates[notification.Kind]
+		const message =
+			InterfaceParts.fitText(InterfaceParts.nodeAt(template, "Background/Message"))
+		message.Text = notification.Text
+		message.TextTransparency = hidden
+		return InterfaceLayout.render(template, {
 			[""] = { LayoutOrder = notification.Id },
 			Background = {
 				-- Centered, so the pop grows from the middle.
@@ -477,7 +506,7 @@ function Module.notifications(): Instance
 				}),
 			},
 			["Background/Icon"] = { ImageTransparency = hidden },
-			["Background/Message"] = { Text = notification.Text, TextTransparency = hidden },
+			["Background/Message"] = message,
 			["Background/Message/UIStroke"] = { Transparency = hidden },
 		})
 	end)
@@ -534,11 +563,23 @@ function Module.window(name: string, bindings: InterfaceLayout.Bindings?): Insta
 end
 
 --[[
-	Every image the HUD, the windows and the popups draw, once each, with the
-	Index's brainrot sheets.
+	The admin panel. Not in WINDOWS, because only admins get it.
 ]]
-function Module.images(): { string }
-	const images = BrainrotCatalog.sheetImages()
+function Module.admin(layout: Node, bindings: InterfaceLayout.Bindings): Instance
+	return InterfaceLayout.window({
+		Layout = layout,
+		IsOpen = InterfaceClientService:IsWindowOpen("Admin"),
+		Close = closeWindow,
+		DisplayOrder = WINDOW_DISPLAY_ORDER,
+		Bindings = bindings,
+	})
+end
+
+--[[
+	Every image the layouts draw, once each.
+]]
+function Module.imagesOf(layouts: { Node }): { string }
+	const images = {}
 	local function collect(node: Node)
 		const image = node.Properties.Image
 		if image and image ~= "" and not table.find(images, image) then
@@ -548,21 +589,35 @@ function Module.images(): { string }
 			collect(child)
 		end
 	end
-	for _, layout in
-		{
-			HudLayout,
-			BackpackLayout,
-			BoostsLayout,
-			ConfirmLayout,
-			ThankYouLayout,
-			NotificationsLayout,
-			ManagerRevealLayout,
-		} :: { any }
-	do
+	for _, layout in layouts do
 		collect(layout)
 	end
+	return images
+end
+
+--[[
+	Every image the HUD, the windows and the popups draw, once each, with the
+	Index's brainrot sheets.
+]]
+function Module.images(): { string }
+	const layouts: { any } = {
+		HudLayout,
+		BackpackLayout,
+		BoostsLayout,
+		ConfirmLayout,
+		ThankYouLayout,
+		NotificationsLayout,
+		ManagerRevealLayout,
+		announcementToast(),
+	}
 	for _, layout in WINDOWS do
-		collect(layout)
+		table.insert(layouts, layout)
+	end
+	const images = BrainrotCatalog.sheetImages()
+	for _, image in Module.imagesOf(layouts) do
+		if not table.find(images, image) then
+			table.insert(images, image)
+		end
 	end
 	return images
 end

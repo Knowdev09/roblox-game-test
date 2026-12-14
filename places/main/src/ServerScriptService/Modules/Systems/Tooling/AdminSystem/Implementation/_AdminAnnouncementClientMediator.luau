@@ -12,7 +12,7 @@ local Module = {}
 	Server message: show an admin's announcement, already filtered.
 ]]
 function Module:ReceiveAnnouncement(text: string, seconds: number)
-	InterfaceClientService:Notify("Info", text, seconds)
+	InterfaceClientService:Notify("Announcement", text, seconds)
 end
 
 function Module:Start()

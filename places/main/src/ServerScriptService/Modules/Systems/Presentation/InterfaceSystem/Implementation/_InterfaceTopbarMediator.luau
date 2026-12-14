@@ -3,6 +3,9 @@
 const Signal = require("@game/ReplicatedStorage/Packages/Signal")
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
+const AdminClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Tooling/AdminSystem/SystemPackage/AdminClientService"
+)
 const TitleClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Social/TitleSystem/SystemPackage/TitleClientService"
 )
@@ -12,6 +15,8 @@ const TopbarClientService = require(
 
 const InterfaceClientService = require("../SystemPackage/InterfaceClientService")
 const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
+const AdminWindow = require("./AdminWindow")
+const InterfaceScreens = require("./InterfaceScreens")
 const InterfaceWindowBindings = require("./InterfaceWindowBindings")
 
 const DailyRewardsLayout =
@@ -95,33 +100,57 @@ local function showBadge(icon: any, hasNews: () -> boolean)
 	end)
 end
 
+local function addIcon(order: number, window: TopbarWindow)
+	const iconNode = InterfaceLayout.find(window.Layout, `{window.Name}/Window/Icon`)
+	assert(iconNode, "A topbar window's design needs a header icon")
+	const properties = iconNode.Properties
+
+	const icon = TopbarClientService:CreateIcon(window.Name)
+	icon:setImage(properties.Image)
+	icon:setCaption(window.Caption)
+	icon:setOrder(order)
+	-- The icon's image is one cell of the window's texture atlas.
+	icon:modifyTheme({
+		{ "IconImage", "ImageRectOffset", properties.ImageRectOffset or Vector2.zero },
+		{ "IconImage", "ImageRectSize", properties.ImageRectSize },
+	})
+	icon:oneClick()
+	icon.selected:Connect(function()
+		InterfaceClientService:ToggleWindow(window.Name)
+	end)
+	const hasNews = window.HasNews
+	if hasNews then
+		-- The icon lasts the whole session, so the scope is never destroyed.
+		Vide.root(function()
+			showBadge(icon, hasNews)
+		end)
+	end
+end
+
+-- Builds the admin panel and its icon, for admins only. Hiding them protects
+-- nothing: the server checks every request itself.
+local function addAdminPanelAsync()
+	const limits: AdminWindow.Limits? = AdminClientService:ViewAsync("Access", {})
+	if not limits then
+		return
+	end
+	InterfaceClientService:MountScreen(function()
+		return InterfaceScreens.admin(AdminWindow.Layout, AdminWindow.bindings(limits))
+	end)
+	InterfaceClientService:MountScreen(function()
+		return InterfaceScreens.imageWarmup(InterfaceScreens.imagesOf({ AdminWindow.Layout }))
+	end)
+	addIcon(
+		#TOPBAR_WINDOWS + 1,
+		{ Name = "Admin", Caption = "Admin Panel", Layout = AdminWindow.Layout }
+	)
+end
+
 function Module:Start()
 	for order, window in TOPBAR_WINDOWS do
-		const iconNode = InterfaceLayout.find(window.Layout, `{window.Name}/Window/Icon`)
-		assert(iconNode, "A topbar window's design needs a header icon")
-		const properties = iconNode.Properties
-
-		const icon = TopbarClientService:CreateIcon(window.Name)
-		icon:setImage(properties.Image)
-		icon:setCaption(window.Caption)
-		icon:setOrder(order)
-		-- The icon's image is one cell of the window's texture atlas.
-		icon:modifyTheme({
-			{ "IconImage", "ImageRectOffset", properties.ImageRectOffset or Vector2.zero },
-			{ "IconImage", "ImageRectSize", properties.ImageRectSize },
-		})
-		icon:oneClick()
-		icon.selected:Connect(function()
-			InterfaceClientService:ToggleWindow(window.Name)
-		end)
-		const hasNews = window.HasNews
-		if hasNews then
-			-- The icon lasts the whole session, so the scope is never destroyed.
-			Vide.root(function()
-				showBadge(icon, hasNews)
-			end)
-		end
+		addIcon(order, window)
 	end
+	task.spawn(addAdminPanelAsync)
 
 	const isTitlesOpen = InterfaceClientService:IsWindowOpen("Titles")
 	Vide.root(function()

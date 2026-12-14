@@ -18,7 +18,7 @@ const GAME_UI_NAME = "GameUI"
 -- How long a toast plays its exit animation before it goes.
 const NOTIFICATION_EXIT_SECONDS = 0.25
 
-export type NotificationKind = "Success" | "Error" | "Mutation" | "Info"
+export type NotificationKind = "Success" | "Error" | "Mutation" | "Info" | "Announcement"
 
 export type Notification = {
 	Id: number,
