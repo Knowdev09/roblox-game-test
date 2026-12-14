@@ -15,6 +15,12 @@ const BrainrotSheets = require("./BrainrotSheets")
 export type Mutation = "Normal" | "Gold" | "Diamond"
 export type Rarity = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary" | "Mythic"
 export type Brainrot = { Name: string, Rarity: Rarity }
+export type Entry = { Name: string, Rarity: Rarity, Mutation: Mutation }
+
+-- Undecided: cash a customer pays for each brainrot without a mutation, by
+-- name. A brainrot missing here shows "$--". See the vault's Config To Ask.
+const BASE_WORTH: { [string]: number? } = {}
+const MUTATION_WORTH: { [string]: number } = { Normal = 1, Gold = 2, Diamond = 3 }
 
 local Module = {}
 
@@ -81,15 +87,35 @@ function Module.entryKey(mutation: Mutation, name: string): string
 	return `{mutation}/{name}`
 end
 
-const entryKeys: { [string]: boolean } = {}
+const entries: { [string]: Entry? } = {}
 for _, mutation in Module.Mutations do
 	for _, brainrot in Module.Brainrots do
-		entryKeys[Module.entryKey(mutation :: Mutation, brainrot.Name)] = true
+		entries[Module.entryKey(mutation :: Mutation, brainrot.Name)] = table.freeze({
+			Name = brainrot.Name,
+			Rarity = brainrot.Rarity,
+			Mutation = mutation :: Mutation,
+		})
 	end
 end
 
 function Module.hasEntry(entryKey: string): boolean
-	return entryKeys[entryKey] == true
+	return entries[entryKey] ~= nil
+end
+
+--[[
+	The brainrot and mutation behind an entry key, or nil for an unknown key.
+]]
+function Module.getEntry(entryKey: string): Entry?
+	return entries[entryKey]
+end
+
+--[[
+	The cash an entry sells for before any boosts, or nil while undecided.
+]]
+function Module.worth(entryKey: string): number?
+	const entry = entries[entryKey]
+	const base = if entry then BASE_WORTH[entry.Name] else nil
+	return if entry and base then base * MUTATION_WORTH[entry.Mutation] else nil
 end
 
 --[[

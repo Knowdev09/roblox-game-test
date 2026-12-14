@@ -33,8 +33,8 @@ function Module:Start()
 				BackgroundColor3 = Color3.fromRGB(150, 60, 200),
 				FontFace = Font.fromName("Montserrat", Enum.FontWeight.Bold),
 				Position = UDim2.new(0, 12, 1, -12),
-				Size = UDim2.fromOffset(170, 36),
-				Text = "TEST: Unlock / reset all",
+				Size = UDim2.fromOffset(140, 36),
+				Text = "TEST: Fill Index",
 				TextColor3 = Color3.new(1, 1, 1),
 				TextSize = 13,
 				Activated = function()

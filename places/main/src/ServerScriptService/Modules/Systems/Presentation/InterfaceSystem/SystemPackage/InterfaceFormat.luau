@@ -30,6 +30,13 @@ function Module.formatCash(amount: number): string
 end
 
 --[[
+	What something sells for, or "$--" while that is undecided.
+]]
+function Module.formatWorth(worth: number?): string
+	return if worth then Module.formatCash(worth) else "$--"
+end
+
+--[[
 	Income per second, such as "+$120/s".
 ]]
 function Module.formatIncome(amountPerSecond: number): string

@@ -16,6 +16,11 @@ const CUES: { [string]: SoundClientService.Cue } = {
 	Error = { SoundId = "rbxassetid://15675075163", Volume = 0.4 },
 	Info = { SoundId = "rbxassetid://15675085146", Volume = 0.3 },
 	Mutation = { SoundId = "rbxassetid://15675043410", Volume = 0.5, PlaybackSpeed = 1.15 },
+	-- Inventory.
+	PickUp = { SoundId = "rbxassetid://15675059323", Volume = 0.4, PlaybackSpeed = 1.35 },
+	Drop = { SoundId = "rbxassetid://15675055424", Volume = 0.4, PlaybackSpeed = 1.2 },
+	Hold = { SoundId = "rbxassetid://15675028888", Volume = 0.35, PlaybackSpeed = 1.3 },
+	PutAway = { SoundId = "rbxassetid://15675012262", Volume = 0.3, PlaybackSpeed = 1.2 },
 	-- Game events.
 	Cash = { SoundId = "rbxassetid://127645268874265", Volume = 0.35 },
 	Purchase = { SoundId = "rbxassetid://9113728049", Volume = 0.5 },

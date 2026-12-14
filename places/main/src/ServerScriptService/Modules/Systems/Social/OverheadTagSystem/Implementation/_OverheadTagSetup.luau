@@ -16,10 +16,15 @@ const InterfaceScreen = require(
 const MarketplaceSharedService = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/MarketplaceSystem/SystemPackage/MarketplaceSharedService"
 )
+const InventorySharedService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/InventorySystem/SystemPackage/InventorySharedService"
+)
 const TitleSharedService = require(
 	"@game/ServerScriptService/Modules/Systems/Social/TitleSystem/SystemPackage/TitleSharedService"
 )
 
+const BrainrotLabelLayout =
+	require("@game/ServerScriptService/Modules/InterfaceLayouts/World/BrainrotLabel")
 const OverheadTagLayout =
 	require("@game/ServerScriptService/Modules/InterfaceLayouts/World/OverheadTag")
 
@@ -43,6 +48,11 @@ const VIP_NAME_COLOR = Color3.fromRGB(255, 200, 40)
 const HEADSHOT_BACKGROUND = Color3.fromRGB(45, 50, 62)
 -- Studs from the middle of the head to the bottom of the tag.
 const HEAD_OFFSET = 1.1
+-- The label of a held item goes between it and the tag, so the tag moves up by
+-- the label's height. SizeOffset counts in heights of the tag.
+const LABEL_GAP = 8
+const LABEL_HEIGHT = (((BrainrotLabelLayout :: any).Properties.Size :: UDim2).Y.Offset + LABEL_GAP)
+	/ TAG_SIZE.Y
 
 local Module = {}
 
@@ -59,6 +69,7 @@ local function buildTag(player: Player, head: () -> BasePart?): BillboardGui
 	const titleNode = InterfaceLayout.find(design, "Title") :: Node
 	const nameNode = InterfaceLayout.find(design, "PlayerName") :: Node
 	const title = attributeOf(player, TitleSharedService.EQUIPPED_ATTRIBUTE)
+	const heldTop = attributeOf(player, InventorySharedService.HeldTopAttribute)
 	const isVip = attributeOf(player, MarketplaceSharedService.PASS_ATTRIBUTE_PREFIX .. "VIP")
 
 	-- A label as wide as its text, so the whole tag stays centered.
@@ -81,8 +92,12 @@ local function buildTag(player: Player, head: () -> BasePart?): BillboardGui
 		end,
 		-- The tag's bottom edge, not its middle, sits above the head, so it
 		-- never covers the face from far away.
-		SizeOffset = Vector2.new(0, 0.5),
-		StudsOffset = Vector3.new(0, HEAD_OFFSET, 0),
+		SizeOffset = function()
+			return Vector2.new(0, if heldTop() then 0.5 + LABEL_HEIGHT else 0.5)
+		end,
+		StudsOffsetWorldSpace = function()
+			return Vector3.new(0, math.max(heldTop() or 0, HEAD_OFFSET), 0)
+		end,
 
 		create("Frame")({
 			Name = "Tag",

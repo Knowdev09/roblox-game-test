@@ -69,6 +69,16 @@ local Module = {
 		Discovered = {} :: { [string]: boolean },
 		Claimed = {} :: { [string]: boolean },
 	},
+
+	-- InventorySystem: items by key (a brainrot and mutation), and what the
+	-- player arranged. The tool in their hand is not saved.
+	Inventory = {
+		-- ObtainedAt is when (os.time) the player got the first of the stack.
+		Stacks = {} :: { [string]: { Count: number, ObtainedAt: number } },
+		-- The item key in each slot, "" for an empty one.
+		Hotbar = { "", "", "", "", "", "" },
+		Favorites = {} :: { [string]: boolean },
+	},
 }
 
 export type Data = typeof(Module)
