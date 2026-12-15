@@ -33,6 +33,9 @@ const OfflineEarningsClientService = require(
 const IndexClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Progression/IndexSystem/SystemPackage/IndexClientService"
 )
+const LevelSharedService = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/LevelSystem/SystemPackage/LevelSharedService"
+)
 const RebirthClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Progression/RebirthSystem/SystemPackage/RebirthClientService"
 )
@@ -121,6 +124,7 @@ const MIRRORED_FIELDS = {
 	"BestIncome",
 	"Factory",
 	"LastSpin",
+	"Level",
 }
 const SETTING_KEYS = { "Music", "SoundEffects", "LowGraphics", "HideOtherPlots", "Notifications" }
 -- Roblox fonts draw this private-use character as the Robux symbol.
@@ -568,6 +572,12 @@ local function rebirth(layout: Node): Bindings
 	local function hasBrainrots(): boolean
 		return brainrots() >= brainrotCount
 	end
+	local function neededLevel(): number
+		return LevelSharedService.getRebirthLevel(rebirths(), LevelSharedService:GetSettings())
+	end
+	local function isLevelShort(): boolean
+		return (field("Level") or 1) < neededLevel()
+	end
 	local function luckPercent(count: number): number
 		return math.round(count * RebirthConfig.LuckPerRebirth * 100)
 	end
@@ -605,7 +615,8 @@ local function rebirth(layout: Node): Bindings
 		},
 		["Rebirth/Window/Subtitle"] = {
 			Text = function()
-				return `Rebirth {rebirths()}  >  {rebirths() + 1}`
+				const text = `Rebirth {rebirths()}  >  {rebirths() + 1}`
+				return if isLevelShort() then `{text}  (needs Lv {neededLevel()})` else text
 			end,
 		},
 		[`{path}/Text`] = {
@@ -649,6 +660,8 @@ local function rebirth(layout: Node): Bindings
 						if RebirthClientService:RebirthAsync() then
 							InterfaceClientService:CloseWindow()
 							Module.RebirthPlay({ From = before, To = before + 1 })
+						elseif isLevelShort() then
+							notify("Error", `Reach level {neededLevel()} to rebirth`)
 						else
 							notify("Error", "You can't rebirth yet")
 						end
@@ -1619,6 +1632,8 @@ function Module.forWindow(name: string, layout: Node): Bindings?
 			return field("Factory")
 		end, function()
 			return field("Coins") or 0
+		end, function()
+			return field("Level") or 1
 		end)
 	elseif name == "Shop" then
 		return shop(layout)

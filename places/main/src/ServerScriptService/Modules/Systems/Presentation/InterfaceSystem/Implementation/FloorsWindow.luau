@@ -14,6 +14,9 @@ const FactoryClientService = require(
 const FactorySharedService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/FactorySystem/SystemPackage/FactorySharedService"
 )
+const LevelSharedService = require(
+	"@game/ServerScriptService/Modules/Systems/Progression/LevelSystem/SystemPackage/LevelSharedService"
+)
 
 const FloorsLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Floors")
 const TitlesLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Titles")
@@ -87,13 +90,17 @@ local function openRow(floor: number): Instance
 	return InterfaceLayout.render(rowNode("Floor1"), bindings)
 end
 
-local function nextRow(floor: number, coins: () -> number): Instance
+local function nextRow(floor: number, coins: () -> number, level: () -> number): Instance
 	const node = rowNode("Floor3")
 	const price = FactorySharedService.getFloorPrice(floor) or 0
+	const neededLevel = LevelSharedService.getFloorLevel(floor - FactorySharedService.FirstFloor)
+	local function isLevelShort(): boolean
+		return level() < neededLevel
+	end
 	const button = InterfaceParts.grayWhen(
 		InterfaceParts.nodeAt(node, "Background/Go/Button").Properties,
 		function()
-			return coins() < price
+			return isLevelShort() or coins() < price
 		end
 	)
 	button.Activated = function()
@@ -104,7 +111,13 @@ local function nextRow(floor: number, coins: () -> number): Instance
 		["Background/Name"] = { Text = `Floor {floor}` },
 		["Background/Brainrot"] = { Text = FactorySharedService.getBrainrot(floor) },
 		["Background/Go/Button"] = button,
-		["Background/Go/Button/Label"] = { Text = InterfaceFormat.formatCash(price) },
+		["Background/Go/Button/Label"] = {
+			Text = function()
+				return if isLevelShort()
+					then `Lv {neededLevel}`
+					else InterfaceFormat.formatCash(price)
+			end,
+		},
 	})
 end
 
@@ -155,7 +168,7 @@ end
 	What the window's parts show and do. factory() is the player's saved
 	factory, nil until loaded. Render it without the list's sample rows.
 ]]
-function Module.bindings(factory: () -> Saved?, coins: () -> number): Bindings
+function Module.bindings(factory: () -> Saved?, coins: () -> number, level: () -> number): Bindings
 	-- "3/Next": a row is built again only when its floor opens or becomes next.
 	const rows = derive(function(): { string }
 		const saved = factory()
@@ -177,7 +190,7 @@ function Module.bindings(factory: () -> Saved?, coins: () -> number): Bindings
 				if kind == "Open" then
 					return openRow(number)
 				elseif kind == "Next" then
-					return nextRow(number, coins)
+					return nextRow(number, coins, level)
 				end
 				return lockedRow(number)
 			end),

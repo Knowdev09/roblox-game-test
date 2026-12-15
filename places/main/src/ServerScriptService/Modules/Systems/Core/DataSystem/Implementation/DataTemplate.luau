@@ -118,6 +118,11 @@ local Module = {
 
 	-- MachineSystem: when (os.time) the last free spin was.
 	LastSpin = 0,
+
+	-- LevelSystem: the player's level and the experience earned toward the
+	-- next one. A rebirth keeps both.
+	Level = 1,
+	Experience = 0,
 }
 
 export type Data = typeof(Module)

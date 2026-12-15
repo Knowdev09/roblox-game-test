@@ -65,6 +65,10 @@ export type Props = {
 	PlaySound: (sound: Sound) -> (),
 	-- Calls back with an item's key when the player gets more of it.
 	OnAdded: (callback: (key: string) -> ()) -> () -> (),
+	-- Drawn under the hotbar, in its design pixels, with its top FooterHeight
+	-- above the hotbar's usual bottom edge, which moves up to make room.
+	Footer: ((position: UDim2, anchorPoint: Vector2) -> Instance)?,
+	FooterHeight: number?,
 }
 
 -- Above the HUD, below the windows.
@@ -97,6 +101,8 @@ const MUTATION_CELLS: { [string]: Vector2? } = {
 
 -- Short screens (phones) get a smaller margin, so the window can be larger.
 const SHORT_BOTTOM_MARGIN = 8
+-- Design pixels between the hotbar and its footer.
+const FOOTER_GAP = 6
 const TOP_GAP = 4
 const REFERENCE_HEIGHT = 1080
 const MINIMUM_SCALE = 0.55
@@ -182,6 +188,9 @@ local function withClip(node: Node): Node
 	}
 end
 
+-- Design pixels the footer takes under the hotbar, set by build.
+local footerHeight = 0
+
 local function nodeAt(path: string): Node
 	return InterfaceLayout.find(BackpackLayout :: any, path) :: Node
 end
@@ -210,7 +219,7 @@ end
 function Module.scale(): number
 	const size = InterfaceScreen.viewport()
 	const isShort = InterfaceScreen.isShort()
-	const margin = if isShort then SHORT_BOTTOM_MARGIN else BOTTOM_MARGIN
+	const margin = (if isShort then SHORT_BOTTOM_MARGIN else BOTTOM_MARGIN) + footerHeight
 	const height = margin + SLOT_HEIGHT + WINDOW_GAP + WINDOW_SIZE.Y
 	const topbarHeight = if isShort then 0 else InterfaceScreen.topbarHeight()
 	return math.min(
@@ -223,7 +232,7 @@ end
 -- A hotbar's distance from the bottom edge, in real pixels.
 local function bottomMargin(): number
 	const margin = if InterfaceScreen.isShort() then SHORT_BOTTOM_MARGIN else BOTTOM_MARGIN
-	return margin * Module.scale()
+	return (margin + footerHeight) * Module.scale()
 end
 
 -- The distance from the bottom edge to the window, which sits on the hotbar.
@@ -321,6 +330,7 @@ end
 	Builds the whole inventory UI. Call it inside a vide scope.
 ]]
 function Module.build(props: Props): Instance
+	footerHeight = if props.Footer then (props.FooterHeight or 0) + FOOTER_GAP else 0
 	const isReducedMotion = source(GuiService.ReducedMotionEnabled)
 	cleanup(GuiService:GetPropertyChangedSignal("ReducedMotionEnabled"):Connect(function()
 		isReducedMotion(GuiService.ReducedMotionEnabled)
@@ -645,6 +655,9 @@ function Module.build(props: Props): Instance
 			Position = function()
 				return UDim2.new(0.5, 0, 1, -bottomMargin())
 			end,
+			if props.Footer
+				then props.Footer(UDim2.new(0.5, 0, 1, FOOTER_GAP), Vector2.new(0.5, 0))
+				else nil,
 		},
 		UIScale = { Scale = Module.scale },
 		["Bag/Button"] = { Activated = props.Toggle },

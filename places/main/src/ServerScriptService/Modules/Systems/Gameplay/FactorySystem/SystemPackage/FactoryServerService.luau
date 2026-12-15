@@ -78,6 +78,8 @@ type Factory = {
 	Who works on a floor: a manager's entry key, or nil.
 ]]
 export type ManagerProvider = (player: Player, floor: number) -> string?
+-- What stops the player buying this floor, as text they can read, or nil.
+export type FloorRequirement = (player: Player, floor: number) -> string?
 
 local Module = setmetatable({}, FactorySharedService)
 
@@ -96,9 +98,19 @@ local stateRoot: Folder? = nil
 local getManager: ManagerProvider = function(_player, _floor)
 	return nil
 end
+local checkFloor: FloorRequirement = function(_player, _floor)
+	return nil
+end
 
 function Module:SetManagerProvider(provider: ManagerProvider)
 	getManager = provider
+end
+
+--[[
+	Sets what a floor needs before it can be bought, on top of its price.
+]]
+function Module:SetFloorRequirement(requirement: FloorRequirement)
+	checkFloor = requirement
 end
 
 -- any: in this module the analyzer reads the fields' setters as taking nothing.
@@ -336,8 +348,11 @@ local function buyFloor(factory: Factory)
 	end
 	const floor = saved.Floors() + 1
 	const price = Module.getFloorPrice(floor)
+	const problem = if price then checkFloor(player, floor) else nil
 	if not price then
 		notify(player, "Info", "Every floor is open")
+	elseif problem then
+		notify(player, "Error", problem)
 	elseif pay(player, price) then
 		saved.Floors(floor)
 		addFloor(factory, floor)
