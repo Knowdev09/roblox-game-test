@@ -174,6 +174,29 @@ describe("FactorySimulation", function()
 		expect(simulation:CanShip(FLOOR, now)).toBe(false)
 	end)
 
+	it("keeps a display slot for the player while staffed floors fill the rest", function()
+		slots = 2
+		-- Five staffed floors make more than two slots can show.
+		for floor = FLOOR, FLOOR + 4 do
+			if floor ~= FLOOR then
+				simulation:AddFloor(floor)
+			end
+			for _, button in STAFF do
+				simulation:Hire(floor, button)
+			end
+			simulation:Hire(floor, "Carrier")
+		end
+		run(60)
+
+		expect(simulation:CanShip(FLOOR, now)).toBe(true)
+	end)
+
+	it("lets a low floor ship while a high floor's brainrot is still on its way down", function()
+		simulation:Ship(FLOOR + 8, KEY, now)
+
+		expect(simulation:CanShip(FLOOR, now)).toBe(true)
+	end)
+
 	it("spaces brainrots on the main belt and stops shipping when it backs up", function()
 		const first = simulation:Ship(FLOOR, KEY, now)
 		const second = simulation:Ship(FLOOR, KEY, now)

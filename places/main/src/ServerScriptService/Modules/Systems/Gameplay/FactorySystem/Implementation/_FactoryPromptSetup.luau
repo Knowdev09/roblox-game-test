@@ -101,7 +101,13 @@ local function nameOf(key: string): string
 end
 
 -- The prompts of the production floor the player is on.
-local function checkFloor(config: Instance?, floor: number, pivot: CFrame, carried: string?)
+local function checkFloor(
+	config: Instance?,
+	floor: number,
+	pivot: CFrame,
+	carried: string?,
+	isHolding: boolean
+)
 	local function at(spot: Vector3): Vector3
 		return pivot * (spot + FactoryLayout.floorOffset(floor) + Vector3.yAxis * PROMPT_HEIGHT)
 	end
@@ -148,13 +154,14 @@ local function checkFloor(config: Instance?, floor: number, pivot: CFrame, carri
 		"Assembly Table",
 		act("TakeFinished")
 	)
+	-- A brainrot from the backpack goes back on the belt too.
 	setWhen(
 		"Belt",
-		isCarryingBrainrot,
+		isCarryingBrainrot or (carried == nil and isHolding),
 		FactoryLayout.BeltStart,
 		"Put On Conveyor",
 		"Conveyor",
-		act("Ship")
+		act(if isCarryingBrainrot then "Ship" else "PutOnBelt")
 	)
 	setWhen("Manager", carried == nil, FactoryLayout.Manager, "Manage", "Floor Manager", function()
 		FactoryClientService.ManagerRequested:Fire(floor)
@@ -274,8 +281,8 @@ local function check(root: Folder)
 	end
 	const pivot = plot:GetPivot()
 	const floor = FactoryLayout.floorAt(pivot:PointToObjectSpace(rootPart.Position).Y)
-	checkFloor(state:FindFirstChild(`Floor{floor}`), floor, pivot, carried)
 	const isHolding = player:GetAttribute(InventorySharedService.HeldAttribute) ~= nil
+	checkFloor(state:FindFirstChild(`Floor{floor}`), floor, pivot, carried, isHolding)
 	checkMachines(state:GetAttribute("Built") == true, pivot, isHolding)
 	setPrompt(
 		"Display",

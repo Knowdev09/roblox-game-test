@@ -458,7 +458,7 @@ local function createFactory(player: Player, plotId: number, plot: Model): Facto
 			end
 		end,
 		Sold = function(item)
-			const price = salePrice(player, item.Key, item.Floor)
+			const price = salePrice(player, item.Key, if item.IsPlaced then nil else item.Floor)
 			Module.Sold:Fire(player, CashServerService:AddEarnings(player, price))
 		end,
 	})
@@ -810,6 +810,26 @@ actions.Ship = function(factory, place, floor)
 	end
 	putDown(factory)
 	factory.Simulation:Ship(floor, carried.Key, now)
+	return nil
+end
+
+-- Puts the brainrot from the player's backpack in their hand back on the
+-- floor's belt. It sells for its own worth, without the floor's bonus.
+actions.PutOnBelt = function(factory, place, floor)
+	const key = InventoryServerService:GetHeld(factory.Player)
+	const now = workspace:GetServerTimeNow()
+	if not factory.FloorModels[floor] or not isNear(place, FactoryLayout.BeltStart) then
+		return TOO_FAR
+	elseif factory.Carry then
+		return HANDS_FULL
+	elseif not key then
+		return "Hold a brainrot first"
+	elseif not factory.Simulation:CanShip(floor, now) then
+		return "The conveyor is full"
+	elseif not InventoryServerService:Remove(factory.Player, key) then
+		return "Hold a brainrot first"
+	end
+	factory.Simulation:Ship(floor, key, now).IsPlaced = true
 	return nil
 end
 

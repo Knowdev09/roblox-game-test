@@ -14,6 +14,9 @@ const FactorySharedService = require("./FactorySharedService")
 -- them, while one would wait longer than this for the main belt or find the
 -- display full: brainrots waiting on a belt pile up in one spot.
 const MAX_MAIN_WAIT = 0.5
+-- Carriers leave this many display slots for the player's own brainrots,
+-- or a busy factory would never let the player put one back.
+const PLAYER_SLOTS = 1
 -- Shipping over this many seconds sets how fast customers come.
 const SHIP_RATE_WINDOW = 30
 
@@ -44,6 +47,8 @@ export type Item = {
 	Key: string,
 	-- The floor that made it, or nil for one the player put on display.
 	Floor: number?,
+	-- The player put it on a belt from their backpack.
+	IsPlaced: boolean?,
 	Speed: number,
 	StartedAt: number,
 	MainAt: number,
@@ -77,7 +82,8 @@ export type Simulation = typeof(setmetatable(
 		Items: { [number]: Item },
 		_Environment: Environment,
 		_NextId: number,
-		_MainFreeAt: number,
+		-- When each brainrot booked so far reaches the main belt, in order.
+		_MainBookings: { number },
 		-- When each brainrot of the last SHIP_RATE_WINDOW seconds shipped.
 		_ShippedAt: { number },
 	},
@@ -92,7 +98,7 @@ function Module.new(environment: Environment): Simulation
 		Items = {},
 		_Environment = environment,
 		_NextId = 0,
-		_MainFreeAt = 0,
+		_MainBookings = {},
 		_ShippedAt = {},
 	}, Simulation)
 end
@@ -122,7 +128,8 @@ function Simulation.Hire(self: Simulation, number: number, button: string)
 	self._Environment.FloorChanged(floor)
 end
 
--- How many brainrots are on their way to the display or on it.
+-- How many brainrots are on their way to the display or on it, carriers'
+-- included: each has a slot kept for it.
 local function countWaiting(self: Simulation): number
 	local count = 0
 	for _, item in self.Items do
@@ -130,7 +137,29 @@ local function countWaiting(self: Simulation): number
 			count += 1
 		end
 	end
+	for _, floor in self.Floors do
+		if floor.Carried then
+			count += 1
+		end
+	end
 	return count
+end
+
+-- The first time from reachesMain on that keeps a belt spacing from every
+-- booking, so brainrots from low floors fill gaps between high floors' ones.
+local function mainBeltTime(self: Simulation, reachesMain: number, now: number): number
+	const gap = FactorySharedService.BeltSpacing / self._Environment.GetBeltSpeed()
+	const bookings = self._MainBookings
+	while bookings[1] and bookings[1] < now - gap do
+		table.remove(bookings, 1)
+	end
+	local time = reachesMain
+	for _, booked in bookings do
+		if booked > time - gap and booked < time + gap then
+			time = booked + gap
+		end
+	end
+	return time
 end
 
 --[[
@@ -139,7 +168,7 @@ end
 function Simulation.CanShip(self: Simulation, number: number, now: number): boolean
 	const speed = self._Environment.GetBeltSpeed()
 	const reachesMain = now + FactoryLayout.floorBeltSeconds(number, speed)
-	return self._MainFreeAt - reachesMain < MAX_MAIN_WAIT
+	return mainBeltTime(self, reachesMain, now) - reachesMain < MAX_MAIN_WAIT
 		and countWaiting(self) < self._Environment.GetSlots()
 end
 
@@ -148,8 +177,13 @@ end
 ]]
 function Simulation.Ship(self: Simulation, number: number, key: string, now: number): Item
 	const speed = self._Environment.GetBeltSpeed()
-	const mainAt = math.max(now + FactoryLayout.floorBeltSeconds(number, speed), self._MainFreeAt)
-	self._MainFreeAt = mainAt + FactorySharedService.BeltSpacing / speed
+	const mainAt = mainBeltTime(self, now + FactoryLayout.floorBeltSeconds(number, speed), now)
+	const bookings = self._MainBookings
+	local index = #bookings + 1
+	while index > 1 and bookings[index - 1] > mainAt do
+		index -= 1
+	end
+	table.insert(bookings, index, mainAt)
 	while self._ShippedAt[1] and self._ShippedAt[1] < now - SHIP_RATE_WINDOW do
 		table.remove(self._ShippedAt, 1)
 	end
@@ -335,6 +369,7 @@ local function runFloor(self: Simulation, floor: Floor, now: number)
 		and now >= floor.CarryEnd
 		and #floor.Finished > 0
 		and self:CanShip(floor.Number, now)
+		and countWaiting(self) < self._Environment.GetSlots() - PLAYER_SLOTS
 	then
 		floor.Carried = table.remove(floor.Finished, 1)
 		floor.CarryStart = now
