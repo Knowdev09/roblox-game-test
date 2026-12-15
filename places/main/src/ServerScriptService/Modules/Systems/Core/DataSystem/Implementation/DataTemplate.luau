@@ -5,6 +5,8 @@
 -- rename or remove one live players already have.
 local Module = {
 	Coins = 0,
+	-- Premium currency. No source yet; packs and rewards will grant it.
+	Diamonds = 0,
 	-- Every coin ever earned, for the cash leaderboard. Spending never lowers it.
 	TotalEarned = 0,
 	-- CashSystem: most cash earned per second since the last rebirth.

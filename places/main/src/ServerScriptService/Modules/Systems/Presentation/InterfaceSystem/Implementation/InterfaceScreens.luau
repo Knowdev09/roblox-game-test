@@ -18,14 +18,17 @@ const TutorialClientService = require(
 )
 
 const InterfaceClientService = require("../SystemPackage/InterfaceClientService")
-const InterfaceFormat = require("../SystemPackage/InterfaceFormat")
 const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
 const InterfaceScreen = require("../SystemPackage/InterfaceScreen")
+const HudExtras = require("./HudExtras")
 const InterfaceParts = require("./InterfaceParts")
 const LoadingScreen = require("./LoadingScreen")
 const MachineWindows = require("./MachineWindows")
 const ManagerReveal = require("./ManagerReveal")
 const PlayerList = require("./PlayerList")
+const PlotClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Gameplay/PlotSystem/SystemPackage/PlotClientService"
+)
 const RebirthAnimation = require("./RebirthAnimation")
 
 const BackpackLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Backpack")
@@ -121,10 +124,12 @@ const HUD_BUTTONS: { [string]: { string } } = {
 }
 -- Opened from the top bar instead (see _InterfaceTopbarMediator).
 const HIDDEN_HUD_BUTTONS = { "Right/Titles" }
--- Top center, just under the top bar: the bottom corners belong to the
--- touch thumbstick and jump button.
-const CASH_ANCHOR = Vector2.new(0.5, 0)
-const CASH_GAP = 8
+-- Home sits top center, just under the top bar: the bottom corners belong
+-- to the touch thumbstick and jump button.
+const HOME_GAP = 8
+-- The left buttons in a row, with the currencies under them.
+const LEFT_ROW_GAP = 12
+const CURRENCIES_GAP = 14
 -- The side columns end above this share of the screen height, where the
 -- touch thumbstick and jump button start on short (phone) screens.
 const COLUMN_BOTTOM_SHARE = 0.74
@@ -211,80 +216,109 @@ local function formatTimeLeft(seconds: number): string
 end
 
 --[[
-	The HUD: window buttons and the cash plate, showing cash() and
-	the income() per second. The Index button shows a "!" while
-	hasIndexReward().
+	The HUD: window buttons in a row on the left with the cash, income and
+	diamonds under them, the Home button top center, and Floors on the right.
+	The Index button shows a "!" while hasIndexReward().
 ]]
 function Module.hud(
 	cash: () -> number,
 	income: () -> number,
+	diamonds: () -> number,
 	hasIndexReward: () -> boolean
 ): Instance
+	const leftNode = InterfaceLayout.find(HudLayout :: any, "Left") :: Node
+	const leftX = (leftNode.Properties.Position :: UDim2).X.Offset
+	const buttonSize = (InterfaceLayout.find(HudLayout :: any, "Left/Shop") :: Node).Properties.Size :: UDim2
+	const leftCount = #HUD_BUTTONS.Left
+	const rowWidth = buttonSize.X.Offset * leftCount + LEFT_ROW_GAP * (leftCount - 1)
+	const rowHeight = buttonSize.Y.Offset
+	const groupHeight = rowHeight + CURRENCIES_GAP + HudExtras.CurrenciesSize.Y
+
+	-- Centered, unless that runs under the top bar or into the thumbstick.
+	local function columnCenter(halfHeight: number): number
+		const height = InterfaceScreen.viewport().Y
+		const half = halfHeight * InterfaceScreen.partScale()
+		return math.max(
+			InterfaceScreen.topbarHeight() + half,
+			math.min(height / 2, height * COLUMN_BOTTOM_SHARE - half)
+		)
+	end
+	local function leftTop(): number
+		return columnCenter(groupHeight / 2) - groupHeight / 2 * InterfaceScreen.partScale()
+	end
+
 	const bindings: InterfaceLayout.Bindings = {
 		[""] = {
 			Visible = function()
 				return not InterfaceClientService:IsHudCovered()
 			end,
+			HudExtras.home({
+				Activated = function()
+					PlotClientService:GoHome()
+				end,
+				Position = function()
+					return UDim2.new(0.5, 0, 0, InterfaceScreen.topbarHeight() + HOME_GAP)
+				end,
+			}),
+			HudExtras.currencies({
+				Cash = cash,
+				Income = income,
+				Diamonds = diamonds,
+				OpenCashShop = function()
+					InterfaceClientService:OpenWindow("Shop", "Cash")
+				end,
+				Position = function()
+					const scale = InterfaceScreen.partScale()
+					return UDim2.fromOffset(
+						leftX * scale,
+						leftTop() + (rowHeight + CURRENCIES_GAP) * scale
+					)
+				end,
+			}),
 		},
-		["Cash/Amount"] = {
-			Text = function()
-				return InterfaceFormat.formatCash(cash())
-			end,
-		},
-		["Cash/Income"] = {
-			Text = function()
-				return InterfaceFormat.formatIncome(income())
-			end,
-		},
-		["Cash/Plus/Button"] = {
-			Activated = function()
-				InterfaceClientService:OpenWindow("Shop", "Cash")
-			end,
-		},
+		-- Replaced by the currency stack.
+		Cash = { Visible = false },
 		-- The "!" shows only when a system has something new to point at.
 		["Left/Shop/Button/Badge"] = { Visible = false },
 		["Left/Index/Button/Badge"] = { Visible = hasIndexReward },
 		["Right/Floors/Button/Icon"] = InterfaceParts.image(InterfaceParts.Art.Elevator),
-		Cash = {
-			AnchorPoint = CASH_ANCHOR,
+		Left = {
+			AnchorPoint = Vector2.zero,
+			Size = UDim2.fromOffset(rowWidth, rowHeight),
 			Position = function()
-				return UDim2.new(0.5, 0, 0, InterfaceScreen.topbarHeight() + CASH_GAP)
+				return UDim2.fromOffset(leftX * InterfaceScreen.partScale(), leftTop())
 			end,
 		},
-		-- The columns keep their design height, so fewer buttons stay centered.
-		["Left/UIListLayout"] = { VerticalAlignment = Enum.VerticalAlignment.Center },
+		["Left/UIListLayout"] = {
+			FillDirection = Enum.FillDirection.Horizontal,
+			Padding = UDim.new(0, LEFT_ROW_GAP),
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+		},
+		-- The column keeps its design height, so fewer buttons stay centered.
 		["Right/UIListLayout"] = { VerticalAlignment = Enum.VerticalAlignment.Center },
 	}
 	for _, path in HIDDEN_HUD_BUTTONS do
 		bindings[path] = { Visible = false }
 	end
+
+	const rightNode = InterfaceLayout.find(HudLayout :: any, "Right") :: Node
+	const rightPosition = rightNode.Properties.Position :: UDim2
+	const rightHalfHeight = (rightNode.Properties.Size :: UDim2).Y.Offset / 2
+	bindings.Right = {
+		-- The player list takes the right column's place.
+		Visible = function()
+			return not PlayerList.isShown()
+		end,
+		Position = function()
+			return UDim2.new(
+				rightPosition.X.Scale,
+				rightPosition.X.Offset * InterfaceScreen.partScale(),
+				0,
+				columnCenter(rightHalfHeight)
+			)
+		end,
+	}
 	for column, names in HUD_BUTTONS do
-		const node = InterfaceLayout.find(HudLayout :: any, column) :: Node
-		const designPosition = node.Properties.Position :: UDim2
-		const halfHeight = (node.Properties.Size :: UDim2).Y.Offset / 2
-		bindings[column] = {
-			-- The player list takes the right column's place.
-			Visible = if column == "Right"
-				then function()
-					return not PlayerList.isShown()
-				end
-				else true,
-			-- Centered, unless that runs under the top bar or into the thumbstick.
-			Position = function()
-				const height = InterfaceScreen.viewport().Y
-				const half = halfHeight * InterfaceScreen.partScale()
-				const center = math.max(
-					InterfaceScreen.topbarHeight() + half,
-					math.min(height / 2, height * COLUMN_BOTTOM_SHARE - half)
-				)
-				return UDim2.new(
-					designPosition.X.Scale,
-					designPosition.X.Offset * InterfaceScreen.partScale(),
-					0,
-					center
-				)
-			end,
-		}
 		for _, name in names do
 			bindings[`{column}/{name}/Button`] = {
 				Activated = function()
@@ -714,20 +748,16 @@ function Module.notifications(): Instance
 		return create("TextLabel")(props)
 	end)
 
-	const cashHeight = (
-		(InterfaceLayout.find(HudLayout :: any, "Cash") :: Node).Properties.Size :: UDim2
-	).Y.Offset
-
 	return InterfaceLayout.screen({
 		Layout = InterfaceLayout.withoutItems(layout, "Toasts"),
 		DisplayOrder = NOTIFICATIONS_DISPLAY_ORDER,
 		Bindings = {
 			Toasts = {
-				-- Just under the cash plate, which sits under the top bar.
+				-- Just under the Home button, which sits under the top bar.
 				Position = function()
 					const top = InterfaceScreen.topbarHeight()
-						+ CASH_GAP
-						+ cashHeight * InterfaceScreen.partScale()
+						+ HOME_GAP
+						+ HudExtras.HomeSize.Y * InterfaceScreen.partScale()
 						+ TOAST_GAP
 					return UDim2.new(0.5, 0, 0, top)
 				end,

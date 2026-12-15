@@ -7,9 +7,13 @@
 
 const Players = game:GetService("Players")
 
+const Networker = require("@game/ReplicatedStorage/Packages/Networker")
+
 const PlotSharedService = require("./PlotSharedService")
+const RateLimit = require("@game/ServerScriptService/Modules/Utilities/RateLimit")
 
 const SPAWN_HEIGHT = 4
+const HOME_COOLDOWN = 1
 const EMPTY_SIGN_NAME = "Empty"
 
 local Module = setmetatable({}, PlotSharedService)
@@ -55,6 +59,15 @@ function Module:SendHome(player: Player)
 	end
 end
 
+--[[
+	Client request: the HUD's Home button.
+]]
+function Module:RequestHome(player: Player)
+	if RateLimit.allow(player, "RequestHome", HOME_COOLDOWN) then
+		Module:SendHome(player)
+	end
+end
+
 local function onPlayerAdded(player: Player)
 	local freeId: number? = nil
 	for id in Module:GetPlots() do
@@ -81,6 +94,7 @@ local function onPlayerAdded(player: Player)
 end
 
 function Module:Init()
+	Networker.server.new("Plot", Module :: any, { Module.RequestHome } :: any)
 	for _, plot in Module:GetPlots() do
 		showOwner(plot, nil)
 	end
