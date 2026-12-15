@@ -75,6 +75,9 @@ local playerGui: Instance? = nil
 -- The game's one ScreenGui. Every screen is a layer in it.
 local gameUi: ScreenGui? = nil
 local nextNotificationId = 0
+local areNotificationsEnabled = true
+-- Shown even with notifications turned off in Settings.
+const ALWAYS_SHOWN: { [NotificationKind]: true } = { Error = true, Announcement = true }
 
 local function setOpenWindow(name: string?)
 	if openWindow() ~= name then
@@ -201,6 +204,9 @@ end
 	counts up on that toast instead, and keeps it longer.
 ]]
 function Module:Notify(kind: NotificationKind, text: string, seconds: number?, sender: Sender?)
+	if not areNotificationsEnabled and not ALWAYS_SHOWN[kind] then
+		return
+	end
 	const expiry = os.clock() + (seconds or NOTIFICATION_SECONDS)
 	for _, shown in notifications() do
 		const isSameSender = (shown.Sender and shown.Sender.UserId) == (sender and sender.UserId)
@@ -236,6 +242,14 @@ function Module:Notify(kind: NotificationKind, text: string, seconds: number?, s
 	notificationExpiries[notification.Id] = expiry
 	Module.Notified:Fire(kind)
 	leaveWhenExpired(notification)
+end
+
+--[[
+	Turns off every toast but errors and announcements, for the Settings
+	toggle.
+]]
+function Module:SetNotificationsEnabled(isEnabled: boolean)
+	areNotificationsEnabled = isEnabled
 end
 
 --[[

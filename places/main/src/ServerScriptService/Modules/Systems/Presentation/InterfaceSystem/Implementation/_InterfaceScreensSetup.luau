@@ -5,6 +5,9 @@ const GuiService = game:GetService("GuiService")
 
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
+const BoostClientService = require(
+	"@game/ServerScriptService/Modules/Systems/Economy/BoostSystem/SystemPackage/BoostClientService"
+)
 const DataClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Core/DataSystem/SystemPackage/DataClientService"
 )
@@ -27,12 +30,32 @@ const source = Vide.source
 -- The loading screen stops waiting for images after this long.
 const IMAGES_TIMEOUT_SECONDS = 10
 const INCOME_SECONDS = 1
+-- Admin boosts show in these rows of the boost list.
+const SERVER_BOOST_ROWS: { [string]: string } = {
+	Cash = "Cash",
+	Luck = "Luck",
+	MutationLuck = "Luck",
+}
 
 local Module = {}
 
 const cash = source(0)
 const income = source(0)
 const boosts = source({} :: { [string]: number })
+const serverBoostEnds = source({} :: { [string]: number })
+const now = source(os.time())
+
+-- The player's own boosts and the admin ones, by seconds left.
+local function shownBoosts(): { [string]: number }
+	const shown = table.clone(boosts())
+	for key, endsAt in serverBoostEnds() do
+		const row = SERVER_BOOST_ROWS[key]
+		if row then
+			shown[row] = math.max(shown[row] or 0, endsAt - now())
+		end
+	end
+	return shown
+end
 const isDataLoaded = source(false)
 const isLoadingShown = source(true)
 local areImagesLoaded = false
@@ -42,7 +65,7 @@ function Module:Start()
 		return InterfaceScreens.hud(cash, income, InterfaceWindowBindings.hasIndexReward)
 	end)
 	InterfaceClientService:MountScreen(function()
-		return InterfaceScreens.boosts(boosts)
+		return InterfaceScreens.boosts(shownBoosts)
 	end)
 	InterfaceClientService:MountScreen(InterfaceScreens.playerList)
 	task.spawn(PlayerList.hideRobloxListAsync)
@@ -105,6 +128,8 @@ function Module:Start()
 		while true do
 			const factory = FactoryClientService:GetOwnState()
 			income(if factory then factory:GetAttribute("Income") :: number? or 0 else 0)
+			now(os.time())
+			serverBoostEnds(BoostClientService:GetServerBoostEnds())
 			task.wait(INCOME_SECONDS)
 		end
 	end)
@@ -119,6 +144,10 @@ function Module:Start()
 		boosts(data.Boosts())
 		data.Boosts.Changed(function()
 			boosts(data.Boosts())
+		end)
+		InterfaceClientService:SetNotificationsEnabled(data.Settings.Notifications())
+		data.Settings.Changed(function()
+			InterfaceClientService:SetNotificationsEnabled(data.Settings.Notifications())
 		end)
 		InterfaceWindowBindings.connect(data)
 		while not areImagesLoaded and os.clock() - started < IMAGES_TIMEOUT_SECONDS do

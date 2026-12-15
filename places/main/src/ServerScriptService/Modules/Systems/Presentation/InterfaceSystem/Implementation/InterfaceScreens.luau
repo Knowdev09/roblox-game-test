@@ -104,6 +104,16 @@ const WINDOWS: { [string]: Node } = {
 		{ "Title6", "Title7" }
 	),
 }
+-- Window parts drawn with this game's own images instead of borrowed atlas art.
+const WINDOW_ART: { [string]: { [string]: string } } = {
+	CapsuleOpen = {
+		["CapsuleOpen/Window/Icon"] = InterfaceParts.Art.Capsule,
+		["CapsuleOpen/Window/Capsule"] = InterfaceParts.Art.Capsule,
+	},
+	Floors = { ["Floors/Window/Icon"] = InterfaceParts.Art.Elevator },
+	MutateConfirm = { ["MutateConfirm/Window/Icon"] = InterfaceParts.Art.MutationMachine },
+	SpinReward = { ["SpinReward/Window/Icon"] = InterfaceParts.Art.Wheel },
+}
 -- HUD column (in the design) for each window button.
 const HUD_BUTTONS: { [string]: { string } } = {
 	Left = { "Shop", "Rebirth", "Index" },
@@ -234,6 +244,7 @@ function Module.hud(
 		-- The "!" shows only when a system has something new to point at.
 		["Left/Shop/Button/Badge"] = { Visible = false },
 		["Left/Index/Button/Badge"] = { Visible = hasIndexReward },
+		["Right/Floors/Button/Icon"] = InterfaceParts.image(InterfaceParts.Art.Elevator),
 		Cash = {
 			AnchorPoint = CASH_ANCHOR,
 			Position = function()
@@ -764,12 +775,21 @@ function Module.window(name: string, bindings: InterfaceLayout.Bindings?): Insta
 	if not layout then
 		error(`No window named {name}`)
 	end
+	const allBindings = bindings or {}
+	const art: { [string]: string } = WINDOW_ART[name] or {}
+	for path, image in art do
+		const merged = table.clone(allBindings[path] or {})
+		for key, value in InterfaceParts.image(image) do
+			merged[key] = value
+		end
+		allBindings[path] = merged
+	end
 	return InterfaceLayout.window({
 		Layout = layout,
 		IsOpen = InterfaceClientService:IsWindowOpen(name),
 		Close = closeWindow,
 		DisplayOrder = WINDOW_DISPLAY_ORDER,
-		Bindings = bindings,
+		Bindings = allBindings,
 	})
 end
 

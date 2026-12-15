@@ -9,8 +9,6 @@ const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
 const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
 
-const TitlesLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Titles")
-
 const changed = Vide.changed
 const create = Vide.create
 const source = Vide.source
@@ -38,6 +36,38 @@ Module.MythicGradient = ColorSequence.new({
 	ColorSequenceKeypoint.new(1, Color3.fromRGB(215, 110, 255)),
 })
 
+-- Whole images drawn for this game, which replace atlas art the design
+-- borrowed. Listed in the vault's Asset Registry.
+Module.Art = {
+	Elevator = "rbxassetid://115235185015065",
+	Wheel = "rbxassetid://133018962917176",
+	Capsule = "rbxassetid://137523945435065",
+	MutationMachine = "rbxassetid://92627176578466",
+	LuckCharm = "rbxassetid://78600364813117",
+	PartyPopper = "rbxassetid://88646387030481",
+	DataFolder = "rbxassetid://121816476749025",
+	BanGavel = "rbxassetid://102235373172385",
+	BadgeOwner = "rbxassetid://76047030958154",
+	BadgeVip = "rbxassetid://129411837620495",
+	RowGold = "rbxassetid://72898102477371",
+	RowPurple = "rbxassetid://115497693258703",
+	RowOrange = "rbxassetid://93446549053036",
+	ButtonGray = "rbxassetid://96409707200018",
+}
+
+--[[
+	Properties that draw a whole image in place of a part's atlas art, fitted
+	inside the part so art of another shape keeps its proportions.
+]]
+function Module.image(image: string): { [string]: any }
+	return {
+		Image = image,
+		ImageRectOffset = Vector2.zero,
+		ImageRectSize = Vector2.zero,
+		ScaleType = Enum.ScaleType.Fit,
+	}
+end
+
 --[[
 	The design part at a path. Errors when the design has none there.
 ]]
@@ -51,28 +81,21 @@ end
 
 --[[
 	Properties that draw a colored button gray while isGray(), for buttons
-	whose design has no disabled look: the Titles design's gray button,
-	stretched by its middle.
+	whose design has no disabled look.
 ]]
 function Module.grayWhen(design: { [string]: any }, isGray: () -> boolean): { [any]: any }
-	const gray = Module.nodeAt(
-		TitlesLayout :: any,
-		"Titles/Window/List/Title1/Background/Equip/Button"
-	).Properties
-	const graySize = gray.ImageRectSize :: Vector2
 	const designSlice = design.SliceCenter or Rect.new(0, 0, 0, 0)
-	const graySlice = Rect.new(16, 16, graySize.X - 16, graySize.Y - 16)
 	local function pick(whenGray: any, otherwise: any): () -> any
 		return function()
 			return if isGray() then whenGray else otherwise
 		end
 	end
 	return {
-		Image = pick(gray.Image, design.Image),
-		ImageRectOffset = pick(gray.ImageRectOffset, design.ImageRectOffset or Vector2.zero),
-		ImageRectSize = pick(graySize, design.ImageRectSize or Vector2.zero),
-		ScaleType = pick(Enum.ScaleType.Slice, design.ScaleType or Enum.ScaleType.Stretch),
-		SliceCenter = pick(graySlice, designSlice),
+		Image = pick(Module.Art.ButtonGray, design.Image),
+		ImageRectOffset = pick(Vector2.zero, design.ImageRectOffset or Vector2.zero),
+		ImageRectSize = pick(Vector2.zero, design.ImageRectSize or Vector2.zero),
+		ScaleType = pick(Enum.ScaleType.Stretch, design.ScaleType or Enum.ScaleType.Stretch),
+		SliceCenter = pick(Rect.new(0, 0, 0, 0), designSlice),
 	}
 end
 

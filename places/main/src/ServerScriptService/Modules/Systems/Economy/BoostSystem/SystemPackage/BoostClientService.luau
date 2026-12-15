@@ -4,6 +4,9 @@ const Networker = require("@game/ReplicatedStorage/Packages/Networker")
 
 local Module = {}
 
+-- Keep in sync with ServerBoostServerService.AttributePrefix.
+const SERVER_BOOST_PREFIX = "ServerBoost_"
+
 local network: Networker.Client? = nil
 
 local function getNetwork(): Networker.Client
@@ -19,6 +22,23 @@ end
 ]]
 function Module:UsePotionAsync(key: string): boolean
 	return getNetwork():fetch("UsePotion", key) == true
+end
+
+--[[
+	When (os.time) each boost an admin started for this server or every server
+	ends, by boost key.
+]]
+function Module:GetServerBoostEnds(): { [string]: number }
+	const ends = {}
+	for name, value in workspace:GetAttributes() do
+		if
+			string.sub(name, 1, #SERVER_BOOST_PREFIX) == SERVER_BOOST_PREFIX
+			and typeof(value) == "number"
+		then
+			ends[string.sub(name, #SERVER_BOOST_PREFIX + 1)] = value
+		end
+	end
+	return ends
 end
 
 return Module

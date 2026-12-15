@@ -69,6 +69,14 @@ local function readPlayers(): { Player }
 	return list
 end
 
+local function withImage(image: string, properties: { [string]: any }): { [string]: any }
+	const merged = InterfaceParts.image(image)
+	for key, value in properties do
+		merged[key] = value
+	end
+	return merged
+end
+
 local function buildRow(player: Player, order: () -> number): Instance
 	const design = InterfaceParts.nodeAt(
 		Module.Layout,
@@ -94,10 +102,10 @@ local function buildRow(player: Player, order: () -> number): Instance
 		},
 		["Background/DisplayName"] = displayName,
 		["Background/Username"] = username,
-		["Background/Badges/Owner"] = {
+		["Background/Badges/Owner"] = withImage(InterfaceParts.Art.BadgeOwner, {
 			Visible = Module.isOwner(player.UserId),
-		},
-		["Background/Badges/VIP"] = { Visible = isVip },
+		}),
+		["Background/Badges/VIP"] = withImage(InterfaceParts.Art.BadgeVip, { Visible = isVip }),
 		["Background/Badges/Premium"] = { Visible = isPremium },
 		["Background/Badges/Verified"] = { Visible = player.HasVerifiedBadge },
 	})

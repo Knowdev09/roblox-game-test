@@ -25,8 +25,8 @@ const TutorialClientService = require("../SystemPackage/TutorialClientService")
 const TutorialSteps = require("./TutorialSteps")
 
 const CHECK_SECONDS = 0.2
--- The conveyors' own arrows.
-const ARROW_TEXTURE = "rbxassetid://105753123245860"
+-- A strip of chevrons drawn for the guide.
+const ARROW_TEXTURE = "rbxassetid://135711005104494"
 const ARROW_COLOR = Color3.fromRGB(90, 255, 90)
 const ARROW_WIDTH = 2.2
 const ARROW_LENGTH = 3.2

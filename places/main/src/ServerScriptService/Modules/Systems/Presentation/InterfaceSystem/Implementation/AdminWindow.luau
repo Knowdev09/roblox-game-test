@@ -55,6 +55,13 @@ const BOOST_TILES: { [string]: string } = {
 	Luck = "Luck",
 	MutationLuck = "Mutation",
 }
+-- Tab and boost tile icons drawn for this game, in place of borrowed atlas art.
+const TAB_ART: { [string]: string } = {
+	Events = InterfaceParts.Art.PartyPopper,
+	Data = InterfaceParts.Art.DataFolder,
+	Bans = InterfaceParts.Art.BanGavel,
+}
+const TILE_ART: { [string]: string } = { Mutation = InterfaceParts.Art.LuckCharm }
 -- Ban length button to its days. Permanent has none.
 const BAN_DAYS: { [string]: number } = { Day1 = 1, Day7 = 7, Day30 = 30 }
 
@@ -243,6 +250,20 @@ local function button(path: string, canPress: () -> boolean, press: () -> ()): {
 	return properties
 end
 
+-- A boost tile's icon, for the parts that repeat it.
+local function tileIcon(tile: string): { [string]: any }
+	const art = TILE_ART[tile]
+	if art then
+		return InterfaceParts.image(art)
+	end
+	const icon = nodeAt(Module.Layout, `{WINDOW}/BoostsPage/Types/{tile}/Button/Icon`).Properties
+	return {
+		Image = icon.Image,
+		ImageRectOffset = icon.ImageRectOffset,
+		ImageRectSize = icon.ImageRectSize,
+	}
+end
+
 local function toggle(bindings: Bindings, path: string, isSelected: () -> boolean, press: () -> ())
 	bindings[`{path}/Button`] = { Activated = press }
 	bindings[`{path}/Button/SelectedFace`] = { Visible = isSelected }
@@ -372,14 +393,9 @@ local function boostRow(props: {
 	const row = nodeAt(AdminLayout :: any, `{WINDOW}/BoostsPage/Active/Boost1`)
 	const boost = props.Boost
 	const tile = `{WINDOW}/BoostsPage/Types/{BOOST_TILES[boost.Key]}/Button`
-	const icon = nodeAt(Module.Layout, `{tile}/Icon`).Properties
 	return InterfaceLayout.render(row, {
 		[""] = { LayoutOrder = props.LayoutOrder },
-		["Background/Icon"] = {
-			Image = icon.Image,
-			ImageRectOffset = icon.ImageRectOffset,
-			ImageRectSize = icon.ImageRectSize,
-		},
+		["Background/Icon"] = tileIcon(BOOST_TILES[boost.Key]),
 		["Background/BoostName"] = { Text = nodeAt(Module.Layout, `{tile}/Label`).Properties.Text },
 		["Background/Where"] = {
 			Text = if boost.Scope == "Global" then "All servers" else "This server",
@@ -579,10 +595,15 @@ local function bindPlayerPicker(bindings: Bindings)
 	bindings[`{picker}/Players`] = { rows }
 end
 
+-- The Managers page gives managers or brainrots; this switches between them.
+type GiveKind = "Managers" | "Brainrots"
+type Filter = { Title: string, Options: () -> { string }, Index: Vide.Source<number> }
+
 local function bindManagers(bindings: Bindings)
 	const page = `{WINDOW}/ManagersPage`
 	const search = source("")
 	const selected = source(nil :: string?)
+	const kind = source("Managers" :: GiveKind)
 
 	local function nameOf(key: string): string
 		const entry = BrainrotCatalog.getEntry(key)
@@ -590,34 +611,60 @@ local function bindManagers(bindings: Bindings)
 	end
 
 	-- Only what some manager has, so no option finds nothing by itself.
-	const rarities, types = { ALL }, { ALL }
+	const managerRarities, managerTypes = { ALL }, { ALL }
 	for _, manager in ManagerSharedService:GetManagers() do
-		if not table.find(rarities, manager.Rarity) then
-			table.insert(rarities, manager.Rarity)
+		if not table.find(managerRarities, manager.Rarity) then
+			table.insert(managerRarities, manager.Rarity)
 		end
 		const entry = BrainrotCatalog.getEntry(manager.Key)
-		if entry and not table.find(types, entry.Mutation) then
-			table.insert(types, entry.Mutation)
+		if entry and not table.find(managerTypes, entry.Mutation) then
+			table.insert(managerTypes, entry.Mutation)
 		end
 	end
-	const filters: { [string]: { Title: string, Options: { string }, Index: () -> number } } = {
-		Rarity = { Title = "Rarity", Options = rarities, Index = source(1) },
-		Mutation = { Title = "Type", Options = types, Index = source(1) },
+	const brainrotRarities, brainrotTypes = { ALL }, { ALL }
+	for _, brainrot in BrainrotCatalog.Brainrots do
+		if not table.find(brainrotRarities, brainrot.Rarity) then
+			table.insert(brainrotRarities, brainrot.Rarity)
+		end
+	end
+	for _, mutation in BrainrotCatalog.Mutations do
+		table.insert(brainrotTypes, mutation)
+	end
+
+	local function byKind(managers: { string }, brainrots: { string }): () -> { string }
+		return function()
+			return if kind() == "Brainrots" then brainrots else managers
+		end
+	end
+	const filters: { [string]: Filter } = {
+		Rarity = {
+			Title = "Rarity",
+			Options = byKind(managerRarities, brainrotRarities),
+			Index = source(1),
+		},
+		Mutation = {
+			Title = "Type",
+			Options = byKind(managerTypes, brainrotTypes),
+			Index = source(1),
+		},
 		Boost = {
 			Title = "Boost",
-			Options = { ALL, "Speed", "Luck", "Value" },
+			Options = function()
+				return { ALL, "Speed", "Luck", "Value" }
+			end,
 			Index = source(1),
 		},
 	}
 	local function choice(name: string): string
-		return filters[name].Options[filters[name].Index()]
+		const filter = filters[name]
+		return filter.Options()[filter.Index()] or ALL
 	end
 	for name, filter in filters do
 		toggle(bindings, `{page}/Filters/{name}`, function()
 			return filter.Index() > 1
 		end, function()
 			-- Each press goes to the next option.
-			(filter.Index :: any)(filter.Index() % #filter.Options + 1)
+			filter.Index(filter.Index() % #filter.Options() + 1)
 		end)
 		const label = fitText(nodeAt(Module.Layout, `{page}/Filters/{name}/Button/Label`))
 		label.Text = function()
@@ -625,18 +672,39 @@ local function bindManagers(bindings: Bindings)
 		end
 		bindings[`{page}/Filters/{name}/Button/Label`] = label
 	end
+	-- Brainrots have no boosts.
+	bindings[`{page}/Filters/Boost`] = {
+		Visible = function()
+			return kind() == "Managers"
+		end,
+	}
 
 	const keys = derive(function(): { string }
 		const query = string.lower(search())
 		const rarity, mutation, boost = choice("Rarity"), choice("Mutation"), choice("Boost")
 		const list = {}
+		local function matches(key: string, keyRarity: string): boolean
+			const entry = BrainrotCatalog.getEntry(key)
+			return string.find(string.lower(nameOf(key)), query, 1, true) ~= nil
+				and (rarity == ALL or keyRarity == rarity)
+				and (mutation == ALL or (entry ~= nil and entry.Mutation == mutation))
+		end
+		if kind() == "Brainrots" then
+			for _, each in BrainrotCatalog.Mutations do
+				for _, brainrot in BrainrotCatalog.Brainrots do
+					const key =
+						BrainrotCatalog.entryKey(each :: BrainrotCatalog.Mutation, brainrot.Name)
+					if matches(key, brainrot.Rarity) then
+						table.insert(list, key)
+					end
+				end
+			end
+			return list
+		end
 		for _, manager in ManagerSharedService:GetManagers() do
-			const entry = BrainrotCatalog.getEntry(manager.Key)
 			const boosts: { [string]: number? } = manager.Boosts :: any
 			if
-				string.find(string.lower(nameOf(manager.Key)), query, 1, true)
-				and (rarity == ALL or manager.Rarity == rarity)
-				and (mutation == ALL or (entry ~= nil and entry.Mutation == mutation))
+				matches(manager.Key, manager.Rarity)
 				and (boost == ALL or (boosts[boost] or 0) > 0)
 			then
 				table.insert(list, manager.Key)
@@ -650,10 +718,13 @@ local function bindManagers(bindings: Bindings)
 		const manager = ManagerSharedService:GetManager(key)
 		const entry = BrainrotCatalog.getEntry(key)
 		local function rarity(): string?
-			return if manager then manager.Rarity else nil
+			return if manager then manager.Rarity elseif entry then entry.Rarity else nil
 		end
 		const name = fitText(nodeAt(tileNode, "Button/ManagerName"))
-		name.Text = if entry then entry.Name else key
+		name.Text = if entry and entry.Mutation ~= "Normal"
+			then `{entry.Mutation} {entry.Name}`
+			elseif entry then entry.Name
+			else key
 		const line = InterfaceParts.fitName(nodeAt(tileNode, "Button/Line"), rarity)
 		line.Text = rarity() or ""
 		return InterfaceLayout.render(tileNode, {
@@ -676,11 +747,48 @@ local function bindManagers(bindings: Bindings)
 		})
 	end)
 
+	-- The switch takes the end of the search row, in the filters' art.
+	const searchNode = nodeAt(Module.Layout, `{page}/Search`)
+	const searchSize = searchNode.Properties.Size :: UDim2
+	const filterNode = nodeAt(Module.Layout, `{page}/Filters/Rarity`)
+	const switchWidth = (filterNode.Properties.Size :: UDim2).X.Offset
+	const gap = (nodeAt(Module.Layout, `{page}/Filters/Mutation`).Properties.Position :: UDim2).X.Offset
+		- switchWidth
+	const searchWidth = searchSize.X.Offset - switchWidth - gap
+	const switchLabel = fitText(nodeAt(filterNode, "Button/Label"))
+	switchLabel.Text = function()
+		return `Give: {kind()}`
+	end
+	const switch = InterfaceLayout.render(filterNode, {
+		[""] = {
+			Name = "Kind",
+			Position = (searchNode.Properties.Position :: UDim2)
+				+ UDim2.fromOffset(searchWidth + gap, (searchSize.Y.Offset - 42) / 2),
+		},
+		Button = {
+			Activated = function()
+				kind(if kind() == "Managers" then "Brainrots" else "Managers")
+				selected(nil)
+				for _, filter in filters do
+					filter.Index(1)
+				end
+			end,
+		},
+		["Button/SelectedFace"] = {
+			Visible = function()
+				return kind() == "Brainrots"
+			end,
+		},
+		["Button/Label"] = switchLabel,
+	})
+
+	bindings[`{page}/Search`] = { Size = UDim2.fromOffset(searchWidth, searchSize.Y.Offset) }
 	bindings[`{page}/Search/TextBox`] = textBox(search)
 	bindings[`{page}/Managers`] = { tiles }
 	bindings[page] = {
+		switch,
 		emptyText(UDim2.fromOffset(206, 220), UDim2.fromOffset(382, 30), function()
-			return "No managers match"
+			return if kind() == "Brainrots" then "No brainrots match" else "No managers match"
 		end, function()
 			return #keys() == 0
 		end),
@@ -693,19 +801,31 @@ local function bindManagers(bindings: Bindings)
 			return `{nameOf(key)} for {target.DisplayName}`
 		elseif key then
 			return "Pick a player"
+		elseif target then
+			return if kind() == "Brainrots" then "Pick a brainrot" else "Pick a manager"
 		end
-		return if target then "Pick a manager" else summaryNode.Properties.Text
+		return if kind() == "Brainrots"
+			then "Pick a player and a brainrot"
+			else summaryNode.Properties.Text
 	end
 	bindings[`{page}/Summary`] = summary
 	bindings[`{page}/Grant/Button`] = button(`{page}/Grant/Button`, function()
 		return selected() ~= nil and selectedPlayer() ~= nil
 	end, function()
 		const target = selectedPlayer() :: Target
-		requestAsync(
-			"GiveManager",
-			{ UserId = target.UserId, Manager = selected() },
-			function() end
-		)
+		if kind() == "Brainrots" then
+			requestAsync(
+				"GiveBrainrot",
+				{ UserId = target.UserId, Brainrot = selected() },
+				function() end
+			)
+		else
+			requestAsync(
+				"GiveManager",
+				{ UserId = target.UserId, Manager = selected() },
+				function() end
+			)
+		end
 	end)
 end
 
@@ -776,15 +896,7 @@ local function bindData(bindings: Bindings)
 		label.Text = field.Label
 		bindings[`{row}/FieldName`] = label
 		if field.IconTile then
-			const icon = nodeAt(
-				Module.Layout,
-				`{WINDOW}/BoostsPage/Types/{field.IconTile}/Button/Icon`
-			).Properties
-			bindings[`{row}/Icon`] = {
-				Image = icon.Image,
-				ImageRectOffset = icon.ImageRectOffset,
-				ImageRectSize = icon.ImageRectSize,
-			}
+			bindings[`{row}/Icon`] = tileIcon(field.IconTile)
 		end
 		bindings[`{row}/Current`] = {
 			Text = function()
@@ -1002,6 +1114,12 @@ function Module.bindings(limits: Limits): Bindings
 	bindData(bindings)
 	bindBans(bindings)
 	bindQuestion(bindings)
+	for name, image in TAB_ART do
+		bindings[`{WINDOW}/Tabs/{name}/Button/Icon`] = InterfaceParts.image(image)
+	end
+	for tile, image in TILE_ART do
+		bindings[`{WINDOW}/BoostsPage/Types/{tile}/Button/Icon`] = InterfaceParts.image(image)
+	end
 	for _, name in TABS do
 		local function isSelected(): boolean
 			return tab() == name

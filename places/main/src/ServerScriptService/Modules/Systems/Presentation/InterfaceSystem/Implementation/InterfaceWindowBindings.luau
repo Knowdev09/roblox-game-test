@@ -125,13 +125,12 @@ const MIRRORED_FIELDS = {
 const SETTING_KEYS = { "Music", "SoundEffects", "LowGraphics", "HideOtherPlots", "Notifications" }
 -- Roblox fonts draw this private-use character as the Robux symbol.
 const ROBUX = utf8.char(0xE002)
--- Title rows that borrow Title1's gray row art, tinted.
-const TITLE_ROW_TINTS: { [number]: Color3 } = {
-	-- The export cut Title5's row art short (no bottom border, Bugs #11).
-	[5] = Color3.fromRGB(255, 214, 60),
-	-- Masters and VIP, which the design has no rows for.
-	[6] = Color3.fromRGB(190, 110, 255),
-	[7] = Color3.fromRGB(255, 190, 40),
+-- Title rows drawn as whole images: the export cut Title5's row art short
+-- (Bugs #11), and the design has no rows for Masters (6) and VIP (7).
+const TITLE_ROW_ART: { [number]: string } = {
+	[5] = InterfaceParts.Art.RowGold,
+	[6] = InterfaceParts.Art.RowPurple,
+	[7] = InterfaceParts.Art.RowOrange,
 }
 const POTION_DOSE_MINUTES = MarketplaceConfig.PotionDoseSeconds // 60
 -- Packs in each bundle of the Manager Pack card.
@@ -715,13 +714,11 @@ local function titles(layout: Node): Bindings
 	const plainRect = rectOf(layout, `{list}/Title1/Background/Equip/Button`)
 	const equipRect = rectOf(layout, `{list}/Title2/Background/Equip/Button`)
 	const lockNode = nodeAt(layout, `{list}/Title4/Background/Equip/Button/Icon`)
-	const fullRow = nodeAt(layout, `{list}/Title1/Background`).Properties
-	for row, tint in TITLE_ROW_TINTS do
-		bindings[`{list}/Title{row}/Background`] = {
-			ImageColor3 = tint,
-			ImageRectOffset = fullRow.ImageRectOffset,
-			ImageRectSize = fullRow.ImageRectSize,
-		}
+	for row, image in TITLE_ROW_ART do
+		const art = InterfaceParts.image(image)
+		art.ImageColor3 = Color3.new(1, 1, 1)
+		art.ScaleType = Enum.ScaleType.Stretch
+		bindings[`{list}/Title{row}/Background`] = art
 	end
 	const plainLabel = nodeAt(layout, `{list}/Title1/Background/Equip/Button/Label`).Properties
 	const lockedLabel = nodeAt(layout, `{list}/Title4/Background/Equip/Button/Label`).Properties
