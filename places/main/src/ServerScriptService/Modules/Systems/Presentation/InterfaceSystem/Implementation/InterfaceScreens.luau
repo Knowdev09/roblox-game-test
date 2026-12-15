@@ -27,7 +27,6 @@ const ManagerReveal = require("./ManagerReveal")
 const PlayerList = require("./PlayerList")
 const RebirthAnimation = require("./RebirthAnimation")
 
-const AdminLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Admin")
 const BackpackLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Backpack")
 const BoostsLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Boosts")
 const CapsuleOpenLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/CapsuleOpen")
@@ -123,8 +122,22 @@ const COLUMN_BOTTOM_SHARE = 0.74
 const TOAST_GAP = 8
 const TOAST_SPRING_PERIOD = 0.25
 const TOAST_SPRING_DAMPING = 0.65
-const TOAST_SLIDE_OFFSET = 60
 const TOAST_START_SCALE = 0.7
+-- Wide enough for a 200-character announcement in a few lines.
+const TOAST_WIDTH = 700
+const TOAST_TEXT_SIZE = 34
+const TOAST_FONT = Font.new(
+	"rbxasset://fonts/families/GothamSSm.json",
+	Enum.FontWeight.Heavy,
+	Enum.FontStyle.Normal
+)
+const TOAST_COLORS: { [InterfaceClientService.NotificationKind]: Color3 } = {
+	Success = Color3.fromRGB(91, 230, 91),
+	Error = Color3.fromRGB(255, 90, 110),
+	Mutation = Color3.fromRGB(255, 210, 78),
+	Info = Color3.fromRGB(124, 211, 255),
+	Announcement = Color3.fromRGB(255, 255, 255),
+}
 
 -- On touch the boosts sit left of the right column, clear of the jump
 -- button; elsewhere they keep the design's bottom-right corner.
@@ -541,43 +554,17 @@ function Module.thanks(): Instance
 	})
 end
 
--- The admin panel's preview of an announcement, as a toast: real ones look the
--- same. It is wider than the other toasts and holds 200 characters.
-local function announcementToast(): Node
-	const preview =
-		InterfaceLayout.find(AdminLayout :: any, "Admin/Window/AnnouncePage/Preview") :: Node
-	const background = table.clone(preview)
-	background.Name = "Background"
-	background.Children = {}
-	for _, child in preview.Children do
-		const part = table.clone(child)
-		part.Name = if child.Name == "Label" then "Message" else child.Name
-		table.insert(background.Children, part)
-	end
-	return {
-		ClassName = "Frame",
-		Name = "Announcement",
-		Properties = { BackgroundTransparency = 1, Size = preview.Properties.Size },
-		Children = { background },
-	}
-end
-
 --[[
-	The toasts for InterfaceClientService:Notify.
+	The toasts for InterfaceClientService:Notify: big colored text, nothing
+	else.
 ]]
 function Module.notifications(): Instance
 	const layout = NotificationsLayout :: any
-	-- The design shows one sample toast of each kind; they become templates.
-	const templates: { [string]: Node } = {}
-	for _, kind in { "Success", "Error", "Mutation", "Info" } do
-		templates[kind] = InterfaceLayout.find(layout, `Toasts/{kind}`) :: Node
-	end
-	templates.Announcement = announcementToast()
 
 	const toasts = values(function()
 		return InterfaceClientService:GetNotifications()
 	end, function(notification)
-		-- Pops in from the right and fades in, then slides back out and fades.
+		-- Pops in and fades in, then shrinks and fades out.
 		const hasEntered = source(false)
 		task.defer(hasEntered, true)
 		const shown = spring(function()
@@ -590,29 +577,32 @@ function Module.notifications(): Instance
 			return math.clamp(1 - shown(), 0, 1)
 		end
 
-		const template = templates[notification.Kind]
-		const message =
-			InterfaceParts.fitText(InterfaceParts.nodeAt(template, "Background/Message"))
-		message.Text = notification.Text
-		message.TextTransparency = hidden
-		return InterfaceLayout.render(template, {
-			[""] = { LayoutOrder = notification.Id },
-			Background = {
-				-- Centered, so the pop grows from the middle.
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = function()
-					return UDim2.new(0.5, TOAST_SLIDE_OFFSET * (1 - shown()), 0.5, 0)
+		return create("TextLabel")({
+			Name = notification.Kind,
+			LayoutOrder = notification.Id,
+			BackgroundTransparency = 1,
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.fromScale(1, 0),
+			FontFace = TOAST_FONT,
+			TextSize = TOAST_TEXT_SIZE,
+			TextWrapped = true,
+			TextColor3 = TOAST_COLORS[notification.Kind],
+			TextTransparency = hidden,
+			Text = function()
+				const count = InterfaceClientService:GetNotificationCount(notification.Id)
+				return if count > 1 then `{notification.Text} (x{count})` else notification.Text
+			end,
+
+			create("UIStroke")({
+				Thickness = 3,
+				LineJoinMode = Enum.LineJoinMode.Round,
+				Transparency = hidden,
+			}),
+			create("UIScale")({
+				Scale = function()
+					return TOAST_START_SCALE + (1 - TOAST_START_SCALE) * shown()
 				end,
-				ImageTransparency = hidden,
-				create("UIScale")({
-					Scale = function()
-						return TOAST_START_SCALE + (1 - TOAST_START_SCALE) * shown()
-					end,
-				}),
-			},
-			["Background/Icon"] = { ImageTransparency = hidden },
-			["Background/Message"] = message,
-			["Background/Message/UIStroke"] = { Transparency = hidden },
+			}),
 		})
 	end)
 
@@ -633,7 +623,9 @@ function Module.notifications(): Instance
 						+ TOAST_GAP
 					return UDim2.new(0.5, 0, 0, top)
 				end,
-				-- Room for the toasts' slide and pop.
+				Size = UDim2.fromOffset(TOAST_WIDTH, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				-- Room for the toasts' pop.
 				ClipsDescendants = false,
 				toasts,
 			},
@@ -726,13 +718,11 @@ function Module.images(): { string }
 		BoostsLayout,
 		ConfirmLayout,
 		ThankYouLayout,
-		NotificationsLayout,
 		ManagerRevealLayout,
 		CapsuleRevealLayout,
 		MutationRevealLayout,
 		TutorialLayout,
 		PlayerList.Layout,
-		announcementToast(),
 	}
 	for _, layout in WINDOWS do
 		table.insert(layouts, layout)

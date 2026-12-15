@@ -57,6 +57,10 @@ Module.ConfirmShown = Signal.new()
 const openWindow = source(nil :: string?)
 const notifications = source({} :: { Notification })
 const leavingNotifications = source({} :: { [number]: true })
+-- How many times each showing toast was sent, by id. Missing means once.
+const notificationCounts = source({} :: { [number]: number })
+-- When (os.clock) each showing toast starts to leave, by id.
+const notificationExpiries: { [number]: number } = {}
 const confirmRequest = source(nil :: ConfirmRequest?)
 const thanks = source(nil :: Thanks?)
 const covers = source({} :: { () -> boolean })
@@ -158,27 +162,14 @@ function Module:IsWindowOpen(name: string): () -> boolean
 	end
 end
 
---[[
-	Shows a toast for a few seconds, or for the seconds given. The oldest goes
-	when too many show.
-]]
-function Module:Notify(kind: NotificationKind, text: string, seconds: number?)
-	nextNotificationId += 1
-	const notification: Notification = table.freeze({
-		Id = nextNotificationId,
-		Kind = kind,
-		Text = text,
-	})
-
-	const shown = table.clone(notifications())
-	table.insert(shown, notification)
-	if #shown > MAX_NOTIFICATIONS then
-		table.remove(shown, 1)
-	end
-	notifications(shown)
-	Module.Notified:Fire(kind)
-
-	task.delay(seconds or NOTIFICATION_SECONDS, function()
+-- Plays the toast's exit, then removes it. A repeat of the same text moves
+-- its expiry later while this waits.
+local function leaveWhenExpired(notification: Notification)
+	task.delay(notificationExpiries[notification.Id] - os.clock(), function()
+		if os.clock() < notificationExpiries[notification.Id] then
+			leaveWhenExpired(notification)
+			return
+		end
 		const leaving = table.clone(leavingNotifications())
 		leaving[notification.Id] = true
 		leavingNotifications(leaving)
@@ -193,7 +184,55 @@ function Module:Notify(kind: NotificationKind, text: string, seconds: number?)
 		const stillLeaving = table.clone(leavingNotifications())
 		stillLeaving[notification.Id] = nil
 		leavingNotifications(stillLeaving)
+		const counts = table.clone(notificationCounts())
+		counts[notification.Id] = nil
+		notificationCounts(counts)
+		notificationExpiries[notification.Id] = nil
 	end)
+end
+
+--[[
+	Shows a toast for a few seconds, or for the seconds given. The oldest goes
+	when too many show. The same kind and text while it still shows counts up
+	on that toast instead, and keeps it longer.
+]]
+function Module:Notify(kind: NotificationKind, text: string, seconds: number?)
+	const expiry = os.clock() + (seconds or NOTIFICATION_SECONDS)
+	for _, shown in notifications() do
+		if shown.Kind == kind and shown.Text == text and not leavingNotifications()[shown.Id] then
+			const counts = table.clone(notificationCounts())
+			counts[shown.Id] = (counts[shown.Id] or 1) + 1
+			notificationCounts(counts)
+			notificationExpiries[shown.Id] = math.max(notificationExpiries[shown.Id], expiry)
+			Module.Notified:Fire(kind)
+			return
+		end
+	end
+
+	nextNotificationId += 1
+	const notification: Notification = table.freeze({
+		Id = nextNotificationId,
+		Kind = kind,
+		Text = text,
+	})
+
+	const shown = table.clone(notifications())
+	table.insert(shown, notification)
+	if #shown > MAX_NOTIFICATIONS then
+		table.remove(shown, 1)
+	end
+	notifications(shown)
+	notificationExpiries[notification.Id] = expiry
+	Module.Notified:Fire(kind)
+	leaveWhenExpired(notification)
+end
+
+--[[
+	How many times the toast's text was sent while it showed. Read inside a
+	binding to follow it.
+]]
+function Module:GetNotificationCount(id: number): number
+	return notificationCounts()[id] or 1
 end
 
 --[[
