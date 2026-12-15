@@ -146,11 +146,12 @@ const ANNOUNCEMENT_TEXT_SIZE = 40
 -- The same face as TOAST_FONT, for measuring text without yielding.
 const MEASURE_FONT = Enum.Font.GothamBlack
 const SENDER_COLOR = "#5BE65B"
-const BADGE_SIZE = 36
+-- As tall as the text, like Roblox's own verified badge in chat.
+const BADGE_SIZE = ANNOUNCEMENT_TEXT_SIZE
 const BADGE_GAP = 8
--- The player list's Owner badge.
+-- The player list's Verified badge, shown after an owner's name.
 const OWNER_BADGE_IMAGE = "rbxassetid://71628314212841"
-const OWNER_BADGE_OFFSET = Vector2.new(493, 64)
+const OWNER_BADGE_OFFSET = Vector2.new(595, 64)
 const OWNER_BADGE_RECT = Vector2.new(32, 32)
 
 -- On touch the boosts sit left of the right column, clear of the jump
@@ -589,8 +590,8 @@ local function escapeRichText(text: string): string
 	return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
 end
 
--- An announcement: the sender's username, the Owner badge if they have it,
--- then the message, wrapped like a chat line.
+-- An announcement: the sender's username, the verified badge if they are an
+-- owner, then the message, wrapped like a chat line.
 local function announcementToast(
 	notification: InterfaceClientService.Notification,
 	sender: InterfaceClientService.Sender,
