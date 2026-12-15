@@ -7,6 +7,7 @@
 ]]
 
 const RunService = game:GetService("RunService")
+const TextService = game:GetService("TextService")
 const UserInputService = game:GetService("UserInputService")
 
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
@@ -123,8 +124,10 @@ const TOAST_GAP = 8
 const TOAST_SPRING_PERIOD = 0.25
 const TOAST_SPRING_DAMPING = 0.65
 const TOAST_START_SCALE = 0.7
--- Wide enough for a 200-character announcement in a few lines.
-const TOAST_WIDTH = 700
+-- Wide enough for a 200-character announcement in a few lines, and never
+-- wider than this share of the screen.
+const TOAST_MAX_WIDTH = 1100
+const TOAST_SCREEN_SHARE = 0.9
 const TOAST_TEXT_SIZE = 34
 const TOAST_FONT = Font.new(
 	"rbxasset://fonts/families/GothamSSm.json",
@@ -138,6 +141,17 @@ const TOAST_COLORS: { [InterfaceClientService.NotificationKind]: Color3 } = {
 	Info = Color3.fromRGB(124, 211, 255),
 	Announcement = Color3.fromRGB(255, 255, 255),
 }
+-- Announcements stay this big however long they are; they wrap instead.
+const ANNOUNCEMENT_TEXT_SIZE = 40
+-- The same face as TOAST_FONT, for measuring text without yielding.
+const MEASURE_FONT = Enum.Font.GothamBlack
+const SENDER_COLOR = "#5BE65B"
+const BADGE_SIZE = 36
+const BADGE_GAP = 8
+-- The player list's Owner badge.
+const OWNER_BADGE_IMAGE = "rbxassetid://71628314212841"
+const OWNER_BADGE_OFFSET = Vector2.new(493, 64)
+const OWNER_BADGE_RECT = Vector2.new(32, 32)
 
 -- On touch the boosts sit left of the right column, clear of the jump
 -- button; elsewhere they keep the design's bottom-right corner.
@@ -554,9 +568,78 @@ function Module.thanks(): Instance
 	})
 end
 
+-- In the toasts' own units, which the screen's UIScale grows.
+local function toastWidth(): number
+	return math.min(
+		TOAST_MAX_WIDTH,
+		InterfaceScreen.viewport().X * TOAST_SCREEN_SHARE / InterfaceScreen.partScale()
+	)
+end
+
+local function measure(text: string, width: number?): Vector2
+	return TextService:GetTextSize(
+		text,
+		ANNOUNCEMENT_TEXT_SIZE,
+		MEASURE_FONT,
+		Vector2.new(width or math.huge, math.huge)
+	)
+end
+
+local function escapeRichText(text: string): string
+	return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+end
+
+-- An announcement: the sender's username, the Owner badge if they have it,
+-- then the message, wrapped like a chat line.
+local function announcementToast(
+	notification: InterfaceClientService.Notification,
+	sender: InterfaceClientService.Sender,
+	hidden: () -> number
+): { [any]: any }
+	const isOwner = PlayerList.isOwner(sender.UserId)
+	-- Spaces that leave room for the badge after the name.
+	const spaceWidth = measure("a a").X - measure("aa").X
+	const spacer =
+		string.rep(" ", if isOwner then math.ceil((BADGE_SIZE + 2 * BADGE_GAP) / spaceWidth) else 1)
+	const nameWidth = measure(sender.Name).X
+	const lineHeight = measure("A").Y
+
+	local function message(): string
+		const count = InterfaceClientService:GetNotificationCount(notification.Id)
+		return if count > 1 then `{notification.Text} (x{count})` else notification.Text
+	end
+
+	return {
+		RichText = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Text = function()
+			return `<font color="{SENDER_COLOR}">{escapeRichText(sender.Name)}</font>{spacer}`
+				.. escapeRichText(message())
+		end,
+		-- As wide as its longest line, so a short one sits in the middle.
+		Size = function()
+			const bounds = measure(sender.Name .. spacer .. message(), toastWidth())
+			return UDim2.fromOffset(math.ceil(bounds.X) + 4, math.ceil(bounds.Y))
+		end,
+		AutomaticSize = Enum.AutomaticSize.None,
+
+		isOwner and create("ImageLabel")({
+			Name = "OwnerBadge",
+			BackgroundTransparency = 1,
+			Image = OWNER_BADGE_IMAGE,
+			ImageRectOffset = OWNER_BADGE_OFFSET,
+			ImageRectSize = OWNER_BADGE_RECT,
+			ImageTransparency = hidden,
+			Size = UDim2.fromOffset(BADGE_SIZE, BADGE_SIZE),
+			Position = UDim2.fromOffset(nameWidth + BADGE_GAP, (lineHeight - BADGE_SIZE) / 2),
+		}),
+	}
+end
+
 --[[
 	The toasts for InterfaceClientService:Notify: big colored text, nothing
-	else.
+	else. Announcements also show who sent them.
 ]]
 function Module.notifications(): Instance
 	const layout = NotificationsLayout :: any
@@ -577,7 +660,7 @@ function Module.notifications(): Instance
 			return math.clamp(1 - shown(), 0, 1)
 		end
 
-		return create("TextLabel")({
+		const props: { [any]: any } = {
 			Name = notification.Kind,
 			LayoutOrder = notification.Id,
 			BackgroundTransparency = 1,
@@ -603,7 +686,20 @@ function Module.notifications(): Instance
 					return TOAST_START_SCALE + (1 - TOAST_START_SCALE) * shown()
 				end,
 			}),
-		})
+		}
+		if notification.Kind == "Announcement" then
+			props.TextSize = ANNOUNCEMENT_TEXT_SIZE
+			if notification.Sender then
+				for key, value in announcementToast(notification, notification.Sender, hidden) do
+					if typeof(key) == "number" then
+						table.insert(props, value)
+					else
+						props[key] = value
+					end
+				end
+			end
+		end
+		return create("TextLabel")(props)
 	end)
 
 	const cashHeight = (
@@ -623,7 +719,9 @@ function Module.notifications(): Instance
 						+ TOAST_GAP
 					return UDim2.new(0.5, 0, 0, top)
 				end,
-				Size = UDim2.fromOffset(TOAST_WIDTH, 0),
+				Size = function()
+					return UDim2.fromOffset(toastWidth(), 0)
+				end,
 				AutomaticSize = Enum.AutomaticSize.Y,
 				-- Room for the toasts' pop.
 				ClipsDescendants = false,

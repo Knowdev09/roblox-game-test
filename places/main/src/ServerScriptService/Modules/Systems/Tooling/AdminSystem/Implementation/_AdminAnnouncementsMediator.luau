@@ -15,9 +15,9 @@ local Module = {}
 
 local network: Networker.Server? = nil
 
-local function announce(text: string, seconds: number)
+local function announce(text: string, seconds: number, name: string, userId: number)
 	if network then
-		network:fireAll("ReceiveAnnouncement", text, seconds)
+		network:fireAll("ReceiveAnnouncement", text, seconds, name, userId)
 	end
 end
 
@@ -57,12 +57,17 @@ local function plan(admin: Player, payload: { [any]: unknown }): (AdminServerSer
 		NeedsConfirm = scope == "Global",
 		RunAsync = function(): (boolean, string)
 			if scope == "Server" then
-				announce(filtered, shownSeconds)
+				announce(filtered, shownSeconds, admin.Name, admin.UserId)
 				return true, "Announcement sent"
 			end
 			-- This server gets it through its own subscription, like the rest.
 			const ok = pcall(function()
-				MessagingService:PublishAsync(TOPIC, { Text = filtered, Seconds = shownSeconds })
+				MessagingService:PublishAsync(TOPIC, {
+					Text = filtered,
+					Seconds = shownSeconds,
+					Name = admin.Name,
+					UserId = admin.UserId,
+				})
 			end)
 			return ok, if ok then "Announcement sent" else "Roblox could not send it. Try again"
 		end,
@@ -80,7 +85,8 @@ function Module:Start()
 		-- Errors when messaging is down; this server then misses global ones.
 		const ok, problem = pcall(function()
 			MessagingService:SubscribeAsync(TOPIC, function(message: any)
-				announce(message.Data.Text, message.Data.Seconds)
+				const data = message.Data
+				announce(data.Text, data.Seconds, data.Name, data.UserId)
 			end)
 		end)
 		if not ok then

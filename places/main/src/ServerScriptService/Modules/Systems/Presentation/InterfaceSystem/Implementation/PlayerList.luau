@@ -42,6 +42,13 @@ const isOpen = source(false)
 --[[
 	Whether the list shows. Read it inside a binding to follow it.
 ]]
+--[[
+	Whether the user gets the Owner badge.
+]]
+function Module.isOwner(userId: number): boolean
+	return table.find(OWNER_IDS, userId) ~= nil
+end
+
 function Module.isShown(): boolean
 	return isOpen()
 end
@@ -88,7 +95,7 @@ local function buildRow(player: Player, order: () -> number): Instance
 		["Background/DisplayName"] = displayName,
 		["Background/Username"] = username,
 		["Background/Badges/Owner"] = {
-			Visible = table.find(OWNER_IDS, player.UserId) ~= nil,
+			Visible = Module.isOwner(player.UserId),
 		},
 		["Background/Badges/VIP"] = { Visible = isVip },
 		["Background/Badges/Premium"] = { Visible = isPremium },

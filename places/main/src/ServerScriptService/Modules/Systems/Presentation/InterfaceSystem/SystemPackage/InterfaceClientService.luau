@@ -20,10 +20,14 @@ const NOTIFICATION_EXIT_SECONDS = 0.25
 
 export type NotificationKind = "Success" | "Error" | "Mutation" | "Info" | "Announcement"
 
+-- Who wrote an announcement.
+export type Sender = { Name: string, UserId: number }
+
 export type Notification = {
 	Id: number,
 	Kind: NotificationKind,
 	Text: string,
+	Sender: Sender?,
 }
 
 export type Thanks = {
@@ -193,13 +197,19 @@ end
 
 --[[
 	Shows a toast for a few seconds, or for the seconds given. The oldest goes
-	when too many show. The same kind and text while it still shows counts up
-	on that toast instead, and keeps it longer.
+	when too many show. The same kind, text and sender while it still shows
+	counts up on that toast instead, and keeps it longer.
 ]]
-function Module:Notify(kind: NotificationKind, text: string, seconds: number?)
+function Module:Notify(kind: NotificationKind, text: string, seconds: number?, sender: Sender?)
 	const expiry = os.clock() + (seconds or NOTIFICATION_SECONDS)
 	for _, shown in notifications() do
-		if shown.Kind == kind and shown.Text == text and not leavingNotifications()[shown.Id] then
+		const isSameSender = (shown.Sender and shown.Sender.UserId) == (sender and sender.UserId)
+		if
+			shown.Kind == kind
+			and shown.Text == text
+			and isSameSender
+			and not leavingNotifications()[shown.Id]
+		then
 			const counts = table.clone(notificationCounts())
 			counts[shown.Id] = (counts[shown.Id] or 1) + 1
 			notificationCounts(counts)
@@ -214,6 +224,7 @@ function Module:Notify(kind: NotificationKind, text: string, seconds: number?)
 		Id = nextNotificationId,
 		Kind = kind,
 		Text = text,
+		Sender = sender,
 	})
 
 	const shown = table.clone(notifications())

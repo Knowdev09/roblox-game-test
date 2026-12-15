@@ -9,10 +9,12 @@ const InterfaceClientService = require(
 local Module = {}
 
 --[[
-	Server message: show an admin's announcement, already filtered.
+	Server message: show an admin's announcement, already filtered, with the
+	admin's username.
 ]]
-function Module:ReceiveAnnouncement(text: string, seconds: number)
-	InterfaceClientService:Notify("Announcement", text, seconds)
+function Module:ReceiveAnnouncement(text: string, seconds: number, name: string?, userId: number?)
+	const sender = if name and userId then { Name = name, UserId = userId } else nil
+	InterfaceClientService:Notify("Announcement", text, seconds, sender)
 end
 
 function Module:Start()
