@@ -52,10 +52,13 @@ function Module.build(key: string, size: number): Built?
 	const template = if entry and brainrots
 		then brainrots.Models[entry.Mutation]:FindFirstChild(entry.Name)
 		else nil
-	if not template then
-		return nil
-	end
+	return if template then Module.fromTemplate(template, size) else nil
+end
 
+--[[
+	A copy of any model, sized and set up the way build does it.
+]]
+function Module.fromTemplate(template: Instance, size: number): Built
 	const model = template:Clone() :: Model
 	local low, high = worldBounds(model)
 	const extents = high - low

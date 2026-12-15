@@ -13,6 +13,9 @@
       },
       "PlotModels": {
         "$path": "src/ReplicatedStorage/PlotModels.rbxm"
+      },
+      "Managers": {
+        "$path": "src/ReplicatedStorage/Managers.rbxm"
       }
     },
     "ServerScriptService": {

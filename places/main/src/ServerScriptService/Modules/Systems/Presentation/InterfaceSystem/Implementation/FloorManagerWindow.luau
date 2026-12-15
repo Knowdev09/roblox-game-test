@@ -71,8 +71,8 @@ function Module.openOn(number: number)
 end
 
 local function nameOf(key: string): string
-	const entry = BrainrotCatalog.getEntry(key)
-	return if entry then entry.Name else key
+	const manager = ManagerSharedService:GetManager(key)
+	return if manager then manager.Name else key
 end
 
 local function boostOf(key: string?, kind: BoostKind): number
@@ -93,6 +93,14 @@ end
 function Module.picture(key: () -> string?): { [any]: any }
 	const look = derive(function(): { Image: string, Offset: Vector2, Size: Vector2 }
 		const current = key()
+		const manager = if current then ManagerSharedService:GetManager(current) else nil
+		if manager then
+			return {
+				Image = ManagerSharedService.picture(manager),
+				Offset = Vector2.zero,
+				Size = Vector2.zero,
+			}
+		end
 		const entry = if current then BrainrotCatalog.getEntry(current) else nil
 		if not entry then
 			return { Image = "", Offset = Vector2.zero, Size = Vector2.zero }
@@ -352,9 +360,7 @@ function Module.bindings(layout: Node, managers: () -> Saved?): Bindings
 		[`{current}/Assigned/ManagerName`] = managerName,
 		[`{current}/Assigned/Mutation`] = {
 			Text = function()
-				const key = here()
-				const entry = if key then BrainrotCatalog.getEntry(key) else nil
-				return if entry then entry.Mutation else ""
+				return if here() then "Manager" else ""
 			end,
 		},
 		[`{current}/Assigned/Replace/Button`] = assignButton(`{current}/Assigned/Replace/Button`),

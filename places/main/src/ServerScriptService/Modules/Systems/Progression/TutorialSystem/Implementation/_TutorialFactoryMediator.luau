@@ -27,6 +27,7 @@ local function isDone(player: Player, step: number, event: TutorialServerService
 			IsBuilt = data.Factory.Built(),
 			TotalEarned = data.TotalEarned(),
 			Hired = data.Factory.Hired(),
+			HasManager = next(data.Managers.Assigned()) ~= nil,
 			Action = if event then event.Name else nil,
 			Argument = if event then event.Argument else nil,
 		})

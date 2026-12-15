@@ -1117,31 +1117,39 @@ local function giftPicker(layout: Node): Bindings
 end
 
 -- The managers on the Manager Pack card, each with its real chance. The
--- design has six tiles and a big one for the secret manager.
+-- design has six tiles and a big one for the secret manager; tiles without a
+-- manager hide.
 local function bindPackManagers(bindings: Bindings, layout: Node)
-	const managers = ManagerSharedService:GetManagers()
-	local tile = 0
+	const managers = ManagerSharedService:GetPackManagers()
+	const tiles: { [string]: ManagerSharedService.Manager } = {}
+	local count = 0
 	for _, manager in managers do
-		const entry = BrainrotCatalog.getEntry(manager.Key)
-		if not entry then
+		if manager.Rarity == "Secret" then
+			tiles.Secret = manager
+		else
+			count += 1
+			tiles[`Manager{count}`] = manager
+		end
+	end
+	for _, name in
+		{ "Manager1", "Manager2", "Manager3", "Manager4", "Manager5", "Manager6", "Secret" }
+	do
+		const manager = tiles[name]
+		const tile = `{PACK_CARD}/Managers/{name}`
+		if not manager then
+			bindings[tile] = { Visible = false }
 			continue
 		end
-		local name = "Secret"
-		if manager.Rarity ~= "Secret" then
-			tile += 1
-			name = `Manager{tile}`
-		end
-		const button = `{PACK_CARD}/Managers/{name}/Button`
-		const image, offset, size = BrainrotCatalog.smallPicture(entry.Mutation, entry.Name)
+		const button = `{tile}/Button`
 		bindings[`{button}/Picture`] = {
-			Image = image,
-			ImageRectOffset = offset,
-			ImageRectSize = size,
+			Image = ManagerSharedService.picture(manager),
+			ImageRectOffset = Vector2.zero,
+			ImageRectSize = Vector2.zero,
 		}
 		const label = InterfaceParts.fitName(nodeAt(layout, `{button}/ManagerName`), function()
 			return manager.Rarity
 		end)
-		label.Text = entry.Name
+		label.Text = manager.Name
 		bindings[`{button}/ManagerName`] = label
 		const percent = ManagerSharedService.chance(managers, manager.Key) * 100
 		bindings[`{button}/Line`] = { Text = string.format("%.3g%%", percent) }

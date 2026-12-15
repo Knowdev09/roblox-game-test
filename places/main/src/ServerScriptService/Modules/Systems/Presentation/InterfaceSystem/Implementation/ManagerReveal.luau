@@ -9,7 +9,6 @@ const RunService = game:GetService("RunService")
 
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
-const BrainrotCatalog = require("@game/ServerScriptService/Modules/DataCatalogs/BrainrotCatalog")
 const ManagerSharedService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/ManagerSystem/SystemPackage/ManagerSharedService"
 )
@@ -97,14 +96,13 @@ function Module.screen(displayOrder: number): Instance
 	local function key(): string?
 		return keys()[index()]
 	end
-	local function entry(): BrainrotCatalog.Entry?
+	local function manager(): ManagerSharedService.Manager?
 		const current = key()
-		return if current then BrainrotCatalog.getEntry(current) else nil
+		return if current then ManagerSharedService:GetManager(current) else nil
 	end
 	local function rarity(): string
-		const current = key()
-		const manager = if current then ManagerSharedService:GetManager(current) else nil
-		return if manager then manager.Rarity else "Common"
+		const current = manager()
+		return if current then current.Rarity else "Common"
 	end
 
 	const rayAngle = source(0)
@@ -128,7 +126,7 @@ function Module.screen(displayOrder: number): Instance
 
 	const name = InterfaceParts.fitText(InterfaceParts.nodeAt(layout, `{MAIN}/ManagerName`))
 	name.Text = function()
-		const current = entry()
+		const current = manager()
 		return if current then current.Name else ""
 	end
 
@@ -159,8 +157,7 @@ function Module.screen(displayOrder: number): Instance
 		[`{MAIN}/ManagerName`] = name,
 		[`{MAIN}/Mutation`] = {
 			Text = function()
-				const current = entry()
-				return if current then current.Mutation else ""
+				return if manager() then "Manager" else ""
 			end,
 		},
 		[`{MAIN}/Assign/Button`] = {

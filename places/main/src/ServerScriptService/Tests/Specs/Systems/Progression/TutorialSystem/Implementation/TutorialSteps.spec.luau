@@ -23,6 +23,7 @@ local function facts(changes: { [string]: any }): TutorialSteps.Facts
 		IsBuilt = false,
 		TotalEarned = 0,
 		Hired = {},
+		HasManager = false,
 	}
 	for key, value in changes do
 		new[key] = value
@@ -54,6 +55,7 @@ describe("TutorialSteps", function()
 			{ Hired = { ["2/Worker1"] = true } },
 			{ TotalEarned = 1_000 },
 			{ Hired = STAFF },
+			{ HasManager = true },
 		}
 		const notDone: { { [string]: any } } = {
 			{},
@@ -62,6 +64,7 @@ describe("TutorialSteps", function()
 			{},
 			{ TotalEarned = 999 },
 			{ Hired = { ["2/Worker1"] = true, ["2/Carrier"] = true } },
+			{},
 		}
 		const wrong = {}
 		for step = 1, TutorialSteps.Count do

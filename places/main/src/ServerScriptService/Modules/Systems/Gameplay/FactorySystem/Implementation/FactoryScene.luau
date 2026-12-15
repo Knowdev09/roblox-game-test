@@ -7,6 +7,8 @@
 	sees the same without the server moving a single part.
 ]]
 
+const ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 const BrainrotModels = require("@game/ServerScriptService/Modules/Utilities/BrainrotModels")
 
 const FactoryLayout = require("../SystemPackage/FactoryLayout")
@@ -114,6 +116,20 @@ local function spawnBrainrot(key: string, size: number, parent: Instance): Brain
 		built.Base.Parent = built.Model
 		built.Model.Parent = parent
 	end
+	return built
+end
+
+-- Managers have models of their own, in ReplicatedStorage.Managers by key.
+local function spawnManager(key: string, parent: Instance): BrainrotModels.Built?
+	const managers = ReplicatedStorage:FindFirstChild("Managers")
+	const template = if managers then managers:FindFirstChild(key) else nil
+	if not template then
+		return nil
+	end
+	const built = BrainrotModels.fromTemplate(template, MANAGER_SIZE)
+	built.Base.Anchored = true
+	built.Base.Parent = built.Model
+	built.Model.Parent = parent
 	return built
 end
 
@@ -426,15 +442,12 @@ local function stepFinished(self: Scene, view: FloorView)
 	if managerKey ~= view.ManagerKey then
 		view.ManagerKey = managerKey
 		destroyBuilt(view.Manager)
-		const manager = if managerKey
-			then spawnBrainrot(managerKey, MANAGER_SIZE, view.Folder)
-			else nil
+		const manager = if managerKey then spawnManager(managerKey, view.Folder) else nil
 		view.Manager = manager
 		if manager then
 			manager.Base.CFrame = self._Pivot
 				* CFrame.new(FactoryLayout.Manager + FactoryLayout.floorOffset(view.Number))
 				* CFrame.Angles(0, math.pi, 0)
-			BrainrotModels.playIdle(manager.Model, managerKey)
 		end
 	end
 end

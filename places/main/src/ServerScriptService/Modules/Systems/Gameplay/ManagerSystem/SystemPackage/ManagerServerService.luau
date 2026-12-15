@@ -139,7 +139,7 @@ end
 	Returns false, giving nothing, while the player's data is loading.
 ]]
 function Module:OpenPacks(player: Player, count: number): boolean
-	const managers = Module:GetManagers()
+	const managers = Module:GetPackManagers()
 	if #managers == 0 or not getSaved(player) then
 		return false
 	end
@@ -193,7 +193,14 @@ function Module:Start()
 	local function onPlayerAdded(player: Player)
 		const data = DataServerService:WaitForDataAsync(player)
 		if data then
-			data.Managers(ManagerSharedService.normalize(data.Managers()))
+			const saved = ManagerSharedService.normalize(data.Managers())
+			-- A manager no longer in the game leaves its floor, but stays owned.
+			for floor, key in saved.Assigned do
+				if not Module:GetManager(key) then
+					saved.Assigned[floor] = nil
+				end
+			end
+			data.Managers(saved)
 		end
 	end
 	Players.PlayerAdded:Connect(onPlayerAdded)

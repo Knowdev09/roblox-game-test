@@ -606,8 +606,12 @@ local function bindManagers(bindings: Bindings)
 	const kind = source("Managers" :: GiveKind)
 
 	local function nameOf(key: string): string
+		const manager = ManagerSharedService:GetManager(key)
 		const entry = BrainrotCatalog.getEntry(key)
-		return if entry then `{entry.Mutation} {entry.Name}` else key
+		return if manager
+			then manager.Name
+			elseif entry then `{entry.Mutation} {entry.Name}`
+			else key
 	end
 
 	-- Only what some manager has, so no option finds nothing by itself.
@@ -721,8 +725,9 @@ local function bindManagers(bindings: Bindings)
 			return if manager then manager.Rarity elseif entry then entry.Rarity else nil
 		end
 		const name = fitText(nodeAt(tileNode, "Button/ManagerName"))
-		name.Text = if entry and entry.Mutation ~= "Normal"
-			then `{entry.Mutation} {entry.Name}`
+		name.Text = if manager
+			then manager.Name
+			elseif entry and entry.Mutation ~= "Normal" then `{entry.Mutation} {entry.Name}`
 			elseif entry then entry.Name
 			else key
 		const line = InterfaceParts.fitName(nodeAt(tileNode, "Button/Line"), rarity)

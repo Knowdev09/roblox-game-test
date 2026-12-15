@@ -10,8 +10,8 @@ const ManagerSharedService = require(
 )
 
 const MANAGERS: { ManagerSharedService.Manager } = {
-	{ Key = "Common", Rarity = "Common", Boosts = {}, Weight = 3 },
-	{ Key = "Secret", Rarity = "Secret", Boosts = {}, Weight = 1 },
+	{ Key = "Common", Name = "Common", ModelId = 0, Rarity = "Common", Boosts = {}, Weight = 3 },
+	{ Key = "Secret", Name = "Secret", ModelId = 0, Rarity = "Secret", Boosts = {}, Weight = 1 },
 }
 
 type Row = {

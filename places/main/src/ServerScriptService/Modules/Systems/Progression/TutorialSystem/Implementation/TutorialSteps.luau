@@ -14,7 +14,7 @@ const InterfaceFormat = require(
 
 const DESK_COUNT = FactorySharedService.DeskCount
 const STAFF_COUNT = DESK_COUNT + 1
-const BUILD, RIDE, SHIP, HIRE, EARN, AUTOMATE = 1, 2, 3, 4, 5, 6
+const BUILD, RIDE, SHIP, HIRE, EARN, AUTOMATE, MANAGE = 1, 2, 3, 4, 5, 6, 7
 
 export type Facts = {
 	Rebirths: number,
@@ -22,6 +22,8 @@ export type Facts = {
 	TotalEarned: number,
 	-- As FactorySystem saves it: "2/Worker1" to true.
 	Hired: { [string]: boolean },
+	-- Whether a manager works on any floor.
+	HasManager: boolean,
 	-- What the player just did, and on what.
 	Action: string?,
 	Argument: unknown,
@@ -43,14 +45,16 @@ export type View = {
 
 --[[
 	Where the player should go: "StartButton", "Elevator", "Toolbox",
-	"Desk1" to "Desk4", "Assembly", "Belt", or the hire button "Worker1" to
-	"Worker4" and "Carrier".
+	"Desk1" to "Desk4", "Assembly", "Belt", "Manager" (the floor's manager
+	spot), or the hire button "Worker1" to "Worker4" and "Carrier".
 ]]
 export type Guide = { Text: string, Progress: number, Target: string? }
 
 local Module = {}
 
-Module.Count = AUTOMATE
+Module.Count = MANAGE
+-- The manager the last step gives, to put on a floor.
+Module.ManagerKey = "TungTung"
 -- Cash to earn in step 5, from the design.
 Module.EarnGoal = 1_000
 
@@ -90,6 +94,8 @@ function Module.isDone(step: number, facts: Facts): boolean
 		return facts.TotalEarned >= Module.EarnGoal
 	elseif step == AUTOMATE then
 		return isAnyFloorStaffed(facts.Hired)
+	elseif step == MANAGE then
+		return facts.HasManager
 	end
 	return false
 end
@@ -168,6 +174,8 @@ function Module.getGuide(step: number, view: View): Guide
 		}
 	elseif step == SHIP then
 		return guideCraft(view)
+	elseif step == MANAGE then
+		return { Text = "Put your manager Tung Tung to work!", Progress = 0, Target = "Manager" }
 	end
 
 	const staff, price = nextStaff(view)

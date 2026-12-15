@@ -38,7 +38,14 @@ const ManagerSharedService = require(
 )
 
 ManagerSharedService:Configure({
-	{ Key = "Fast", Rarity = "Common", Boosts = { Speed = 0.5 }, Weight = 1 },
+	{
+		Key = "Fast",
+		Name = "Fast",
+		ModelId = 0,
+		Rarity = "Common",
+		Boosts = { Speed = 0.5 },
+		Weight = 1,
+	},
 })
 
 const PLAYER = {} :: any

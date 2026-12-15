@@ -8,13 +8,18 @@
 
 export type BoostKind = "Speed" | "Luck" | "Value"
 export type Manager = {
-	-- The brainrot entry it looks like, and its id in player data. Never
-	-- change the key of a manager live players own.
+	-- Its id in player data, and the name of its model in
+	-- ReplicatedStorage.Managers. Never change the key of a manager live
+	-- players own.
 	Key: string,
+	Name: string,
+	-- The uploaded model, whose thumbnail is the manager's picture.
+	ModelId: number,
 	Rarity: string,
 	-- What it adds to its floor: 0.25 is +25%. A missing kind adds nothing.
 	Boosts: { [BoostKind]: number? },
-	-- How often a pack gives it, next to the weights of the others.
+	-- How often a pack gives it, next to the weights of the others. 0 keeps
+	-- it out of packs.
 	Weight: number,
 }
 export type Saved = {
@@ -49,6 +54,26 @@ function Module:GetManager(key: string): Manager?
 		end
 	end
 	return nil
+end
+
+--[[
+	The manager's picture: a thumbnail of its model.
+]]
+function Module.picture(manager: Manager): string
+	return `rbxthumb://type=Asset&id={manager.ModelId}&w=150&h=150`
+end
+
+--[[
+	The managers packs can give.
+]]
+function Module:GetPackManagers(): { Manager }
+	const list = {}
+	for _, manager in managers do
+		if manager.Weight > 0 then
+			table.insert(list, manager)
+		end
+	end
+	return list
 end
 
 local function totalWeight(list: { Manager }): number

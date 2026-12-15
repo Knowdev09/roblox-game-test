@@ -40,6 +40,7 @@ const SPOTS: { [string]: Vector3 } = {
 	Toolbox = FactoryLayout.Toolbox,
 	Assembly = FactoryLayout.Assembly,
 	Belt = FactoryLayout.BeltStart,
+	Manager = FactoryLayout.Manager,
 }
 
 local Module = {}
