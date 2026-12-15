@@ -4,7 +4,8 @@
 	The people of a factory: workers, carriers and customers. They only exist on
 	the client, which moves them by itself from the factory's times.
 
-	PLACEHOLDER looks: plain colored characters, until the game has its own.
+	Customers wear the avatars of the viewer's friends. Workers, carriers, and
+	customers past the friends are plain colored characters.
 ]]
 
 const Players = game:GetService("Players")
@@ -28,6 +29,10 @@ const SHIRT_COLORS = {
 	Color3.fromRGB(226, 155, 64),
 }
 const PANTS_COLOR = Color3.fromRGB(50, 60, 80)
+const MAX_FRIEND_LOOKS = 12
+-- With fewer friends than this, colored characters make up the rest, so the
+-- same few faces don't keep coming back.
+const MIN_CUSTOMER_LOOKS = 5
 const WORKER_COLOR = Color3.fromRGB(255, 140, 0)
 const CARRIER_COLOR = Color3.fromRGB(0, 120, 255)
 const HAT_COLOR = Color3.fromRGB(255, 205, 40)
@@ -49,16 +54,11 @@ export type Character = {
 local Module = {}
 
 local template: Model? = nil
+const friendTemplates: { Model } = {}
+const lookRandom = Random.new()
+local lastCustomerLook = 0
 
---[[
-	Makes the model every character is copied from. Yields. Characters can't be
-	made before it returns.
-]]
-function Module.prepareAsync()
-	const model = Players:CreateHumanoidModelFromDescriptionAsync(
-		Instance.new("HumanoidDescription"),
-		Enum.HumanoidRigType.R15
-	)
+local function prepareModel(model: Model)
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("LuaSourceContainer") or descendant:IsA("Sound") then
 			descendant:Destroy()
@@ -71,7 +71,73 @@ function Module.prepareAsync()
 	const humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	humanoid.EvaluateStateMachine = false
+end
+
+local function friendIdsAsync(): { number }
+	const ids = {}
+	-- Fails when the friends service is down: customers stay colored then.
+	const ok, pages = pcall(function()
+		return Players:GetFriendsAsync(Players.LocalPlayer.UserId)
+	end)
+	if not ok then
+		return ids
+	end
+	while #ids < MAX_FRIEND_LOOKS do
+		for _, friend in pages:GetCurrentPage() do
+			if #ids < MAX_FRIEND_LOOKS then
+				table.insert(ids, friend.Id)
+			end
+		end
+		if pages.IsFinished or not pcall(function()
+			pages:AdvanceToNextPageAsync()
+		end) then
+			break
+		end
+	end
+	return ids
+end
+
+local function loadFriendLooksAsync()
+	for _, userId in friendIdsAsync() do
+		-- Fails for a friend whose avatar can't load: they are skipped.
+		const ok, model = pcall(function()
+			const description = Players:GetHumanoidDescriptionFromUserIdAsync(userId)
+			return Players:CreateHumanoidModelFromDescriptionAsync(
+				description,
+				Enum.HumanoidRigType.R15
+			)
+		end)
+		if ok then
+			prepareModel(model)
+			table.insert(friendTemplates, model)
+		end
+	end
+end
+
+--[[
+	Makes the model every character is copied from. Yields. Characters can't be
+	made before it returns. Friends' looks keep loading after it.
+]]
+function Module.prepareAsync()
+	const model = Players:CreateHumanoidModelFromDescriptionAsync(
+		Instance.new("HumanoidDescription"),
+		Enum.HumanoidRigType.R15
+	)
+	prepareModel(model)
 	template = model
+	task.spawn(loadFriendLooksAsync)
+end
+
+-- A friend's look for the next customer, or nil for a colored one. Never the
+-- same look twice in a row.
+local function nextFriendLook(): Model?
+	const count = math.max(#friendTemplates, MIN_CUSTOMER_LOOKS)
+	local look = lookRandom:NextInteger(1, count)
+	if look == lastCustomerLook then
+		look = look % count + 1
+	end
+	lastCustomerLook = look
+	return friendTemplates[look]
 end
 
 function Module.isReady(): boolean
@@ -104,14 +170,8 @@ local function addHat(model: Model, color: Color3)
 	end
 end
 
---[[
-	A new character in the parent. The same seed gives the same colors.
-]]
-function Module.create(look: Look, seed: number, parent: Instance): Character
-	assert(template, "prepareAsync must finish before create")
-	const model = template:Clone()
-	model.Name = look
-	const random = Random.new(seed)
+-- Plain colors: skin, a shirt by role, and pants.
+local function paint(model: Model, look: Look, random: Random)
 	const skin = SKIN_COLORS[random:NextInteger(1, #SKIN_COLORS)]
 	const shirt = if look == "Worker"
 		then WORKER_COLOR
@@ -133,6 +193,19 @@ function Module.create(look: Look, seed: number, parent: Instance): Character
 	const bodyColors = model:FindFirstChildOfClass("BodyColors")
 	if bodyColors then
 		bodyColors:Destroy()
+	end
+end
+
+--[[
+	A new character in the parent. The same seed gives the same colors.
+]]
+function Module.create(look: Look, seed: number, parent: Instance): Character
+	assert(template, "prepareAsync must finish before create")
+	const friendLook = if look == "Customer" then nextFriendLook() else nil
+	const model = (friendLook or template):Clone()
+	model.Name = look
+	if not friendLook then
+		paint(model, look, Random.new(seed))
 	end
 	if look ~= "Customer" then
 		addHat(model, if look == "Carrier" then CARRIER_COLOR else HAT_COLOR)
