@@ -9,6 +9,11 @@
 
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+const Vide = require("@game/ReplicatedStorage/Packages/vide")
+
+const BrainrotLabel = require(
+	"@game/ServerScriptService/Modules/Systems/Presentation/InterfaceSystem/SystemPackage/BrainrotLabel"
+)
 const BrainrotModels = require("@game/ServerScriptService/Modules/Utilities/BrainrotModels")
 
 const FactoryLayout = require("../SystemPackage/FactoryLayout")
@@ -56,6 +61,8 @@ type ItemView = {
 	Connection: RBXScriptConnection,
 	LastPoint: Vector3?,
 	IsIdling: boolean,
+	-- Takes down the label shown while it is on display.
+	DestroyLabel: (() -> ())?,
 }
 type FloorView = {
 	Config: Instance,
@@ -103,6 +110,22 @@ local function readItem(config: Instance, last: ItemState?): ItemState
 		PaidAt = config:GetAttribute("PaidAt") :: number?,
 		LastSlot = slot or (if last then last.LastSlot else nil),
 	}
+end
+
+local function showLabel(view: ItemView, isShown: boolean)
+	const built = view.Built
+	if isShown and built and not view.DestroyLabel then
+		view.DestroyLabel = Vide.root(function(destroy)
+			const label = BrainrotLabel.build(built.Base, view.State.Key, built.Height)
+			if label then
+				label.Parent = built.Model
+			end
+			return destroy
+		end)
+	elseif not isShown and view.DestroyLabel then
+		view.DestroyLabel()
+		view.DestroyLabel = nil
+	end
 end
 
 local function destroyBuilt(built: BrainrotModels.Built?)
@@ -159,6 +182,7 @@ function Module.new(state: Instance, plot: Model, parent: Instance): Scene
 			Connection = nil :: any,
 			LastPoint = nil,
 			IsIdling = false,
+			DestroyLabel = nil,
 		}
 		view.Connection = config.AttributeChanged:Connect(function()
 			view.State = readItem(config, view.State)
@@ -170,6 +194,7 @@ function Module.new(state: Instance, plot: Model, parent: Instance): Scene
 		if view then
 			self._Items[config] = nil
 			view.Connection:Disconnect()
+			showLabel(view, false)
 			destroyBuilt(view.Built)
 			if view.Customer then
 				view.Customer.Model:Destroy()
@@ -248,6 +273,7 @@ local function stepItem(
 		return customer ~= nil
 	end
 	if state.PaidAt then
+		showLabel(view, false)
 		-- A customer has it. Without room for another customer, it just goes.
 		if customer then
 			const root = customer.Root.CFrame
@@ -276,6 +302,7 @@ local function stepItem(
 		view.IsIdling = true
 		BrainrotModels.playIdle(built.Model, state.Key)
 	end
+	showLabel(view, state.Slot ~= nil)
 	return customer ~= nil
 end
 
@@ -512,6 +539,7 @@ function Scene.Destroy(self: Scene)
 	end
 	for _, view in self._Items do
 		view.Connection:Disconnect()
+		showLabel(view, false)
 	end
 	self._Folder:Destroy()
 end

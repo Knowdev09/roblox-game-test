@@ -24,6 +24,9 @@ const BELT_STUDS = BELT_START_X - TUBE_X + BELT_Z - TUBE_Z
 const DROP_SPEED = 30
 const MAIN_END_Z = -36
 const LANDING = Vector3.new(TUBE_X, 1.4, -40)
+-- A brainrot jumps from the belt's end to its display slot.
+const JUMP_SECONDS = 0.45
+const JUMP_HEIGHT = 3
 const MAIN_STUDS = TUBE_Z
 	- MAIN_END_Z
 	+ (LANDING - Vector3.new(TUBE_X, BELT_HEIGHT, MAIN_END_Z)).Magnitude
@@ -146,6 +149,7 @@ export type ItemTimes = {
 	StartedAt: number,
 	MainAt: number,
 	Slot: number?,
+	ShownAt: number?,
 }
 
 --[[
@@ -153,7 +157,14 @@ export type ItemTimes = {
 ]]
 function Module.itemPoint(item: ItemTimes, now: number): Vector3
 	if item.Slot then
-		return Module.slot(item.Slot)
+		const slot = Module.slot(item.Slot)
+		const jumped = if item.ShownAt then (now - item.ShownAt) / JUMP_SECONDS else 1
+		-- Only brainrots from a floor arrive by belt.
+		if not item.Floor or jumped >= 1 then
+			return slot
+		end
+		const alpha = math.max(jumped, 0)
+		return LANDING:Lerp(slot, alpha) + Vector3.yAxis * JUMP_HEIGHT * 4 * alpha * (1 - alpha)
 	elseif now >= item.MainAt then
 		return Module.mainBeltPoint(item.Speed, now - item.MainAt)
 	end

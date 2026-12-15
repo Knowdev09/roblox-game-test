@@ -1,8 +1,7 @@
 --!strict
 
 --[[
-	The label above every held brainrot, with its mutation, name, rarity and
-	worth. It uses the BrainrotLabel design.
+	The label above every held brainrot (see BrainrotLabel).
 ]]
 
 const CollectionService = game:GetService("CollectionService")
@@ -11,17 +10,8 @@ const TweenService = game:GetService("TweenService")
 
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
-const BrainrotCatalog = require("@game/ServerScriptService/Modules/DataCatalogs/BrainrotCatalog")
-const BrainrotLabelLayout =
-	require("@game/ServerScriptService/Modules/InterfaceLayouts/World/BrainrotLabel")
-const InterfaceFormat = require(
-	"@game/ServerScriptService/Modules/Systems/Presentation/InterfaceSystem/SystemPackage/InterfaceFormat"
-)
-const InterfaceLayout = require(
-	"@game/ServerScriptService/Modules/Systems/Presentation/InterfaceSystem/SystemPackage/InterfaceLayout"
-)
-const InterfaceScreen = require(
-	"@game/ServerScriptService/Modules/Systems/Presentation/InterfaceSystem/SystemPackage/InterfaceScreen"
+const BrainrotLabel = require(
+	"@game/ServerScriptService/Modules/Systems/Presentation/InterfaceSystem/SystemPackage/BrainrotLabel"
 )
 
 const InventorySharedService = require("../SystemPackage/InventorySharedService")
@@ -30,81 +20,17 @@ const HeldBrainrot = require("@game/ServerScriptService/Modules/Utilities/HeldBr
 const create = Vide.create
 const source = Vide.source
 
-const CENTER = Vector2.new(0.5, 0.5)
--- Studs between the brainrot's top and the label.
-const LABEL_GAP = 0.2
 -- The camera looks this much higher, in studs, while the player holds
 -- something. Without it their own label is behind the cash plate.
 const CAMERA_LIFT = 1.75
 const CAMERA_TWEEN = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
-const RARITY_COLORS: { [string]: Color3 } = {
-	Common = Color3.fromRGB(217, 217, 217),
-	Uncommon = Color3.fromRGB(91, 230, 91),
-	Rare = Color3.fromRGB(70, 160, 255),
-	Epic = Color3.fromRGB(214, 77, 255),
-	Legendary = Color3.fromRGB(255, 230, 0),
-	Mythic = Color3.fromRGB(255, 92, 138),
-}
--- Top and bottom of the mutation's text. Gold keeps the design's colors.
-const MUTATION_COLORS: { [string]: ColorSequence? } = {
-	Normal = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(200, 205, 215)),
-	Diamond = ColorSequence.new(Color3.fromRGB(214, 247, 255), Color3.fromRGB(70, 190, 255)),
-}
-
 local Module = {}
 
 local function label(base: BasePart): Instance?
 	const key = base:GetAttribute(HeldBrainrot.KeyAttribute) :: string?
-	const entry = BrainrotCatalog.getEntry(key or "")
-	if not key or not entry then
-		return nil
-	end
 	const height = (base:GetAttribute(HeldBrainrot.HeightAttribute) or 0) :: number
-	const layout = BrainrotLabelLayout :: any
-	const size = layout.Properties.Size :: UDim2
-	const parts = {}
-	for _, node in layout.Children do
-		const bindings: InterfaceLayout.Bindings = {}
-		if node.Name == "Mutation" then
-			bindings[""] = { Text = string.upper(entry.Mutation) }
-			const colors = MUTATION_COLORS[entry.Mutation]
-			if colors then
-				bindings.UIGradient = { Color = colors }
-				bindings.UIStroke = { Color = Color3.new(0, 0, 0) }
-			end
-		elseif node.Name == "Name" then
-			bindings[""] = { Text = entry.Name }
-		elseif node.Name == "Rarity" then
-			bindings[""] = { Text = entry.Rarity, TextColor3 = RARITY_COLORS[entry.Rarity] }
-		elseif node.Name == "Price" then
-			bindings[""] = { Text = InterfaceFormat.formatWorth(BrainrotCatalog.worth(key)) }
-		end
-		table.insert(parts, InterfaceLayout.render(node, bindings))
-	end
-	return create("BillboardGui")({
-		Name = entry.Name,
-		Adornee = base,
-		MaxDistance = layout.Properties.MaxDistance,
-		Size = function()
-			const scale = InterfaceScreen.partScale()
-			return UDim2.fromOffset(size.X.Offset * scale, size.Y.Offset * scale)
-		end,
-		-- Its bottom edge sits above the brainrot, so it never covers it.
-		SizeOffset = Vector2.new(0, 0.5),
-		StudsOffsetWorldSpace = Vector3.new(0, height + LABEL_GAP, 0),
-
-		create("Frame")({
-			Name = "Label",
-			AnchorPoint = CENTER,
-			BackgroundTransparency = 1,
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = size,
-
-			create("UIScale")({ Scale = InterfaceScreen.partScale }),
-			parts,
-		}),
-	})
+	return if key then BrainrotLabel.build(base, key, height) else nil
 end
 
 local function liftCamera()
