@@ -33,7 +33,8 @@
     "StarterPlayer": {
       "$className": "StarterPlayer",
       "$properties": {
-        "NameDisplayDistance": 0
+        "NameDisplayDistance": 0,
+        "CharacterWalkSpeed": 26
       },
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",

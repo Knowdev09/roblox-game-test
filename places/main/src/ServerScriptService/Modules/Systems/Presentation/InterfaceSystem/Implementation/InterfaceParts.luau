@@ -49,9 +49,6 @@ Module.Art = {
 	BanGavel = "rbxassetid://102235373172385",
 	BadgeOwner = "rbxassetid://76047030958154",
 	BadgeVip = "rbxassetid://129411837620495",
-	RowGold = "rbxassetid://72898102477371",
-	RowPurple = "rbxassetid://115497693258703",
-	RowOrange = "rbxassetid://93446549053036",
 	ButtonGray = "rbxassetid://96409707200018",
 }
 

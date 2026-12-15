@@ -14,12 +14,22 @@ const ManagerServerService = require(
 )
 
 const RewardServerService = require("../SystemPackage/RewardServerService")
+const RewardTypes = require("../SystemPackage/RewardTypes")
 
 local Module = {}
 
 function Module:Init()
 	RewardServerService:RegisterGranter("Cash", function(player, reward)
 		return CashServerService:AddCash(player, reward.Amount)
+	end)
+	-- Amount is seconds of the player's best income, so the reward keeps up
+	-- with their progress.
+	RewardServerService:RegisterGranter("IncomeCash", function(player, reward)
+		const income = CashServerService:GetBestIncome(player)
+		return CashServerService:AddCash(
+			player,
+			math.max(RewardTypes.IncomeCashMinimum, math.floor(income * reward.Amount))
+		)
 	end)
 	-- A boost reward's Amount is its length in seconds.
 	RewardServerService:RegisterGranter("Boost", function(player, reward)

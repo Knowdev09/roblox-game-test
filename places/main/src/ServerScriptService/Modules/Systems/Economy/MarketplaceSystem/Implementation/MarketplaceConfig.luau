@@ -100,7 +100,8 @@ const CONFIG: Config = {
 
 	-- Given once, the first time the player owns the pass (bought or gifted).
 	PassRewards = {
-		Masters = { { Kind = "Cash", Amount = 50000 } },
+		-- 15 minutes of the player's best income, at least $50K.
+		Masters = { { Kind = "IncomeCash", Amount = 15 * 60 } },
 	},
 
 	-- Potion product key to the boost it adds and for how many seconds.

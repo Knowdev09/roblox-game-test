@@ -11,4 +11,8 @@ export type Reward = {
 	Key: string?,
 }
 
-return {}
+return {
+	-- The least an IncomeCash reward gives (Amount is seconds of the player's
+	-- best income), so a new player still gets something.
+	IncomeCashMinimum = 50_000,
+}
