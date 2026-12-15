@@ -2,6 +2,8 @@
 
 const ContentProvider = game:GetService("ContentProvider")
 const GuiService = game:GetService("GuiService")
+const HttpService = game:GetService("HttpService")
+const Players = game:GetService("Players")
 
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
@@ -42,6 +44,7 @@ local Module = {}
 const cash = source(0)
 const income = source(0)
 const diamonds = source(0)
+const luck = source({} :: { [string]: number })
 const boosts = source({} :: { [string]: number })
 const serverBoostEnds = source({} :: { [string]: number })
 const now = source(os.time())
@@ -63,10 +66,14 @@ local areImagesLoaded = false
 
 function Module:Start()
 	InterfaceClientService:MountScreen(function()
-		return InterfaceScreens.hud(cash, income, diamonds, InterfaceWindowBindings.hasIndexReward)
-	end)
-	InterfaceClientService:MountScreen(function()
-		return InterfaceScreens.boosts(shownBoosts)
+		return InterfaceScreens.hud({
+			Cash = cash,
+			Income = income,
+			Diamonds = diamonds,
+			Luck = luck,
+			Boosts = shownBoosts,
+			HasIndexReward = InterfaceWindowBindings.hasIndexReward,
+		})
 	end)
 	InterfaceClientService:MountScreen(InterfaceScreens.playerList)
 	task.spawn(PlayerList.hideRobloxListAsync)
@@ -134,6 +141,18 @@ function Module:Start()
 			task.wait(INCOME_SECONDS)
 		end
 	end)
+
+	-- The server publishes the luck breakdown as JSON (see _LuckDisplaySetup).
+	const player = Players.LocalPlayer
+	local function readLuck()
+		const encoded = player:GetAttribute("LuckBreakdown")
+		const ok, decoded = pcall(function()
+			return HttpService:JSONDecode(encoded :: string)
+		end)
+		luck(if ok and typeof(decoded) == "table" then decoded else {})
+	end
+	player:GetAttributeChangedSignal("LuckBreakdown"):Connect(readLuck)
+	readLuck()
 
 	task.spawn(function()
 		const started = os.clock()

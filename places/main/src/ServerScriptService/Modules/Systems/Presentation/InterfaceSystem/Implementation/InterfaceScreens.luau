@@ -8,7 +8,6 @@
 
 const RunService = game:GetService("RunService")
 const TextService = game:GetService("TextService")
-const UserInputService = game:GetService("UserInputService")
 
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
@@ -32,7 +31,6 @@ const PlotClientService = require(
 const RebirthAnimation = require("./RebirthAnimation")
 
 const BackpackLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Backpack")
-const BoostsLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Boosts")
 const CapsuleOpenLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/CapsuleOpen")
 const CapsuleRevealLayout =
 	require("@game/ServerScriptService/Modules/InterfaceLayouts/CapsuleReveal")
@@ -134,7 +132,7 @@ const CURRENCIES_GAP = 14
 -- touch thumbstick and jump button start on short (phone) screens.
 const COLUMN_BOTTOM_SHARE = 0.74
 
--- Space between the cash plate and the toasts below it.
+-- Space between the Home button and the toasts below it.
 const TOAST_GAP = 8
 const TOAST_SPRING_PERIOD = 0.25
 const TOAST_SPRING_DAMPING = 0.65
@@ -169,15 +167,6 @@ const OWNER_BADGE_IMAGE = "rbxassetid://71628314212841"
 const OWNER_BADGE_OFFSET = Vector2.new(595, 64)
 const OWNER_BADGE_RECT = Vector2.new(32, 32)
 
--- On touch the boosts sit left of the right column, clear of the jump
--- button; elsewhere they keep the design's bottom-right corner.
-const BOOSTS_GAP = 12
-const BOOST_LIST = "Boosts"
--- Boost key to its row in the Boosts design.
-const BOOST_ROWS: { [string]: string } = {
-	Cash = "CashBoost",
-	Luck = "LuckBoost",
-}
 -- How fast the tutorial bar follows the progress.
 const TUTORIAL_FILL_PERIOD = 0.4
 -- The design's box touches the hotbar.
@@ -207,32 +196,34 @@ local function closeWindow()
 	InterfaceClientService:CloseWindow()
 end
 
-local function formatTimeLeft(seconds: number): string
-	const whole = math.ceil(seconds)
-	if whole >= 3600 then
-		return string.format("%d:%02d:%02d", whole // 3600, whole % 3600 // 60, whole % 60)
-	end
-	return string.format("%d:%02d", whole // 60, whole % 60)
-end
-
 --[[
-	The HUD: window buttons in a row on the left with the cash, income and
-	diamonds under them, the Home button top center, and Floors on the right.
-	The Index button shows a "!" while hasIndexReward().
+	The HUD: window buttons in a row on the left with the cash, diamonds, luck
+	and potions under them, the Home button top center, and Floors on the
+	right. The Index button shows a "!" while HasIndexReward().
 ]]
-function Module.hud(
-	cash: () -> number,
-	income: () -> number,
-	diamonds: () -> number,
-	hasIndexReward: () -> boolean
-): Instance
+export type HudProps = {
+	Cash: () -> number,
+	Income: () -> number,
+	Diamonds: () -> number,
+	-- Each luck source's multiplier, by source name.
+	Luck: () -> { [string]: number },
+	-- Running boosts' seconds left, by boost key.
+	Boosts: () -> { [string]: number },
+	HasIndexReward: () -> boolean,
+}
+
+function Module.hud(props: HudProps): Instance
 	const leftNode = InterfaceLayout.find(HudLayout :: any, "Left") :: Node
 	const leftX = (leftNode.Properties.Position :: UDim2).X.Offset
 	const buttonSize = (InterfaceLayout.find(HudLayout :: any, "Left/Shop") :: Node).Properties.Size :: UDim2
 	const leftCount = #HUD_BUTTONS.Left
 	const rowWidth = buttonSize.X.Offset * leftCount + LEFT_ROW_GAP * (leftCount - 1)
 	const rowHeight = buttonSize.Y.Offset
-	const groupHeight = rowHeight + CURRENCIES_GAP + HudExtras.CurrenciesSize.Y
+	const groupHeight = rowHeight
+		+ CURRENCIES_GAP
+		+ HudExtras.CurrenciesSize.Y
+		+ CURRENCIES_GAP
+		+ HudExtras.StatusSize.Y
 
 	-- Centered, unless that runs under the top bar or into the thumbstick.
 	local function columnCenter(halfHeight: number): number
@@ -261,9 +252,9 @@ function Module.hud(
 				end,
 			}),
 			HudExtras.currencies({
-				Cash = cash,
-				Income = income,
-				Diamonds = diamonds,
+				Cash = props.Cash,
+				Income = props.Income,
+				Diamonds = props.Diamonds,
 				OpenCashShop = function()
 					InterfaceClientService:OpenWindow("Shop", "Cash")
 				end,
@@ -275,12 +266,24 @@ function Module.hud(
 					)
 				end,
 			}),
+			HudExtras.status({
+				Luck = props.Luck,
+				Boosts = props.Boosts,
+				OpenPotions = function()
+					InterfaceClientService:OpenWindow("Shop", "Potions")
+				end,
+				Position = function()
+					const scale = InterfaceScreen.partScale()
+					const above = rowHeight + CURRENCIES_GAP * 2 + HudExtras.CurrenciesSize.Y
+					return UDim2.fromOffset(leftX * scale, leftTop() + above * scale)
+				end,
+			}),
 		},
 		-- Replaced by the currency stack.
 		Cash = { Visible = false },
 		-- The "!" shows only when a system has something new to point at.
 		["Left/Shop/Button/Badge"] = { Visible = false },
-		["Left/Index/Button/Badge"] = { Visible = hasIndexReward },
+		["Left/Index/Button/Badge"] = { Visible = props.HasIndexReward },
 		["Right/Floors/Button/Icon"] = InterfaceParts.image(InterfaceParts.Art.Elevator),
 		Left = {
 			AnchorPoint = Vector2.zero,
@@ -368,66 +371,6 @@ function Module.confirm(): Instance
 			},
 			["Confirm/Window/No/Button"] = { Activated = close },
 		},
-	})
-end
-
---[[
-	The running boosts and their time left, bottom right. boosts() holds the
-	seconds left by boost key.
-]]
-function Module.boosts(boosts: () -> { [string]: number }): Instance
-	const preferredInput = source(UserInputService.PreferredInput)
-	cleanup(UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
-		preferredInput(UserInputService.PreferredInput)
-	end))
-	const list = (InterfaceLayout.find(BoostsLayout :: any, BOOST_LIST) :: Node).Properties
-	const designPosition = list.Position :: UDim2
-	const rightColumn = (InterfaceLayout.find(HudLayout :: any, "Right") :: Node).Properties
-	const rightColumnEdge = -(rightColumn.Position :: UDim2).X.Offset
-	const rightColumnWidth = (rightColumn.Size :: UDim2).X.Offset
-
-	const bindings: InterfaceLayout.Bindings = {
-		[BOOST_LIST] = {
-			Visible = function()
-				return not InterfaceClientService:IsHudCovered()
-			end,
-			Position = function()
-				if preferredInput() ~= Enum.PreferredInput.Touch then
-					return designPosition
-				end
-				const scale = InterfaceScreen.partScale()
-				return UDim2.new(
-					1,
-					-(rightColumnEdge + rightColumnWidth + BOOSTS_GAP) * scale,
-					0,
-					InterfaceScreen.viewport().Y * COLUMN_BOTTOM_SHARE
-				)
-			end,
-			create("UIScale")({ Scale = InterfaceScreen.partScale }),
-		},
-		-- One running boost sits in the bottom row, nearest the corner.
-		[`{BOOST_LIST}/UIListLayout`] = { VerticalAlignment = Enum.VerticalAlignment.Bottom },
-	}
-	for key, row in BOOST_ROWS do
-		local function secondsLeft(): number
-			return boosts()[key] or 0
-		end
-		bindings[`{BOOST_LIST}/{row}`] = {
-			Visible = function()
-				return secondsLeft() > 0
-			end,
-		}
-		bindings[`{BOOST_LIST}/{row}/Background/Time`] = {
-			Text = function()
-				return formatTimeLeft(secondsLeft())
-			end,
-		}
-	end
-
-	return InterfaceLayout.screen({
-		Layout = BoostsLayout :: any,
-		Bindings = bindings,
-		DisplayOrder = HUD_DISPLAY_ORDER,
 	})
 end
 
@@ -864,7 +807,6 @@ function Module.images(): { string }
 	const layouts: { any } = {
 		HudLayout,
 		BackpackLayout,
-		BoostsLayout,
 		ConfirmLayout,
 		ThankYouLayout,
 		ManagerRevealLayout,
@@ -877,6 +819,9 @@ function Module.images(): { string }
 		table.insert(layouts, layout)
 	end
 	const images = BrainrotCatalog.sheetImages()
+	for _, image in HudExtras.Images do
+		table.insert(images, image)
+	end
 	for _, image in Module.imagesOf(layouts) do
 		if not table.find(images, image) then
 			table.insert(images, image)

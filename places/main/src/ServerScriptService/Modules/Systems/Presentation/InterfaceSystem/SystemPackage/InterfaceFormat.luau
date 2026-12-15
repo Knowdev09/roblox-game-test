@@ -43,4 +43,15 @@ function Module.formatIncome(amountPerSecond: number): string
 	return `+{Module.formatCash(amountPerSecond)}/s`
 end
 
+--[[
+	A countdown: "4:05", or "1:02:09" from an hour up.
+]]
+function Module.formatTimeLeft(seconds: number): string
+	const whole = math.ceil(seconds)
+	if whole >= 3600 then
+		return string.format("%d:%02d:%02d", whole // 3600, whole % 3600 // 60, whole % 60)
+	end
+	return string.format("%d:%02d", whole // 60, whole % 60)
+end
+
 return Module
