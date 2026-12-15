@@ -54,6 +54,15 @@ describe("FactorySharedService", function()
 		expect(FactorySharedService.getMutation(0.99, 1, true)).toBe("Normal")
 	end)
 
+	it.each({
+		{ Case = "nothing shipped yet", Rate = 0, Expected = 1 },
+		{ Case = "slower than the display serves", Rate = 0.5, Expected = 1 },
+		{ Case = "faster than the display serves", Rate = 2, Expected = 0.6 },
+		{ Case = "past the fastest customers", Rate = 100, Expected = 0.3 },
+	})("browses for less of the usual time as shipping speeds up: $Case", function(row)
+		expect(FactorySharedService.getBrowseShare(row.Rate, 6)).toBeCloseTo(row.Expected)
+	end)
+
 	it("never mutates more than half, however lucky", function()
 		expect(FactorySharedService.getMutation(0.51, 1000, true)).toBe("Normal")
 	end)

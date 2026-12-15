@@ -55,6 +55,8 @@ const MAX_MUTATION_CHANCE = 0.5
 -- one, so its owner can take it first.
 const BROWSE_SECONDS = 5
 const MUTATED_BROWSE_SECONDS = 12
+-- Customers browse no faster than this share of the usual time.
+const MIN_BROWSE_SHARE = 0.3
 
 Module.DeskCount = 4
 Module.FirstFloor = 2
@@ -178,10 +180,21 @@ function Module.getBrowseSeconds(key: string): number
 end
 
 --[[
+	The share of its usual browse time a customer takes, so customers come as
+	fast as the factory ships: shipRate brainrots a second onto slots.
+]]
+function Module.getBrowseShare(shipRate: number, slots: number): number
+	if shipRate <= 0 then
+		return 1
+	end
+	return math.clamp(slots / (shipRate * BROWSE_SECONDS), MIN_BROWSE_SHARE, 1)
+end
+
+--[[
 	The most brainrots a second the belt and the display let through.
 ]]
 function Module.getThroughput(beltSpeed: number, slots: number): number
-	return math.min(beltSpeed / Module.BeltSpacing, slots / BROWSE_SECONDS)
+	return math.min(beltSpeed / Module.BeltSpacing, slots / (BROWSE_SECONDS * MIN_BROWSE_SHARE))
 end
 
 return Module

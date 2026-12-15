@@ -21,10 +21,11 @@ const PART_SIZE = Vector3.new(1.6, 1.6, 1.6)
 const PART_COLOR = Color3.fromRGB(255, 176, 46)
 -- A customer walks in for this long before taking a brainrot.
 const APPROACH_SECONDS = 4.5
+const MIN_APPROACH_SECONDS = 0.5
 -- Customers stand this far in front of what they look at.
 const CUSTOMER_GAP = 3
 -- More customers than this on a plot only cost frames.
-const MAX_CUSTOMERS = 10
+const MAX_CUSTOMERS = 16
 -- Above a character's head, for what they carry.
 const CARRY_HEIGHT = 5.4
 -- Parts of a worker's time: to the toolbox, back, then crafting.
@@ -42,6 +43,7 @@ type ItemState = {
 	StartedAt: number,
 	MainAt: number,
 	Slot: number?,
+	ShownAt: number?,
 	TakenAt: number?,
 	PaidAt: number?,
 	-- The slot it was shown in, after a customer took it.
@@ -96,6 +98,7 @@ local function readItem(config: Instance, last: ItemState?): ItemState
 		StartedAt = config:GetAttribute("StartedAt") :: number,
 		MainAt = config:GetAttribute("MainAt") :: number,
 		Slot = slot,
+		ShownAt = config:GetAttribute("ShownAt") :: number?,
 		TakenAt = config:GetAttribute("TakenAt") :: number?,
 		PaidAt = config:GetAttribute("PaidAt") :: number?,
 		LastSlot = slot or (if last then last.LastSlot else nil),
@@ -191,7 +194,12 @@ local function customerAt(
 ): (Vector3?, Vector3, FactoryCharacters.Motion)
 	const takenAt = state.TakenAt
 	const slot = state.LastSlot
-	if not takenAt or not slot or now < takenAt - APPROACH_SECONDS then
+	-- Busy shops browse quickly: the customer walks in faster to keep up.
+	local approach = APPROACH_SECONDS
+	if takenAt and state.ShownAt then
+		approach = math.clamp(takenAt - state.ShownAt, MIN_APPROACH_SECONDS, APPROACH_SECONDS)
+	end
+	if not takenAt or not slot or now < takenAt - approach then
 		return nil, Vector3.zero, "Idle"
 	end
 	const shelf = FactoryLayout.slot(slot) * Vector3.new(1, 0, 1)
@@ -199,7 +207,7 @@ local function customerAt(
 	local from, to, alpha
 	if now < takenAt then
 		from, to = FactoryLayout.StreetSide, shelf
-		alpha = 1 - (takenAt - now) / APPROACH_SECONDS
+		alpha = 1 - (takenAt - now) / approach
 	elseif not state.PaidAt or now < state.PaidAt then
 		from, to = shelf, FactoryLayout.Counter
 		alpha = (now - takenAt) / FactorySharedService.CheckoutSeconds

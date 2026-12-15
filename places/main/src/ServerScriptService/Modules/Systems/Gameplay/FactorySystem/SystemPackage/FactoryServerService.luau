@@ -237,6 +237,7 @@ local function copyItem(items: Instance, item: FactorySimulation.Item)
 	config:SetAttribute("StartedAt", item.StartedAt)
 	config:SetAttribute("MainAt", item.MainAt)
 	config:SetAttribute("Slot", item.Slot)
+	config:SetAttribute("ShownAt", item.ShownAt)
 	config:SetAttribute("TakenAt", item.TakenAt)
 	config:SetAttribute("PaidAt", item.PaidAt)
 	config.Parent = items

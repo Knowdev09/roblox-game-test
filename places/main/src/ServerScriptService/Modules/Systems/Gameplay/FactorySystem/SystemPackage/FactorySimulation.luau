@@ -10,10 +10,12 @@
 const FactoryLayout = require("./FactoryLayout")
 const FactorySharedService = require("./FactorySharedService")
 
--- A floor stops shipping when its brainrot would wait this long for the main
--- belt, or when this many more than the display holds are on their way.
-const MAX_MAIN_WAIT = 4
-const MAX_QUEUE = 8
+-- A floor holds its brainrots on the assembly table, instead of shipping
+-- them, while one would wait longer than this for the main belt or find the
+-- display full: brainrots waiting on a belt pile up in one spot.
+const MAX_MAIN_WAIT = 0.5
+-- Shipping over this many seconds sets how fast customers come.
+const SHIP_RATE_WINDOW = 30
 
 const DESK_COUNT = FactorySharedService.DeskCount
 
@@ -76,6 +78,8 @@ export type Simulation = typeof(setmetatable(
 		_Environment: Environment,
 		_NextId: number,
 		_MainFreeAt: number,
+		-- When each brainrot of the last SHIP_RATE_WINDOW seconds shipped.
+		_ShippedAt: { number },
 	},
 	Simulation
 ))
@@ -89,6 +93,7 @@ function Module.new(environment: Environment): Simulation
 		_Environment = environment,
 		_NextId = 0,
 		_MainFreeAt = 0,
+		_ShippedAt = {},
 	}, Simulation)
 end
 
@@ -135,7 +140,7 @@ function Simulation.CanShip(self: Simulation, number: number, now: number): bool
 	const speed = self._Environment.GetBeltSpeed()
 	const reachesMain = now + FactoryLayout.floorBeltSeconds(number, speed)
 	return self._MainFreeAt - reachesMain < MAX_MAIN_WAIT
-		and countWaiting(self) < self._Environment.GetSlots() + MAX_QUEUE
+		and countWaiting(self) < self._Environment.GetSlots()
 end
 
 --[[
@@ -145,6 +150,10 @@ function Simulation.Ship(self: Simulation, number: number, key: string, now: num
 	const speed = self._Environment.GetBeltSpeed()
 	const mainAt = math.max(now + FactoryLayout.floorBeltSeconds(number, speed), self._MainFreeAt)
 	self._MainFreeAt = mainAt + FactorySharedService.BeltSpacing / speed
+	while self._ShippedAt[1] and self._ShippedAt[1] < now - SHIP_RATE_WINDOW do
+		table.remove(self._ShippedAt, 1)
+	end
+	table.insert(self._ShippedAt, now)
 	self._NextId += 1
 	const item: Item = {
 		Id = self._NextId,
@@ -176,10 +185,19 @@ local function freeSlot(self: Simulation): number?
 	return nil
 end
 
+-- Brainrots shipped a second lately, or 0 before a full window has passed.
+local function shipRate(self: Simulation, now: number): number
+	const oldest = self._ShippedAt[1]
+	const span = if oldest then now - oldest else 0
+	return if span > 0 then #self._ShippedAt / math.max(span, SHIP_RATE_WINDOW / 2) else 0
+end
+
 local function show(self: Simulation, item: Item, slot: number, now: number)
 	item.Slot = slot
 	item.ShownAt = now
-	item.TakenAt = now + FactorySharedService.getBrowseSeconds(item.Key)
+	item.TakenAt = now
+		+ FactorySharedService.getBrowseSeconds(item.Key)
+			* FactorySharedService.getBrowseShare(shipRate(self, now), self._Environment.GetSlots())
 	self._Environment.ItemChanged(item)
 end
 
@@ -187,7 +205,8 @@ end
 	Puts a brainrot straight on display. Returns nil without a free slot.
 ]]
 function Simulation.Place(self: Simulation, key: string, now: number): Item?
-	const slot = freeSlot(self)
+	-- Brainrots on their way already have a slot each.
+	const slot = if countWaiting(self) < self._Environment.GetSlots() then freeSlot(self) else nil
 	if not slot then
 		return nil
 	end

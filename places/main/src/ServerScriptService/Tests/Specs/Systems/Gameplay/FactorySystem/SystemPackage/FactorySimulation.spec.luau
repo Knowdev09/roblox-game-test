@@ -164,6 +164,16 @@ describe("FactorySimulation", function()
 		expect(simulation:Place(KEY, now)).never.toBeNil()
 	end)
 
+	it("ships no more brainrots than the display has slots for", function()
+		slots = 2
+		simulation:Ship(FLOOR, KEY, now)
+		run(2)
+		simulation:Ship(FLOOR, KEY, now)
+		run(2)
+
+		expect(simulation:CanShip(FLOOR, now)).toBe(false)
+	end)
+
 	it("spaces brainrots on the main belt and stops shipping when it backs up", function()
 		const first = simulation:Ship(FLOOR, KEY, now)
 		const second = simulation:Ship(FLOOR, KEY, now)
