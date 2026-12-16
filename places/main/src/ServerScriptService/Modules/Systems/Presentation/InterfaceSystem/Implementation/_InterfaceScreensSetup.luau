@@ -105,6 +105,7 @@ function Module:Start()
 	InterfaceClientService:MountScreen(InterfaceScreens.notifications)
 	local function hideLoading()
 		isLoadingShown(false)
+		InterfaceClientService:FinishLoading()
 	end
 	InterfaceClientService:MountScreen(function()
 		return InterfaceScreens.loading({

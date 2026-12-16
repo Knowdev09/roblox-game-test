@@ -57,6 +57,8 @@ Module.SectionRequested = Signal.new()
 Module.Notified = Signal.new()
 -- Fires when the "Are you sure?" popup shows.
 Module.ConfirmShown = Signal.new()
+-- Fires once, when the loading screen starts to go away.
+Module.LoadingFinished = Signal.new()
 
 const openWindow = source(nil :: string?)
 const notifications = source({} :: { Notification })
@@ -317,6 +319,27 @@ end
 ]]
 function Module:GetThanks(): Thanks?
 	return thanks()
+end
+
+local isLoadingDone = false
+
+--[[
+	Marks the loading screen as gone. Called once by the screen setup.
+]]
+function Module:FinishLoading()
+	if not isLoadingDone then
+		isLoadingDone = true
+		Module.LoadingFinished:Fire()
+	end
+end
+
+--[[
+	Waits until the loading screen goes away. Yields.
+]]
+function Module:WaitForLoadingAsync()
+	if not isLoadingDone then
+		Module.LoadingFinished:Wait()
+	end
 end
 
 --[[
