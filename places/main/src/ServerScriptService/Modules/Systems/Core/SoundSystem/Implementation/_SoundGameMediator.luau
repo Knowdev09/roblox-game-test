@@ -72,7 +72,7 @@ function Module:Start()
 		end
 	end)
 	FactoryClientService.Cued:Connect(function(name: string, _position: Vector3, isHeard: boolean)
-		const cue = SCENE_CUES[name]
+		const cue = SCENE_CUES[name] or if string.find(name, "^Reveal/") then "Unlock" else nil
 		if cue and isHeard then
 			playFactoryCue(cue)
 		end

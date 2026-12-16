@@ -10,7 +10,7 @@ const Debris = game:GetService("Debris")
 const SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 const SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 
-export type Burst = "Poof" | "Land" | "Cash" | "Confetti"
+export type Burst = "Poof" | "Land" | "Cash" | "Confetti" | "Reveal"
 
 type Style = {
 	Texture: string,
@@ -69,6 +69,18 @@ const STYLES: { [string]: Style } = {
 		Gravity = -25,
 		LightEmission = 0,
 	},
+	-- A rare brainrot coming out of its parts; colored by rarity.
+	Reveal = {
+		Texture = SPARKLE,
+		Color = ColorSequence.new(Color3.new(1, 1, 1)),
+		Count = 40,
+		Size = fade(2.2, 0.4),
+		Speed = NumberRange.new(10, 18),
+		Lifetime = NumberRange.new(0.7, 1.2),
+		Spread = 180,
+		Gravity = -6,
+		LightEmission = 0.5,
+	},
 	-- Buying a button, a floor or building the factory.
 	Confetti = {
 		Texture = SPARKLE,
@@ -125,9 +137,10 @@ local function emitter(style: Style): ParticleEmitter
 end
 
 --[[
-	Plays a burst at a point in the world. It cleans itself up.
+	Plays a burst at a point in the world, in its own colors or the ones
+	given. It cleans itself up.
 ]]
-function Module.burst(kind: Burst, position: Vector3)
+function Module.burst(kind: Burst, position: Vector3, color: ColorSequence?)
 	const style = STYLES[kind]
 	const anchor = Instance.new("Part")
 	anchor.Anchored = true
@@ -138,6 +151,9 @@ function Module.burst(kind: Burst, position: Vector3)
 	anchor.Size = Vector3.one
 	anchor.CFrame = CFrame.new(position)
 	const particles = emitter(style)
+	if color then
+		particles.Color = color
+	end
 	particles.Parent = anchor
 	anchor.Parent = getFolder()
 	particles:Emit(style.Count)

@@ -17,18 +17,62 @@ Module.__index = Module
 -- PLACEHOLDERS: every number and brainrot below waits on the vault's Config To
 -- Ask. They aim at a second production floor after about 10 minutes.
 
--- What each production floor makes, lowest first.
-Module.FloorBrainrots = {
-	"Madudung",
-	"Avocadini Guffo",
-	"Bananini Kittini",
-	"Brr Brr Patapim",
-	"Chimpanzini Bananini",
-	"Cappuccino Assassino",
-	"Cocofanto Elefanto",
-	"Bombardiro Crocodilo",
-	"Los Tralaleritos",
-	"Dragon Cannelloni",
+-- What each production floor can make, lowest first. Every finished brainrot
+-- is rolled from its floor's pool, first the most common. The catalog's
+-- rarities follow the places in the pool.
+Module.FloorPools = {
+	{ "Madudung", "Bambini Crostini", "Banana Dancana", "Bobrito Bandito", "Boneca Ambalabu" },
+	{ "Avocadini Guffo", "Cacto Hipopotamo", "Esok Sekolah", "Fluri Flura", "Lionel Cactuseli" },
+	{
+		"Bananini Kittini",
+		"Lirili Larila",
+		"Agarrini La Pallini",
+		"Bananita Dolphinita",
+		"Blueberrinni Octopusini",
+	},
+	{
+		"Brr Brr Patapim",
+		"Brri Brri Bicus Dicus",
+		"Espresso Signora",
+		"Ganganzelli Trulala",
+		"Gangster Footera",
+	},
+	{
+		"Chimpanzini Bananini",
+		"Glorbo Fruttodrillo",
+		"Ballerina Cappuccina",
+		"Ballerino Lololo",
+		"Burbaloni Luliloli",
+	},
+	{
+		"Cappuccino Assassino",
+		"Cavallo Virtuoso",
+		"Chef Crabracadabra",
+		"Frigo Camelo",
+		"Gorillo Watermelondrillo",
+	},
+	{
+		"Cocofanto Elefanto",
+		"Lerulerulerule",
+		"Bombombini Gusini",
+		"Cachorrito Melonito",
+		"Girafa Celeste",
+	},
+	{
+		"Bombardiro Crocodilo",
+		"Illuminato Triangolo",
+		"Job Job Job Sahur",
+		"Matteo",
+		"Chicleteira Bicicleteira",
+	},
+	{
+		"Los Tralaleritos",
+		"Chicleteirina Bicicleteirina",
+		"Chillin Chili",
+		"Karkerkar Kurkur",
+		"La Vacca Saturno Saturnita",
+	},
+	{ "Dragon Cannelloni", "1x1x1x1", "Garamararam", "La Grande Combinasion", "Meowl" },
 }
 Module.Upgrades = {
 	WorkerSpeed = { BaseCost = 150, CostGrowth = 1.9, Step = 0.1, MaxLevel = 20 },
@@ -48,6 +92,8 @@ const CRAFT_SECONDS = 3.2
 const CARRY_SECONDS = 3.2
 const PLAYER_CRAFT_SECONDS = 1.5
 const BELT_SPEED = 10
+-- How often each place in a floor's pool comes out, first the most common.
+const POOL_WEIGHTS = { 60, 25, 10, 4, 1 }
 const GOLD_CHANCE = 0.05
 const DIAMOND_CHANCE = 0.02
 const MAX_MUTATION_CHANCE = 0.5
@@ -60,7 +106,7 @@ const MIN_BROWSE_SHARE = 0.3
 
 Module.DeskCount = 4
 Module.FirstFloor = 2
-Module.MaxFloor = Module.FirstFloor + #Module.FloorBrainrots - 1
+Module.MaxFloor = Module.FirstFloor + #Module.FloorPools - 1
 Module.SlotsPerUpgrade = 6
 Module.MaxSlots = 24
 Module.PlayerCraftSeconds = PLAYER_CRAFT_SECONDS
@@ -79,10 +125,55 @@ Module.CarriedPart = "Part"
 Module.StateFolderName = "Factories"
 
 --[[
-	The name of the brainrot a floor makes, or nil for a floor that makes none.
+	The brainrots a floor can make, the most common first, or nil for a floor
+	that makes none.
+]]
+function Module.getPool(floor: number): { string }?
+	return Module.FloorPools[floor - Module.FirstFloor + 1]
+end
+
+--[[
+	The brainrot a floor makes most often, or nil for a floor that makes none.
 ]]
 function Module.getBrainrot(floor: number): string?
-	return Module.FloorBrainrots[floor - Module.FirstFloor + 1]
+	const pool = Module.getPool(floor)
+	return if pool then pool[1] else nil
+end
+
+--[[
+	The chance of each place in a floor's pool. Luck multiplies the weight of
+	every place but the most common one.
+]]
+function Module.getPoolChances(luck: number): { number }
+	local total = 0
+	const weights = {}
+	for index, weight in POOL_WEIGHTS do
+		weights[index] = if index == 1 then weight else weight * luck
+		total += weights[index]
+	end
+	for index, weight in weights do
+		weights[index] = weight / total
+	end
+	return weights
+end
+
+--[[
+	The brainrot a floor makes for a roll from 0 to 1, or nil for a floor that
+	makes none.
+]]
+function Module.rollBrainrot(floor: number, roll: number, luck: number): string?
+	const pool = Module.getPool(floor)
+	if not pool then
+		return nil
+	end
+	local below = 0
+	for index, chance in Module.getPoolChances(luck) do
+		below += chance
+		if roll < below then
+			return pool[index]
+		end
+	end
+	return pool[#pool]
 end
 
 --[[

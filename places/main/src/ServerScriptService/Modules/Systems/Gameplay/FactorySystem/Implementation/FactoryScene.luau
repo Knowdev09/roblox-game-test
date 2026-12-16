@@ -125,6 +125,24 @@ local function cue(name: string, position: Vector3, isHeard: boolean)
 	FactoryClientService.Cued:Fire(name, position, isHeard)
 end
 
+-- Rarities that come out of their parts with a colored burst.
+const REVEALED_RARITIES: { [string]: true? } = {
+	Rare = true,
+	Epic = true,
+	Legendary = true,
+	Mythic = true,
+}
+
+-- The parts combining into a brainrot, with a reveal for a rare one. The
+-- owner always hears the reveal, even where the combine itself is quiet.
+local function combine(key: string, position: Vector3, isHeard: boolean, isOwn: boolean)
+	cue("Combine", position, isHeard)
+	const entry = BrainrotCatalog.getEntry(key)
+	if entry and REVEALED_RARITIES[entry.Rarity] then
+		cue(`Reveal/{entry.Rarity}`, position, isOwn)
+	end
+end
+
 local function readItem(config: Instance, last: ItemState?): ItemState
 	const slot = config:GetAttribute("Slot") :: number?
 	return {
@@ -560,7 +578,7 @@ local function stepCarrier(self: Scene, view: FloorView, now: number, deltaTime:
 		-- The carrier takes each brainrot the moment its parts combine.
 		if key and not view.IsFresh then
 			const top = FactoryLayout.AssemblyTop + FactoryLayout.floorOffset(view.Number)
-			cue("Combine", self._Pivot * (top + Vector3.yAxis * 1.5), false)
+			combine(key, self._Pivot * (top + Vector3.yAxis * 1.5), false, self._IsOwn)
 		end
 		destroyBuilt(view.Carried)
 		view.CarriedKey = key
@@ -597,9 +615,10 @@ local function stepFinished(self: Scene, view: FloorView)
 		end
 		if #list > lastCount and not view.IsFresh then
 			const top = FactoryLayout.AssemblyTop + Vector3.xAxis * ((#list - 2) * FINISHED_GAP)
-			cue(
-				"Combine",
+			combine(
+				list[#list],
 				self._Pivot * (top + FactoryLayout.floorOffset(view.Number) + Vector3.yAxis * 1.5),
+				self._IsOwn,
 				self._IsOwn
 			)
 		end

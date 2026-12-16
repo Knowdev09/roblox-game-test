@@ -55,6 +55,8 @@ const PART_SIZE = Vector3.new(2, 2, 2)
 const PART_COLOR = Color3.fromRGB(255, 176, 46)
 -- The elevator puts players this far above the floor.
 const ARRIVE_HEIGHT = 3
+-- Pulls everyone in the server hears about.
+const ANNOUNCED_RARITIES: { [string]: true? } = { Legendary = true, Mythic = true }
 
 const TOO_FAR = "Too far away"
 const HANDS_FULL = "Your hands are full"
@@ -172,15 +174,20 @@ local function production(player: Player): (number, number)
 		end
 		const carrySeconds = Module.getCarrySeconds(upgradeMultiplier(player, "WalkSpeed"))
 		const floorRate = 1 / math.max(workerSeconds(player, floor), carrySeconds)
-		const gold, diamond = Module.getMutationChances(
-			FloorBonusServerService:GetMultiplier(player, floor, "Luck"),
-			hasDiamond(player)
-		)
+		const luck = FloorBonusServerService:GetMultiplier(player, floor, "Luck")
+		const gold, diamond = Module.getMutationChances(luck, hasDiamond(player))
 		-- A gold one sells for twice as much and a diamond one for three times.
 		const average = 1 + gold + 2 * diamond
-		const name = Module.getBrainrot(floor) or ""
+		const pool = Module.getPool(floor) or {}
+		local poolPrice = 0
+		for index, chance in Module.getPoolChances(luck) do
+			const name = pool[index]
+			if name then
+				poolPrice += chance * salePrice(player, `Normal/{name}`, floor)
+			end
+		end
 		rate += floorRate
-		income += floorRate * average * salePrice(player, `Normal/{name}`, floor)
+		income += floorRate * average * poolPrice
 	end
 	const limit = Module.getThroughput(
 		Module.getBeltSpeed(upgradeMultiplier(player, "ConveyorSpeed")),
@@ -403,12 +410,10 @@ local function placeBuildings(factory: Factory)
 end
 
 local function rollBrainrot(player: Player, floor: number): string
-	const mutation: BrainrotCatalog.Mutation = Module.getMutation(
-		random:NextNumber(),
-		FloorBonusServerService:GetMultiplier(player, floor, "Luck"),
-		hasDiamond(player)
-	)
-	const name = Module.getBrainrot(floor) or ""
+	const luck = FloorBonusServerService:GetMultiplier(player, floor, "Luck")
+	const mutation: BrainrotCatalog.Mutation =
+		Module.getMutation(random:NextNumber(), luck, hasDiamond(player))
+	const name = Module.rollBrainrot(floor, random:NextNumber(), luck) or ""
 	const key = BrainrotCatalog.entryKey(mutation, name)
 	const saved = getSaved(player)
 	if saved then
@@ -416,8 +421,15 @@ local function rollBrainrot(player: Player, floor: number): string
 			return made + 1
 		end)
 	end
-	if mutation ~= "Normal" then
-		notify(player, "Mutation", `{mutation} {name}!`)
+	const entry = BrainrotCatalog.getEntry(key)
+	const rarity = if entry then entry.Rarity else "Common"
+	const label = if mutation == "Normal" then name else `{mutation} {name}`
+	if ANNOUNCED_RARITIES[rarity] then
+		for _, other in Players:GetPlayers() do
+			notify(other, "Announcement", `{player.DisplayName} pulled a {rarity} {label}!`)
+		end
+	elseif rarity == "Epic" or mutation ~= "Normal" then
+		notify(player, "Mutation", `{rarity} {label}!`)
 	end
 	Module.Made:Fire(player, key)
 	return key

@@ -28,6 +28,39 @@ describe("FactorySharedService", function()
 		expect(FactorySharedService.getBrainrot(1)).toBeNil()
 	end)
 
+	it("rolls the most common brainrot low and the rarest at the top", function()
+		const pool = FactorySharedService.getPool(2) :: { string }
+
+		expect(FactorySharedService.rollBrainrot(2, 0, 1)).toBe(pool[1])
+		expect(FactorySharedService.rollBrainrot(2, 0.999, 1)).toBe(pool[#pool])
+		expect(FactorySharedService.rollBrainrot(1, 0.5, 1)).toBeNil()
+	end)
+
+	it("makes rare brainrots likelier with luck", function()
+		const plain = FactorySharedService.getPoolChances(1)
+		const lucky = FactorySharedService.getPoolChances(2)
+
+		expect(lucky[#lucky]).toBeGreaterThan(plain[#plain])
+		expect(lucky[1]).toBeLessThan(plain[1])
+	end)
+
+	it("gives each place in a pool the rarity the catalog lists for it", function()
+		const expected = { "Common", "Uncommon", "Rare", "Epic" }
+		const problems = {}
+		for floor = FactorySharedService.FirstFloor, FactorySharedService.MaxFloor do
+			for index, name in FactorySharedService.getPool(floor) :: { string } do
+				const entry = BrainrotCatalog.getEntry(BrainrotCatalog.entryKey("Normal", name))
+				const rarity = if entry then entry.Rarity else "missing"
+				const isTop = index == 5 and (rarity == "Legendary" or rarity == "Mythic")
+				if expected[index] ~= rarity and not isTop then
+					table.insert(problems, `floor {floor}: {name} is {rarity}`)
+				end
+			end
+		end
+
+		expect(problems).toEqual({})
+	end)
+
 	it("prices only real buttons, on production floors", function()
 		expect(FactorySharedService.getStaffPrice(2, "Worker1")).toBe(10)
 		expect(FactorySharedService.getStaffPrice(1, "Worker1")).toBeNil()
