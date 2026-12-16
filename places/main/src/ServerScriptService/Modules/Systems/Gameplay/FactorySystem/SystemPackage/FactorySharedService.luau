@@ -86,6 +86,13 @@ const STAFF_PRICE_GROWTH = 6
 const FLOOR_PRICE = 1_000
 const FLOOR_PRICE_GROWTH = 6.5
 const SLOT_PRICES = { 500, 10_000, 250_000 }
+-- What unlocking each podium past the first few costs.
+const PODIUM_PRICES = { 5_000, 50_000, 500_000, 5_000_000, 50_000_000 }
+-- A brainrot on a podium earns this share of its sale price every second.
+const PODIUM_INCOME_SHARE = 0.01
+-- Pulls worth keeping go to the pickup shelf instead of the display.
+const KEPT_RARITIES: { [string]: true? } =
+	{ Rare = true, Epic = true, Legendary = true, Mythic = true }
 -- Seconds a worker walks and crafts for one part, and a carrier's whole trip.
 const WALK_SECONDS = 4.8
 const CRAFT_SECONDS = 3.2
@@ -108,6 +115,10 @@ Module.DeskCount = 4
 Module.FirstFloor = 2
 Module.MaxFloor = Module.FirstFloor + #Module.FloorPools - 1
 Module.SlotsPerUpgrade = 6
+-- Podiums open from the start, and in all.
+Module.StartPodiums = 3
+Module.MaxPodiums = Module.StartPodiums + #PODIUM_PRICES
+Module.PodiumIncomeShare = PODIUM_INCOME_SHARE
 Module.MaxSlots = 24
 Module.PlayerCraftSeconds = PLAYER_CRAFT_SECONDS
 -- Finished brainrots that fit on a floor's assembly table.
@@ -221,6 +232,23 @@ end
 ]]
 function Module.getSlotPrice(level: number): number?
 	return SLOT_PRICES[level + 1]
+end
+
+--[[
+	What unlocking the next podium costs when this many are open, or nil when
+	all are.
+]]
+function Module.getPodiumPrice(open: number): number?
+	return PODIUM_PRICES[open - Module.StartPodiums + 1]
+end
+
+--[[
+	Whether a brainrot is a pull worth keeping: rare or mutated. Whether it
+	goes to the shelf also depends on the player's podiums.
+]]
+function Module.isKeeper(key: string): boolean
+	const entry = BrainrotCatalog.getEntry(key)
+	return entry ~= nil and (KEPT_RARITIES[entry.Rarity] == true or entry.Mutation ~= "Normal")
 end
 
 --[[

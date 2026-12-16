@@ -19,6 +19,7 @@ const STEP_SECONDS = 0.1
 local now: number
 local slots: number
 local sold: { string }
+local kept: { [string]: true? }
 local simulation: FactorySimulation.Simulation
 
 -- A floor without its display slots: where things stand is the template's.
@@ -49,6 +50,7 @@ describe("FactorySimulation", function()
 		now = 1000
 		slots = 6
 		sold = {}
+		kept = {}
 		simulation = FactorySimulation.new({
 			GetWorkerSeconds = function()
 				return 8
@@ -64,6 +66,9 @@ describe("FactorySimulation", function()
 			end,
 			MakeBrainrot = function()
 				return KEY
+			end,
+			ShouldKeep = function(key)
+				return kept[key] == true
 			end,
 			FloorChanged = function() end,
 			ItemChanged = function() end,
@@ -125,6 +130,29 @@ describe("FactorySimulation", function()
 		-- Those that are paid for stay a moment, while their customer leaves.
 		expect(made >= #sold).toBe(true)
 		expect(#sold <= 12).toBe(true)
+	end)
+
+	it("keeps a pull worth keeping on the shelf instead of selling it", function()
+		kept[KEY] = true
+		const item = simulation:Ship(FLOOR, KEY, now)
+
+		run(60)
+
+		expect(sold).toEqual({})
+		expect(item.Shelf).toBe(1)
+		expect(simulation:Take(item.Id, now)).toBe(item)
+	end)
+
+	it("sells a pull worth keeping once the shelf is full", function()
+		kept[KEY] = true
+		for _ = 1, 6 do
+			simulation:Ship(FLOOR, KEY, now)
+			run(1)
+		end
+
+		run(60)
+
+		expect(#sold).toBe(1)
 	end)
 
 	it("pays once for one shipped brainrot and then forgets it", function()

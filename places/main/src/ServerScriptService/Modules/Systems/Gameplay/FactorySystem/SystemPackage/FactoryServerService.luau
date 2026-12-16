@@ -75,6 +75,8 @@ type Factory = {
 	Carry: { Tool: Tool, Key: string?, Floor: number }?,
 	-- The button the player stands on, so it is pressed once.
 	Pad: string?,
+	-- Podium earnings not paid yet: cash is paid in whole numbers.
+	PodiumBank: number,
 }
 
 --[[
@@ -155,6 +157,44 @@ local function salePrice(player: Player, key: string, floor: number?): number
 	return (BrainrotCatalog.worth(key) or 0) * upgradeMultiplier(player, "Price") * bonus
 end
 
+local function openPodiums(saved: any): number
+	return math.min(Module.StartPodiums + saved.PodiumLevel(), Module.MaxPodiums)
+end
+
+-- What the player's podium brainrots earn a second, before their own
+-- multipliers.
+local function podiumIncome(player: Player): number
+	const saved = getSaved(player)
+	if not saved then
+		return 0
+	end
+	local income = 0
+	for index, key in saved.Podiums() :: { [string]: string } do
+		if (tonumber(index) or math.huge) <= openPodiums(saved) then
+			income += salePrice(player, key, nil) * Module.PodiumIncomeShare
+		end
+	end
+	return income
+end
+
+-- Whether a pull beats the weakest open podium, an empty one counting as
+-- nothing.
+local function shouldKeep(player: Player, key: string): boolean
+	const saved = getSaved(player)
+	if not saved or not Module.isKeeper(key) then
+		return false
+	end
+	const podiums = saved.Podiums() :: { [string]: string }
+	const worth = BrainrotCatalog.worth(key) or 0
+	for index = 1, openPodiums(saved) do
+		const placed = podiums[tostring(index)]
+		if not placed or (BrainrotCatalog.worth(placed) or 0) < worth then
+			return true
+		end
+	end
+	return false
+end
+
 -- Brainrots a second the fully staffed floors make, and the cash they bring
 -- before the player's own multipliers.
 local function production(player: Player): (number, number)
@@ -194,7 +234,7 @@ local function production(player: Player): (number, number)
 		Module.getSlots(saved.SlotLevel())
 	)
 	const share = if rate > limit then limit / rate else 1
-	return rate * share, income * share
+	return rate * share, income * share + podiumIncome(player)
 end
 
 --[[
@@ -245,6 +285,7 @@ local function copyItem(items: Instance, item: FactorySimulation.Item)
 	config:SetAttribute("StartedAt", item.StartedAt)
 	config:SetAttribute("MainAt", item.MainAt)
 	config:SetAttribute("Slot", item.Slot)
+	config:SetAttribute("Shelf", item.Shelf)
 	config:SetAttribute("ShownAt", item.ShownAt)
 	config:SetAttribute("TakenAt", item.TakenAt)
 	config:SetAttribute("PaidAt", item.PaidAt)
@@ -268,6 +309,11 @@ local function refreshState(factory: Factory)
 	factory.State:SetAttribute("Built", saved.Built())
 	factory.State:SetAttribute("Floors", saved.Floors())
 	factory.State:SetAttribute("Slots", Module.getSlots(saved.SlotLevel()))
+	factory.State:SetAttribute("Podiums", openPodiums(saved))
+	const podiums = saved.Podiums() :: { [string]: string }
+	for index = 1, Module.MaxPodiums do
+		factory.State:SetAttribute(`Podium{index}`, podiums[tostring(index)])
+	end
 	factory.State:SetAttribute("Income", income)
 	const data = DataServerService:GetData(factory.Player)
 	factory.State:SetAttribute("Rebirths", if data then data.Rebirths() else 0)
@@ -461,6 +507,9 @@ local function createFactory(player: Player, plotId: number, plot: Model): Facto
 		MakeBrainrot = function(floor)
 			return rollBrainrot(player, floor)
 		end,
+		ShouldKeep = function(key)
+			return shouldKeep(player, key)
+		end,
 		FloorChanged = function(floor)
 			copyFloor(state, floor)
 		end,
@@ -487,6 +536,7 @@ local function createFactory(player: Player, plotId: number, plot: Model): Facto
 		Simulation = simulation,
 		FloorModels = {},
 		Connections = {},
+		PodiumBank = 0,
 	}
 end
 
@@ -887,6 +937,91 @@ actions.TakeItem = function(factory, place, _floor, argument)
 	return nil
 end
 
+-- The podium a request names, when the player stands at it in their display
+-- room.
+local function podiumAt(factory: Factory, place: Vector3, argument: unknown): number?
+	if
+		typeof(argument) ~= "number"
+		or argument ~= math.floor(argument)
+		or argument < 1
+		or argument > Module.MaxPodiums
+		or not factory.Headquarters
+	then
+		return nil
+	end
+	return if isNear(place, FactoryLayout.podium(argument)) then argument else nil
+end
+
+local function setPodium(factory: Factory, index: number, key: string?)
+	const saved = getSaved(factory.Player)
+	const podiums = table.clone(saved.Podiums())
+	podiums[tostring(index)] = key
+	saved.Podiums(podiums)
+	refreshState(factory)
+end
+
+-- Puts the brainrot in the player's hand on a podium. One already there goes
+-- to the backpack.
+actions.PlacePodium = function(factory, place, _floor, argument)
+	const saved = getSaved(factory.Player)
+	const index = podiumAt(factory, place, argument)
+	const key = InventoryServerService:GetHeld(factory.Player)
+	if not saved or not index then
+		return TOO_FAR
+	elseif index > openPodiums(saved) then
+		return "Unlock this podium first"
+	elseif not key or InventoryServerService:GetCount(factory.Player, key) == 0 then
+		return "Hold a brainrot first"
+	end
+	const previous = saved.Podiums()[tostring(index)]
+	if previous and not InventoryServerService:Add(factory.Player, previous) then
+		return "Your inventory is still loading"
+	elseif not InventoryServerService:Remove(factory.Player, key) then
+		if previous then
+			InventoryServerService:Remove(factory.Player, previous)
+		end
+		return "Hold a brainrot first"
+	end
+	setPodium(factory, index, key)
+	return nil
+end
+
+-- Takes a brainrot off a podium into the backpack.
+actions.TakePodium = function(factory, place, _floor, argument)
+	const saved = getSaved(factory.Player)
+	const index = podiumAt(factory, place, argument)
+	const key = if saved and index then saved.Podiums()[tostring(index)] else nil
+	if not index then
+		return TOO_FAR
+	elseif not key then
+		return "This podium is empty"
+	elseif not InventoryServerService:Add(factory.Player, key) then
+		return "Your inventory is still loading"
+	end
+	setPodium(factory, index, nil)
+	notify(factory.Player, "Success", "It's in your backpack")
+	return nil
+end
+
+-- Unlocks the next podium.
+actions.UnlockPodium = function(factory, place, _floor, argument)
+	const saved = getSaved(factory.Player)
+	const index = podiumAt(factory, place, argument)
+	if not saved or not index then
+		return TOO_FAR
+	end
+	const open = openPodiums(saved)
+	const price = Module.getPodiumPrice(open)
+	if index ~= open + 1 or not price then
+		return "Unlock the podiums in order"
+	elseif pay(factory.Player, price) then
+		saved.PodiumLevel(saved.PodiumLevel() + 1)
+		refreshState(factory)
+		notify(factory.Player, "Success", "Podium unlocked!")
+	end
+	return nil
+end
+
 actions.Upgrade = function(factory, _place, floor, argument)
 	const saved = getSaved(factory.Player)
 	if floor ~= 1 or not factory.Headquarters then
@@ -995,13 +1130,21 @@ function Module:IsNearItem(player: Player, plotId: number, item: FactorySimulati
 	return (root.Position - factory.Pivot * point).Magnitude <= REACH
 end
 
+local function payPodiums(factory: Factory)
+	factory.PodiumBank += podiumIncome(factory.Player) * SCREEN_SECONDS
+	if factory.PodiumBank * CashServerService:GetMultiplier(factory.Player) >= 1 then
+		CashServerService:AddEarnings(factory.Player, factory.PodiumBank)
+		factory.PodiumBank = 0
+	end
+end
+
 -- Brainrots the player put on display themselves go back to them. Those the
 -- factory made are sold.
 local function settle(factory: Factory)
 	for _, item in factory.Simulation.Items do
 		if item.IsPaid then
 			continue
-		elseif not item.Floor and not item.PaidAt then
+		elseif item.Shelf or (not item.Floor and not item.PaidAt) then
 			InventoryServerService:Add(factory.Player, item.Key)
 		else
 			const price = salePrice(factory.Player, item.Key, item.Floor)
@@ -1057,6 +1200,7 @@ function Module:Start()
 			checkPad(factory)
 			factory.Simulation:Step(now)
 			if isScreenTime then
+				payPodiums(factory)
 				refreshState(factory)
 			end
 		end

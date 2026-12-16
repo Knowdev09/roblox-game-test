@@ -31,6 +31,10 @@ const GLOW_COLOR = Color3.fromRGB(255, 210, 78)
 const GLOW_WAITING_TRANSPARENCY = 0.6
 const GLOW_FILL_DONE = 0.35
 const PART_COLOR = Color3.fromRGB(255, 176, 46)
+const PODIUM_WIDTH = 4.5
+const PODIUM_COLOR = Color3.fromRGB(255, 210, 78)
+const PODIUM_LOCKED_COLOR = Color3.fromRGB(150, 150, 160)
+const PODIUM_LOCKED_TRANSPARENCY = 0.5
 -- A customer walks in for this long before taking a brainrot.
 const APPROACH_SECONDS = 4.5
 const MIN_APPROACH_SECONDS = 0.5
@@ -58,6 +62,7 @@ type ItemState = {
 	StartedAt: number,
 	MainAt: number,
 	Slot: number?,
+	Shelf: number?,
 	ShownAt: number?,
 	TakenAt: number?,
 	PaidAt: number?,
@@ -75,6 +80,13 @@ type ItemView = {
 	DestroyLabel: (() -> ())?,
 	HasLanded: boolean,
 	HasPaid: boolean,
+}
+type PodiumView = {
+	Base: BasePart,
+	IsOpen: boolean?,
+	Key: string?,
+	Built: BrainrotModels.Built?,
+	DestroyLabel: (() -> ())?,
 }
 type DeskPart = {
 	Model: Instance,
@@ -114,6 +126,7 @@ export type Scene = typeof(setmetatable(
 		_Items: { [Instance]: ItemView },
 		_Connections: { RBXScriptConnection },
 		_Floor: FloorView?,
+		_Podiums: { PodiumView },
 		_IsOwn: boolean,
 	},
 	Scene
@@ -152,6 +165,7 @@ local function readItem(config: Instance, last: ItemState?): ItemState
 		StartedAt = config:GetAttribute("StartedAt") :: number,
 		MainAt = config:GetAttribute("MainAt") :: number,
 		Slot = slot,
+		Shelf = config:GetAttribute("Shelf") :: number?,
 		ShownAt = config:GetAttribute("ShownAt") :: number?,
 		TakenAt = config:GetAttribute("TakenAt") :: number?,
 		PaidAt = config:GetAttribute("PaidAt") :: number?,
@@ -218,6 +232,7 @@ function Module.new(state: Instance, plot: Model, parent: Instance): Scene
 		_Items = {},
 		_Connections = {},
 		_Floor = nil :: FloorView?,
+		_Podiums = {},
 		_IsOwn = state:GetAttribute("OwnerId") == Players.LocalPlayer.UserId,
 	}, Scene) :: any
 
@@ -331,12 +346,13 @@ local function stepItem(
 		end
 	end
 	const shownAt = state.ShownAt
-	if state.Slot and state.Floor and shownAt and not view.HasLanded then
+	const isShown = state.Slot ~= nil or state.Shelf ~= nil
+	if isShown and state.Floor and shownAt and not view.HasLanded then
 		const landedAt = shownAt + FactoryLayout.JumpSeconds
 		if now >= landedAt then
 			view.HasLanded = true
 			if now - landedAt < CUE_SECONDS then
-				cue("Land", self._Pivot * FactoryLayout.slot(state.Slot), self._IsOwn)
+				cue("Land", self._Pivot * FactoryLayout.itemPoint(state, now), self._IsOwn)
 			end
 		end
 	end
@@ -365,17 +381,17 @@ local function stepItem(
 		const last = view.LastPoint
 		view.LastPoint = point
 		const heading = if last then (point - last) * Vector3.new(1, 0, 1) else Vector3.zero
-		const turn = if state.Slot
+		const turn = if isShown
 			then DISPLAY_TURN
 			elseif heading.Magnitude > 0.001 then CFrame.lookAlong(Vector3.zero, heading)
 			else (self._Pivot:Inverse() * built.Base.CFrame).Rotation
 		built.Base.CFrame = self._Pivot * (turn + point)
 	end
-	if state.Slot and not view.IsIdling then
+	if isShown and not view.IsIdling then
 		view.IsIdling = true
 		BrainrotModels.playIdle(built.Model, state.Key)
 	end
-	showLabel(view, state.Slot ~= nil)
+	showLabel(view, isShown)
 	return customer ~= nil
 end
 
@@ -673,6 +689,69 @@ local function stepFloor(self: Scene, floor: number, now: number, deltaTime: num
 	end
 end
 
+local function createPodiumBase(self: Scene, index: number): BasePart
+	const base = Instance.new("Part")
+	base.Name = `Podium{index}`
+	base.Anchored = true
+	base.CanQuery = false
+	base.CanTouch = false
+	base.Material = Enum.Material.SmoothPlastic
+	base.Shape = Enum.PartType.Cylinder
+	base.Size = Vector3.new(FactoryLayout.PodiumHeight, PODIUM_WIDTH, PODIUM_WIDTH)
+	-- A cylinder lies along X, so it is turned to stand up.
+	base.CFrame = self._Pivot
+		* CFrame.new(FactoryLayout.podium(index) - Vector3.yAxis * FactoryLayout.PodiumHeight / 2)
+		* CFrame.Angles(0, 0, math.pi / 2)
+	base.Parent = self._Folder
+	return base
+end
+
+-- Draws each podium: open ones bright, locked ones faded, with their brainrot
+-- on top.
+local function stepPodiums(self: Scene)
+	for index = 1, FactorySharedService.MaxPodiums do
+		local view = self._Podiums[index]
+		if not view then
+			view = { Base = createPodiumBase(self, index) }
+			self._Podiums[index] = view
+		end
+		const isBuilt = self._State:GetAttribute("Built") == true
+		const isOpen = index <= (self._State:GetAttribute("Podiums") :: number? or 0)
+		if view.IsOpen ~= isOpen then
+			view.IsOpen = isOpen
+			view.Base.Color = if isOpen then PODIUM_COLOR else PODIUM_LOCKED_COLOR
+			view.Base.Transparency = if isOpen then 0 else PODIUM_LOCKED_TRANSPARENCY
+		end
+		view.Base.Parent = if isBuilt then self._Folder else nil
+		const key = self._State:GetAttribute(`Podium{index}`) :: string?
+		if key ~= view.Key then
+			view.Key = key
+			if view.DestroyLabel then
+				view.DestroyLabel()
+				view.DestroyLabel = nil
+			end
+			destroyBuilt(view.Built)
+			view.Built = if key then spawnBrainrot(key, ITEM_SIZE, self._Folder) else nil
+			const built = view.Built
+			if built and key then
+				built.Base.CFrame = self._Pivot * (DISPLAY_TURN + FactoryLayout.podium(index))
+				BrainrotModels.playIdle(built.Model, key)
+				const entry = BrainrotCatalog.getEntry(key)
+				if entry then
+					FactoryEffects.attachAura(built.Base, built.Height, entry.Mutation)
+				end
+				view.DestroyLabel = Vide.root(function(destroy)
+					const label = BrainrotLabel.build(built.Base, key, built.Height)
+					if label then
+						label.Parent = built.Model
+					end
+					return destroy
+				end)
+			end
+		end
+	end
+end
+
 --[[
 	Moves everything to where it is now. floor is the floor the player is on:
 	only its workers are drawn.
@@ -685,6 +764,7 @@ function Scene.Step(self: Scene, floor: number, now: number, deltaTime: number)
 		end
 	end
 	stepFloor(self, floor, now, deltaTime)
+	stepPodiums(self)
 end
 
 function Scene.Destroy(self: Scene)
@@ -694,6 +774,11 @@ function Scene.Destroy(self: Scene)
 	for _, view in self._Items do
 		view.Connection:Disconnect()
 		showLabel(view, false)
+	end
+	for _, view in self._Podiums do
+		if view.DestroyLabel then
+			view.DestroyLabel()
+		end
 	end
 	self._Folder:Destroy()
 end

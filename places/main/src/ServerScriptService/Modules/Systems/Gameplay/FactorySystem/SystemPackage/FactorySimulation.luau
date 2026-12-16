@@ -54,6 +54,9 @@ export type Item = {
 	MainAt: number,
 	ArrivesAt: number,
 	Slot: number?,
+	-- Its spot on the pickup shelf, where it waits for the player instead of
+	-- a customer.
+	Shelf: number?,
 	ShownAt: number?,
 	-- When a customer takes it off the display, and when they pay.
 	TakenAt: number?,
@@ -67,6 +70,8 @@ export type Environment = {
 	GetSlots: () -> number,
 	-- Picks the entry key of a brainrot the floor just finished.
 	MakeBrainrot: (floor: number) -> string,
+	-- Whether a brainrot from a floor stops on the pickup shelf.
+	ShouldKeep: (key: string) -> boolean,
 	FloorChanged: (floor: Floor) -> (),
 	ItemChanged: (item: Item) -> (),
 	ItemRemoved: (item: Item) -> (),
@@ -133,7 +138,7 @@ end
 local function countWaiting(self: Simulation): number
 	local count = 0
 	for _, item in self.Items do
-		if not item.PaidAt then
+		if not item.PaidAt and not item.Shelf then
 			count += 1
 		end
 	end
@@ -214,6 +219,21 @@ local function freeSlot(self: Simulation): number?
 	for slot = 1, self._Environment.GetSlots() do
 		if not used[slot] then
 			return slot
+		end
+	end
+	return nil
+end
+
+local function freeShelf(self: Simulation): number?
+	const used = {}
+	for _, item in self.Items do
+		if item.Shelf then
+			used[item.Shelf] = true
+		end
+	end
+	for spot = 1, FactoryLayout.ShelfCount do
+		if not used[spot] then
+			return spot
 		end
 	end
 	return nil
@@ -383,8 +403,21 @@ end
 
 local function runItem(self: Simulation, item: Item, now: number)
 	const takenAt = item.TakenAt
-	if not takenAt then
+	if item.Shelf then
+		return
+	elseif not takenAt then
 		if now >= item.ArrivesAt then
+			const shelf = if item.Floor
+					and not item.IsPlaced
+					and self._Environment.ShouldKeep(item.Key)
+				then freeShelf(self)
+				else nil
+			if shelf then
+				item.Shelf = shelf
+				item.ShownAt = now
+				self._Environment.ItemChanged(item)
+				return
+			end
 			const slot = freeSlot(self)
 			if slot then
 				show(self, item, slot, now)

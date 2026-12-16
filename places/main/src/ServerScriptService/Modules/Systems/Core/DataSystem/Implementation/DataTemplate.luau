@@ -111,6 +111,10 @@ local Module = {
 			ConveyorSpeed = 0,
 		},
 		SlotLevel = 0,
+		-- Entry keys on the display room's podiums, by podium number ("1"),
+		-- and how many podiums past the first few are unlocked.
+		Podiums = {} :: { [string]: string },
+		PodiumLevel = 0,
 		-- Brainrots ever made.
 		Made = 0,
 	},

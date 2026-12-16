@@ -50,6 +50,29 @@ Module.Counter = Vector3.new(33, DISPLAY_SURFACE, -67)
 Module.StreetSide = Vector3.new(0, DISPLAY_SURFACE, -98)
 
 const DESK_X = { -36, -14, 8, 30 }
+-- Along the display room's back wall: the pickup shelf next to where the belt
+-- ends, then the podiums.
+const BACK_WALL_Z = -37
+const SHELF_X = -33
+const PODIUM_X = -4
+const SHELF_GAP = 4.5
+const PODIUM_GAP = 6.4
+Module.ShelfCount = 5
+Module.PodiumHeight = 2
+
+--[[
+	Where a brainrot on the pickup shelf stands. Spot 1 to ShelfCount.
+]]
+function Module.shelf(index: number): Vector3
+	return Vector3.new(SHELF_X + (index - 1) * SHELF_GAP, 1.4, BACK_WALL_Z)
+end
+
+--[[
+	The top of a podium, where its brainrot stands.
+]]
+function Module.podium(index: number): Vector3
+	return Vector3.new(PODIUM_X + (index - 1) * PODIUM_GAP, 1.4 + Module.PodiumHeight, BACK_WALL_Z)
+end
 
 --[[
 	How high a floor's zero is above the plot's.
@@ -150,15 +173,18 @@ export type ItemTimes = {
 	StartedAt: number,
 	MainAt: number,
 	Slot: number?,
+	Shelf: number?,
 	ShownAt: number?,
 }
 
 --[[
-	Where a brainrot on its way to the display, or on it, is.
+	Where a brainrot on its way to the display or the shelf, or on it, is.
 ]]
 function Module.itemPoint(item: ItemTimes, now: number): Vector3
-	if item.Slot then
-		const slot = Module.slot(item.Slot)
+	if item.Slot or item.Shelf then
+		const slot = if item.Shelf
+			then Module.shelf(item.Shelf)
+			else Module.slot(item.Slot :: number)
 		const jumped = if item.ShownAt then (now - item.ShownAt) / JUMP_SECONDS else 1
 		-- Only brainrots from a floor arrive by belt.
 		if not item.Floor or jumped >= 1 then

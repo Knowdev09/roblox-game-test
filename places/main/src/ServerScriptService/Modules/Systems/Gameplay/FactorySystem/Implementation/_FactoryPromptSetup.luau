@@ -10,6 +10,9 @@ const Players = game:GetService("Players")
 const RunService = game:GetService("RunService")
 
 const BrainrotCatalog = require("@game/ServerScriptService/Modules/DataCatalogs/BrainrotCatalog")
+const InterfaceFormat = require(
+	"@game/ServerScriptService/Modules/Systems/Presentation/InterfaceSystem/SystemPackage/InterfaceFormat"
+)
 const InventorySharedService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/InventorySystem/SystemPackage/InventorySharedService"
 )
@@ -19,6 +22,7 @@ const PlotSharedService = require(
 
 const FactoryClientService = require("../SystemPackage/FactoryClientService")
 const FactoryLayout = require("../SystemPackage/FactoryLayout")
+const FactorySharedService = require("../SystemPackage/FactorySharedService")
 
 const CHECK_SECONDS = 0.1
 const ACTIVATION_DISTANCE = 11
@@ -198,6 +202,8 @@ local function findItem(root: Folder, position: Vector3, now: number): NearItem?
 					StartedAt = config:GetAttribute("StartedAt") :: number,
 					MainAt = config:GetAttribute("MainAt") :: number,
 					Slot = config:GetAttribute("Slot") :: number?,
+					Shelf = config:GetAttribute("Shelf") :: number?,
+					ShownAt = config:GetAttribute("ShownAt") :: number?,
 				}, now)
 			const distance = (place - position).Magnitude
 			if distance < nearestDistance then
@@ -229,6 +235,34 @@ local function checkItem(root: Folder, position: Vector3, isCarrying: boolean)
 		setPrompt("Item", place, price, nameOf(item.Key), function()
 			FactoryClientService.StealRequested:Fire(item.PlotId, item.Id)
 		end)
+	end
+end
+
+-- The podiums in the player's display room: place the held brainrot, take
+-- one off, or unlock the next.
+local function checkPodiums(state: Instance, pivot: CFrame, isHolding: boolean)
+	const isBuilt = state:GetAttribute("Built") == true
+	const open = state:GetAttribute("Podiums") :: number? or 0
+	for index = 1, FactorySharedService.MaxPodiums do
+		const key = state:GetAttribute(`Podium{index}`) :: string?
+		local action: string?, request: string = nil, "PlacePodium"
+		if index <= open and isHolding then
+			action = if key then "Swap" else "Place"
+		elseif index <= open and key then
+			action, request = "Take", "TakePodium"
+		elseif index == open + 1 then
+			const price = FactorySharedService.getPodiumPrice(open)
+			if price then
+				action, request = `Unlock {InterfaceFormat.formatCash(price)}`, "UnlockPodium"
+			end
+		end
+		setPrompt(
+			`Podium{index}`,
+			pivot * (FactoryLayout.podium(index) + Vector3.yAxis * ITEM_PROMPT_HEIGHT),
+			if isBuilt then action else nil,
+			if key then nameOf(key) else "Podium",
+			act(request, index)
+		)
 	end
 end
 
@@ -284,6 +318,7 @@ local function check(root: Folder)
 	const isHolding = player:GetAttribute(InventorySharedService.HeldAttribute) ~= nil
 	checkFloor(state:FindFirstChild(`Floor{floor}`), floor, pivot, carried, isHolding)
 	checkMachines(state:GetAttribute("Built") == true, pivot, isHolding)
+	checkPodiums(state, pivot, isHolding)
 	setPrompt(
 		"Display",
 		pivot * (FactoryLayout.Landing + Vector3.yAxis * PROMPT_HEIGHT),
