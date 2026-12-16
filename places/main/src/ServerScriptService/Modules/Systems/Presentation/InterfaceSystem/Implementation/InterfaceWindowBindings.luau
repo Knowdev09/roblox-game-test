@@ -127,6 +127,7 @@ const MIRRORED_FIELDS = {
 	"Factory",
 	"LastSpin",
 	"Level",
+	"StarterPackBought",
 }
 const SETTING_KEYS = { "Music", "SoundEffects", "LowGraphics", "HideOtherPlots", "Notifications" }
 -- Roblox fonts draw this private-use character as the Robux symbol.
@@ -1570,39 +1571,38 @@ local function index(layout: Node): Bindings
 	return bindings
 end
 
+--[[
+	Whether the one-time Starter Pack can still be bought. False until the
+	data loads.
+]]
+function Module.canBuyStarterPack(): boolean
+	return field("StarterPackBought") == false
+end
+
+-- The reward cards keep the design's text, which matches MarketplaceConfig.
 local function starterPack(layout: Node): Bindings
+	const buyPath = "StarterPackPopup/Window/Buy/Button"
+	local function isBought(): boolean
+		return field("StarterPackBought") == true
+	end
+	const buy = grayWhen(nodeAt(layout, buyPath).Properties, isBought)
+	buy.Activated = function()
+		if not isBought() then
+			promptProduct("StarterPack")
+		end
+	end
 	const bindings: Bindings = {
-		["StarterPack/Window/Buy/Button"] = {
+		[buyPath] = buy,
+		["StarterPackPopup/Window/MaybeLater/Button"] = {
 			Activated = function()
-				promptProduct("StarterPack")
+				InterfaceClientService:CloseWindow()
 			end,
 		},
 	}
-	bindRobuxButton(
-		bindings,
-		layout,
-		"StarterPack/Window/Buy/Button",
-		priceText("Product", "StarterPack")
-	)
-	-- The design has one label per reward kind.
-	for _, reward in MarketplaceConfig.StarterPack do
-		if reward.Kind == "Cash" then
-			bindings["StarterPack/Window/Cash/Label"] = { Text = `{formatReward(reward)} Cash` }
-		elseif reward.Kind == "Boost" then
-			bindings["StarterPack/Window/Potion/Label"] = { Text = formatReward(reward) }
-		elseif reward.Kind == "Brainrot" then
-			const entry = BrainrotCatalog.getEntry(reward.Key or "")
-			const label =
-				InterfaceParts.fitText(nodeAt(layout, "StarterPack/Window/Brainrot/Label"))
-			label.Text = formatReward(reward)
-			bindings["StarterPack/Window/Brainrot/Label"] = label
-			bindings["StarterPack/Window/Brainrot/Icon"] = {
-				Image = if entry then BrainrotCatalog.picture(entry.Mutation, entry.Name) else "",
-				ImageRectOffset = Vector2.zero,
-				ImageRectSize = Vector2.zero,
-			}
-		end
-	end
+	const price = priceText("Product", "StarterPack")
+	bindRobuxButton(bindings, layout, buyPath, function()
+		return if isBought() then "Owned" else price()
+	end)
 	return bindings
 end
 

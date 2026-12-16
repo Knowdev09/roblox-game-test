@@ -126,11 +126,13 @@ const CONFIG: Config = {
 	-- PLACEHOLDER: what each rebirth multiplies MinimumCash by.
 	CashMinimumGrowth = 2,
 
-	-- PLACEHOLDER brainrot: the design names Tung Sahur, who has no model yet.
+	-- Keep in sync with the StarterPackPopup design's reward cards, which show
+	-- these as fixed text.
 	StarterPack = {
 		{ Kind = "Cash", Amount = 25000 },
 		{ Kind = "Boost", Key = "Luck", Amount = 30 * 60 },
-		{ Kind = "Brainrot", Key = "Gold/Bananini Kittini", Amount = 1 },
+		{ Kind = "Manager", Key = "PinguinoGraffettino", Amount = 1 },
+		{ Kind = "Boost", Key = "Cash", Amount = 30 * 60 },
 	},
 
 	-- VIP perks; its chat tag and gold name are in the Social systems.

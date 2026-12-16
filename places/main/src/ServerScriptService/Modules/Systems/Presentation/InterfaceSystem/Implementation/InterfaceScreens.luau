@@ -65,7 +65,8 @@ const SettingsLayout = require("@game/ServerScriptService/Modules/InterfaceLayou
 const ThankYouLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/ThankYou")
 const ShopLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Shop")
 const SpinRewardLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/SpinReward")
-const StarterPackLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/StarterPack")
+const StarterPackPopupLayout =
+	require("@game/ServerScriptService/Modules/InterfaceLayouts/StarterPackPopup")
 const TitlesLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Titles")
 const TutorialLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Tutorial")
 
@@ -104,7 +105,7 @@ const WINDOWS: { [string]: Node } = {
 	Settings = SettingsLayout :: any,
 	Shop = ShopLayout :: any,
 	SpinReward = SpinRewardLayout :: any,
-	StarterPack = StarterPackLayout :: any,
+	StarterPack = StarterPackPopupLayout :: any,
 	-- The design has five rows; the pass titles come after them.
 	Titles = InterfaceLayout.withCopies(
 		TitlesLayout :: any,

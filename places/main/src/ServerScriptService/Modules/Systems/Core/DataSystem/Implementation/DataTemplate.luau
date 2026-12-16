@@ -115,6 +115,9 @@ local Module = {
 		Made = 0,
 	},
 
+	-- MarketplaceSystem: whether the one-time Starter Pack was bought.
+	StarterPackBought = false,
+
 	-- TutorialSystem: steps done.
 	TutorialStep = 0,
 

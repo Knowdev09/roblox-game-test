@@ -90,7 +90,12 @@ function Module:Init()
 	end
 
 	MarketplaceServerService:RegisterProductHandler("StarterPack", function(player: Player): boolean
-		return RewardServerService:GrantAll(player, MarketplaceConfig.StarterPack)
+		const data = DataServerService:GetData(player)
+		if not data or not RewardServerService:GrantAll(player, MarketplaceConfig.StarterPack) then
+			return false
+		end
+		data.StarterPackBought(true)
+		return true
 	end)
 
 	MarketplaceServerService:RegisterProductHandler(

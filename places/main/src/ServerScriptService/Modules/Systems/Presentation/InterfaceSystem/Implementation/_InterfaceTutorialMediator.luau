@@ -8,6 +8,7 @@ const TutorialClientService = require(
 
 const InterfaceClientService = require("../SystemPackage/InterfaceClientService")
 const InterfaceScreens = require("./InterfaceScreens")
+const InterfaceWindowBindings = require("./InterfaceWindowBindings")
 
 local Module = {}
 
@@ -16,6 +17,9 @@ function Module:Init()
 	TutorialClientService.GuideChanged:Connect(guide)
 	TutorialClientService.Completed:Connect(function()
 		InterfaceClientService:Notify("Success", "Tutorial complete!")
+		if InterfaceWindowBindings.canBuyStarterPack() then
+			InterfaceClientService:OpenWindow("StarterPack")
+		end
 	end)
 	InterfaceClientService:MountScreen(function()
 		return InterfaceScreens.tutorial(guide)
