@@ -79,10 +79,7 @@ function Module:Start()
 	end)
 	InterfaceClientService:MountScreen(InterfaceScreens.playerList)
 	PlayerList.ShowProfile = ProfileWindow.open
-	InterfaceClientService:MountScreen(function()
-		return ProfileWindow.build(EditProfileWindow.open)
-	end)
-	InterfaceClientService:MountScreen(EditProfileWindow.build)
+	ProfileWindow.Edit = EditProfileWindow.open
 	task.spawn(PlayerList.hideRobloxListAsync)
 	for _, name in InterfaceScreens.WindowNames do
 		InterfaceClientService:MountScreen(function()

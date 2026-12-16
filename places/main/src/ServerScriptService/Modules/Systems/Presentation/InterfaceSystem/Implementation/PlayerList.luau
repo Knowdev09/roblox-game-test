@@ -12,39 +12,31 @@ const StarterGui = game:GetService("StarterGui")
 
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
-const MarketplaceSharedService = require(
-	"@game/ServerScriptService/Modules/Systems/Economy/MarketplaceSystem/SystemPackage/MarketplaceSharedService"
-)
-
-const PlayerListLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/PlayerList")
+const PlayerListLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/PlayerList2")
 
 const InterfaceClientService = require("../SystemPackage/InterfaceClientService")
 const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
 const InterfaceScreen = require("../SystemPackage/InterfaceScreen")
-const DrawnParts = require("./DrawnParts")
 const InterfaceParts = require("./InterfaceParts")
 const PlayerPopover = require("./PlayerPopover")
 
 const cleanup = Vide.cleanup
 const create = Vide.create
+const derive = Vide.derive
 const source = Vide.source
 const spring = Vide.spring
 const values = Vide.values
 
 const LIST = "Players/List"
--- The design's art for the player's own row, and for everyone else's.
+-- The design's rows: the player's own, everyone else's, and one whose card
+-- is open.
 const OWN_ROW = "Player1"
 const OTHER_ROW = "Player2"
--- PLACEHOLDER: who gets the Owner badge.
+const SELECTED_ROW = "Player3"
+-- PLACEHOLDER: who gets the Owner chat tag.
 const OWNER_IDS = { 3039420771 }
-const VIP_ATTRIBUTE = MarketplaceSharedService.PASS_ATTRIBUTE_PREFIX .. "VIP"
 const CORE_GUI_ATTEMPTS = 10
 const PANEL = "Players"
-const TOGGLE_IMAGE = "rbxassetid://135277353771331"
-const TOGGLE_SIZE = 62
--- The tab sits left of the list's header, overlapping it slightly.
-const TOGGLE_POSITION = Vector2.new(-58, 6)
-const LEVEL_COLOR = Color3.fromRGB(110, 210, 255)
 const SLIDE_PERIOD = 0.3
 const POPOVER_GAP = 8
 
@@ -64,15 +56,15 @@ const popoverTop = source(0)
 Module.ShowProfile = nil :: ((player: Player) -> ())?
 
 --[[
-	Whether the list shows. Read it inside a binding to follow it.
-]]
---[[
-	Whether the user gets the Owner badge.
+	Whether the user gets the Owner chat tag.
 ]]
 function Module.isOwner(userId: number): boolean
 	return table.find(OWNER_IDS, userId) ~= nil
 end
 
+--[[
+	Whether the list shows. Read it inside a binding to follow it.
+]]
 function Module.isShown(): boolean
 	return isOpen()
 end
@@ -94,14 +86,6 @@ local function readPlayers(): { Player }
 	return list
 end
 
-local function withImage(image: string, properties: { [string]: any }): { [string]: any }
-	const merged = InterfaceParts.image(image)
-	for key, value in properties do
-		merged[key] = value
-	end
-	return merged
-end
-
 -- A player's level, from the attribute ProfileServerService keeps.
 local function levelText(player: Player): () -> string
 	const level = source(player:GetAttribute("Level"))
@@ -115,21 +99,18 @@ local function levelText(player: Player): () -> string
 end
 
 local function buildRow(player: Player, order: () -> number): Instance
-	const design = InterfaceParts.nodeAt(
-		Module.Layout,
-		`{LIST}/{if player == Players.LocalPlayer then OWN_ROW else OTHER_ROW}`
-	)
-	const isVip = source(player:GetAttribute(VIP_ATTRIBUTE) == true)
-	cleanup(player:GetAttributeChangedSignal(VIP_ATTRIBUTE):Connect(function()
-		isVip(player:GetAttribute(VIP_ATTRIBUTE) == true)
-	end))
-	const isPremium = source(player.MembershipType == Enum.MembershipType.Premium)
-	cleanup(player:GetPropertyChangedSignal("MembershipType"):Connect(function()
-		isPremium(player.MembershipType == Enum.MembershipType.Premium)
-	end))
+	const isOwn = player == Players.LocalPlayer
+	const design =
+		InterfaceParts.nodeAt(Module.Layout, `{LIST}/{if isOwn then OWN_ROW else OTHER_ROW}`)
+	const selectedArt =
+		InterfaceParts.nodeAt(Module.Layout, `{LIST}/{SELECTED_ROW}/Background`).Properties
+	const isSelected = derive(function()
+		return popoverTarget() == player
+	end)
+	const art = InterfaceParts.nodeAt(design, "Background").Properties
 	const displayName =
 		InterfaceParts.fitText(InterfaceParts.nodeAt(design, "Background/DisplayName"))
-	displayName.Text = player.DisplayName
+	displayName.Text = if isOwn then "You" else player.DisplayName
 	const username = InterfaceParts.fitText(InterfaceParts.nodeAt(design, "Background/Username"))
 	username.Text = `@{player.Name}`
 	local row: Instance
@@ -159,27 +140,19 @@ local function buildRow(player: Player, order: () -> number): Instance
 				end,
 			}),
 		},
+		Background = {
+			ImageRectOffset = function()
+				return if isSelected() then selectedArt.ImageRectOffset else art.ImageRectOffset
+			end,
+		},
 		["Background/Avatar"] = {
 			Image = `rbxthumb://type=AvatarHeadShot&id={player.UserId}&w=150&h=150`,
+			ImageRectOffset = Vector2.zero,
+			ImageRectSize = Vector2.zero,
 		},
 		["Background/DisplayName"] = displayName,
 		["Background/Username"] = username,
-		["Background/Badges/Owner"] = withImage(InterfaceParts.Art.BadgeOwner, {
-			Visible = Module.isOwner(player.UserId),
-		}),
-		["Background/Badges/VIP"] = withImage(InterfaceParts.Art.BadgeVip, { Visible = isVip }),
-		["Background/Badges/Premium"] = { Visible = isPremium },
-		["Background/Badges/Verified"] = { Visible = player.HasVerifiedBadge },
-		-- Last in the right-aligned badges, so it stays in view.
-		["Background/Badges"] = {
-			DrawnParts.outlined({
-				LayoutOrder = 100,
-				Size = UDim2.fromOffset(0, 34),
-				Text = levelText(player),
-				TextColor3 = LEVEL_COLOR,
-				TextSize = 20,
-			}),
-		},
+		["Background/Level"] = { Text = levelText(player) },
 	})
 	return row
 end
@@ -192,6 +165,9 @@ function Module.screen(displayOrder: number): Instance
 	cleanup(Players.PlayerAdded:Connect(refresh))
 	const panelNode = InterfaceLayout.find(Module.Layout, PANEL) :: InterfaceLayout.Node
 	const designPosition = panelNode.Properties.Position :: UDim2
+	const toggleX = (
+		(InterfaceLayout.find(panelNode, "Toggle") :: InterfaceLayout.Node).Properties.Position :: UDim2
+	).X.Offset
 	cleanup(Players.PlayerRemoving:Connect(function(leaving: Player)
 		if popoverTarget() == leaving then
 			popoverTarget(nil)
@@ -224,18 +200,6 @@ function Module.screen(displayOrder: number): Instance
 							designPosition.Y.Offset
 						)
 				end, SLIDE_PERIOD),
-				DrawnParts.button({
-					Name = "Toggle",
-					Position = UDim2.fromOffset(TOGGLE_POSITION.X, TOGGLE_POSITION.Y),
-					Size = UDim2.fromOffset(TOGGLE_SIZE, TOGGLE_SIZE),
-				}, {
-					AutoButtonColor = false,
-					BackgroundTransparency = 1,
-					Image = TOGGLE_IMAGE,
-					Rotation = spring(function()
-						return if isOpen() then 180 else 0
-					end, SLIDE_PERIOD),
-				}, {}, Module.toggle),
 				PlayerPopover.build({
 					Target = popoverTarget,
 					ViewProfile = function(player: Player)
@@ -245,9 +209,15 @@ function Module.screen(displayOrder: number): Instance
 						end
 					end,
 					Position = function()
-						return UDim2.fromOffset(TOGGLE_POSITION.X - POPOVER_GAP, popoverTop())
+						return UDim2.fromOffset(toggleX - POPOVER_GAP, popoverTop())
 					end,
 				}),
+			},
+			["Players/Toggle/Button"] = { Activated = Module.toggle },
+			["Players/Toggle/Button/Arrow"] = {
+				Rotation = spring(function()
+					return if isOpen() then 0 else 180
+				end, SLIDE_PERIOD),
 			},
 			["Players/Header/Count"] = {
 				Text = function()

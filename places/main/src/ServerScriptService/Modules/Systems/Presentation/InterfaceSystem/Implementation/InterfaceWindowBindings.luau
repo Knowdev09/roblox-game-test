@@ -65,7 +65,9 @@ const cashBundleAmount = require(
 const InterfaceClientService = require("../SystemPackage/InterfaceClientService")
 const InterfaceFormat = require("../SystemPackage/InterfaceFormat")
 const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
+const EditProfileWindow = require("./EditProfileWindow")
 const FloorManagerWindow = require("./FloorManagerWindow")
+const ProfileWindow = require("./ProfileWindow")
 const FloorsWindow = require("./FloorsWindow")
 const InterfaceParts = require("./InterfaceParts")
 const MachineWindows = require("./MachineWindows")
@@ -1625,6 +1627,10 @@ function Module.forWindow(name: string, layout: Node): Bindings?
 		return titles(layout)
 	elseif name == "GiftPicker" then
 		return giftPicker(layout)
+	elseif name == "Profile" then
+		return ProfileWindow.bindings(layout)
+	elseif name == "EditProfile" then
+		return EditProfileWindow.bindings(layout)
 	elseif name == "FloorManager" then
 		return FloorManagerWindow.bindings(layout, fields.Managers)
 	elseif name == "Floors" then

@@ -25,7 +25,6 @@ const LoadingScreen = require("./LoadingScreen")
 const MachineWindows = require("./MachineWindows")
 const ManagerReveal = require("./ManagerReveal")
 const PlayerList = require("./PlayerList")
-const PlayerPopover = require("./PlayerPopover")
 const ProfileWindow = require("./ProfileWindow")
 const PlotClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/PlotSystem/SystemPackage/PlotClientService"
@@ -54,6 +53,11 @@ const MutationRevealLayout =
 	require("@game/ServerScriptService/Modules/InterfaceLayouts/MutationReveal")
 const NotificationsLayout =
 	require("@game/ServerScriptService/Modules/InterfaceLayouts/Notifications")
+const EditProfileLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/EditProfile")
+const LuckTooltipLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/LuckTooltip")
+const PlayerPopoverLayout =
+	require("@game/ServerScriptService/Modules/InterfaceLayouts/PlayerPopover")
+const ProfileLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Profile")
 const OfflineEarningsLayout =
 	require("@game/ServerScriptService/Modules/InterfaceLayouts/OfflineEarnings")
 const RebirthLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Rebirth")
@@ -77,6 +81,7 @@ type Node = InterfaceLayout.Node
 const WINDOWS: { [string]: Node } = {
 	CapsuleOpen = CapsuleOpenLayout :: any,
 	DailyRewards = DailyRewardsLayout :: any,
+	EditProfile = EditProfileLayout :: any,
 	-- Its tiles are built from a sample tile at runtime.
 	FloorManager = InterfaceLayout.withoutItems(
 		FloorManagerLayout :: any,
@@ -94,6 +99,7 @@ const WINDOWS: { [string]: Node } = {
 	Index = InterfaceLayout.withoutItems(IndexLayout :: any, "Index/Window/List"),
 	MutateConfirm = MutateConfirmLayout :: any,
 	OfflineEarnings = OfflineEarningsLayout :: any,
+	Profile = ProfileLayout :: any,
 	Rebirth = RebirthLayout :: any,
 	Settings = SettingsLayout :: any,
 	Shop = ShopLayout :: any,
@@ -812,12 +818,14 @@ function Module.images(): { string }
 		MutationRevealLayout,
 		TutorialLayout,
 		PlayerList.Layout,
+		PlayerPopoverLayout,
+		LuckTooltipLayout,
 	}
 	for _, layout in WINDOWS do
 		table.insert(layouts, layout)
 	end
 	const images = BrainrotCatalog.sheetImages()
-	for _, list in { HudExtras.Images, PlayerPopover.Images, ProfileWindow.Images } do
+	for _, list in { HudExtras.Images, ProfileWindow.Images } do
 		for _, image in list do
 			table.insert(images, image)
 		end
