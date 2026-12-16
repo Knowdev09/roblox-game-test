@@ -35,11 +35,11 @@ return {
 					Name = "Window",
 					Properties = {
 						BackgroundTransparency = 1,
-						Image = "rbxassetid://86880091807386",
-						ImageRectSize = Vector2.new(520, 470),
+						Image = "rbxassetid://72685006448628",
+						ImageRectSize = Vector2.new(520, 540),
 						LayoutOrder = 1,
-						Position = UDim2.fromOffset(40, 65),
-						Size = UDim2.fromOffset(520, 470),
+						Position = UDim2.fromOffset(40, 30),
+						Size = UDim2.fromOffset(520, 540),
 					},
 					Children = {
 						{
@@ -47,8 +47,8 @@ return {
 							Name = "Icon",
 							Properties = {
 								BackgroundTransparency = 1,
-								Image = "rbxassetid://86880091807386",
-								ImageRectOffset = Vector2.new(0, 472),
+								Image = "rbxassetid://72685006448628",
+								ImageRectOffset = Vector2.new(494, 542),
 								ImageRectSize = Vector2.new(64, 64),
 								LayoutOrder = 1,
 								Position = UDim2.fromOffset(12, 5),
@@ -102,8 +102,8 @@ return {
 									Properties = {
 										AutoButtonColor = false,
 										BackgroundTransparency = 1,
-										Image = "rbxassetid://86880091807386",
-										ImageRectOffset = Vector2.new(356, 472),
+										Image = "rbxassetid://72685006448628",
+										ImageRectOffset = Vector2.new(908, 542),
 										ImageRectSize = Vector2.new(45, 47),
 										Size = UDim2.fromScale(1, 1),
 									},
@@ -123,7 +123,7 @@ return {
 								ScrollBarImageColor3 = Color3.fromRGB(20, 23, 30),
 								ScrollBarThickness = 6,
 								ScrollingDirection = Enum.ScrollingDirection.Y,
-								Size = UDim2.fromOffset(516, 396),
+								Size = UDim2.fromOffset(516, 466),
 							},
 							Children = {
 								{
@@ -163,8 +163,8 @@ return {
 											Name = "Background",
 											Properties = {
 												BackgroundTransparency = 1,
-												Image = "rbxassetid://86880091807386",
-												ImageRectOffset = Vector2.new(522, 0),
+												Image = "rbxassetid://72685006448628",
+												ImageRectOffset = Vector2.new(0, 542),
 												ImageRectSize = Vector2.new(492, 66),
 												Size = UDim2.fromScale(1, 1),
 											},
@@ -174,8 +174,8 @@ return {
 													Name = "Icon",
 													Properties = {
 														BackgroundTransparency = 1,
-														Image = "rbxassetid://86880091807386",
-														ImageRectOffset = Vector2.new(66, 472),
+														Image = "rbxassetid://72685006448628",
+														ImageRectOffset = Vector2.new(560, 542),
 														ImageRectSize = Vector2.new(56, 56),
 														LayoutOrder = 1,
 														Position = UDim2.fromOffset(10, 6),
@@ -229,10 +229,10 @@ return {
 															Properties = {
 																AutoButtonColor = false,
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://86880091807386",
+																Image = "rbxassetid://72685006448628",
 																ImageRectOffset = Vector2.new(
-																	403,
-																	472
+																	308,
+																	610
 																),
 																ImageRectSize = Vector2.new(
 																	110,
@@ -303,8 +303,8 @@ return {
 											Name = "Background",
 											Properties = {
 												BackgroundTransparency = 1,
-												Image = "rbxassetid://86880091807386",
-												ImageRectOffset = Vector2.new(522, 0),
+												Image = "rbxassetid://72685006448628",
+												ImageRectOffset = Vector2.new(0, 542),
 												ImageRectSize = Vector2.new(492, 66),
 												Size = UDim2.fromScale(1, 1),
 											},
@@ -314,8 +314,8 @@ return {
 													Name = "Icon",
 													Properties = {
 														BackgroundTransparency = 1,
-														Image = "rbxassetid://86880091807386",
-														ImageRectOffset = Vector2.new(124, 472),
+														Image = "rbxassetid://72685006448628",
+														ImageRectOffset = Vector2.new(618, 542),
 														ImageRectSize = Vector2.new(56, 56),
 														LayoutOrder = 1,
 														Position = UDim2.fromOffset(10, 6),
@@ -369,10 +369,10 @@ return {
 															Properties = {
 																AutoButtonColor = false,
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://86880091807386",
+																Image = "rbxassetid://72685006448628",
 																ImageRectOffset = Vector2.new(
-																	403,
-																	472
+																	308,
+																	610
 																),
 																ImageRectSize = Vector2.new(
 																	110,
@@ -443,8 +443,8 @@ return {
 											Name = "Background",
 											Properties = {
 												BackgroundTransparency = 1,
-												Image = "rbxassetid://86880091807386",
-												ImageRectOffset = Vector2.new(522, 0),
+												Image = "rbxassetid://72685006448628",
+												ImageRectOffset = Vector2.new(0, 542),
 												ImageRectSize = Vector2.new(492, 66),
 												Size = UDim2.fromScale(1, 1),
 											},
@@ -454,8 +454,8 @@ return {
 													Name = "Icon",
 													Properties = {
 														BackgroundTransparency = 1,
-														Image = "rbxassetid://86880091807386",
-														ImageRectOffset = Vector2.new(182, 472),
+														Image = "rbxassetid://72685006448628",
+														ImageRectOffset = Vector2.new(676, 542),
 														ImageRectSize = Vector2.new(56, 56),
 														LayoutOrder = 1,
 														Position = UDim2.fromOffset(10, 6),
@@ -509,10 +509,10 @@ return {
 															Properties = {
 																AutoButtonColor = false,
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://86880091807386",
+																Image = "rbxassetid://72685006448628",
 																ImageRectOffset = Vector2.new(
-																	515,
-																	472
+																	420,
+																	610
 																),
 																ImageRectSize = Vector2.new(
 																	110,
@@ -583,8 +583,8 @@ return {
 											Name = "Background",
 											Properties = {
 												BackgroundTransparency = 1,
-												Image = "rbxassetid://86880091807386",
-												ImageRectOffset = Vector2.new(522, 0),
+												Image = "rbxassetid://72685006448628",
+												ImageRectOffset = Vector2.new(0, 542),
 												ImageRectSize = Vector2.new(492, 66),
 												Size = UDim2.fromScale(1, 1),
 											},
@@ -594,8 +594,8 @@ return {
 													Name = "Icon",
 													Properties = {
 														BackgroundTransparency = 1,
-														Image = "rbxassetid://86880091807386",
-														ImageRectOffset = Vector2.new(240, 472),
+														Image = "rbxassetid://72685006448628",
+														ImageRectOffset = Vector2.new(734, 542),
 														ImageRectSize = Vector2.new(56, 56),
 														LayoutOrder = 1,
 														Position = UDim2.fromOffset(10, 6),
@@ -649,10 +649,10 @@ return {
 															Properties = {
 																AutoButtonColor = false,
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://86880091807386",
+																Image = "rbxassetid://72685006448628",
 																ImageRectOffset = Vector2.new(
-																	515,
-																	472
+																	420,
+																	610
 																),
 																ImageRectSize = Vector2.new(
 																	110,
@@ -723,8 +723,8 @@ return {
 											Name = "Background",
 											Properties = {
 												BackgroundTransparency = 1,
-												Image = "rbxassetid://86880091807386",
-												ImageRectOffset = Vector2.new(522, 0),
+												Image = "rbxassetid://72685006448628",
+												ImageRectOffset = Vector2.new(0, 542),
 												ImageRectSize = Vector2.new(492, 66),
 												Size = UDim2.fromScale(1, 1),
 											},
@@ -734,8 +734,8 @@ return {
 													Name = "Icon",
 													Properties = {
 														BackgroundTransparency = 1,
-														Image = "rbxassetid://86880091807386",
-														ImageRectOffset = Vector2.new(298, 472),
+														Image = "rbxassetid://72685006448628",
+														ImageRectOffset = Vector2.new(792, 542),
 														ImageRectSize = Vector2.new(56, 56),
 														LayoutOrder = 1,
 														Position = UDim2.fromOffset(10, 6),
@@ -789,10 +789,10 @@ return {
 															Properties = {
 																AutoButtonColor = false,
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://86880091807386",
+																Image = "rbxassetid://72685006448628",
 																ImageRectOffset = Vector2.new(
-																	403,
-																	472
+																	308,
+																	610
 																),
 																ImageRectSize = Vector2.new(
 																	110,
@@ -835,6 +835,369 @@ return {
 																			Properties = {
 																				LineJoinMode = Enum.LineJoinMode.Miter,
 																				Thickness = 2.5,
+																			},
+																			Children = {},
+																		},
+																	},
+																},
+															},
+														},
+													},
+												},
+											},
+										},
+									},
+								},
+								{
+									ClassName = "Frame",
+									Name = "AutoSell",
+									Properties = {
+										BackgroundTransparency = 1,
+										LayoutOrder = 6,
+										Position = UDim2.fromOffset(12, 392),
+										Size = UDim2.fromOffset(492, 118),
+									},
+									Children = {
+										{
+											ClassName = "ImageLabel",
+											Name = "Background",
+											Properties = {
+												BackgroundTransparency = 1,
+												Image = "rbxassetid://72685006448628",
+												ImageRectOffset = Vector2.new(522, 0),
+												ImageRectSize = Vector2.new(492, 118),
+												Size = UDim2.fromScale(1, 1),
+											},
+											Children = {
+												{
+													ClassName = "ImageLabel",
+													Name = "Icon",
+													Properties = {
+														BackgroundTransparency = 1,
+														Image = "rbxassetid://72685006448628",
+														ImageRectOffset = Vector2.new(850, 542),
+														ImageRectSize = Vector2.new(56, 56),
+														LayoutOrder = 1,
+														Position = UDim2.fromOffset(10, 6),
+														Size = UDim2.fromOffset(52, 52),
+													},
+													Children = {},
+												},
+												{
+													ClassName = "TextLabel",
+													Name = "Label",
+													Properties = {
+														BackgroundTransparency = 1,
+														FontFace = Font.new(
+															"rbxasset://fonts/families/GothamSSm.json",
+															Enum.FontWeight.Heavy,
+															Enum.FontStyle.Normal
+														),
+														LayoutOrder = 2,
+														Position = UDim2.fromOffset(74, 0),
+														Size = UDim2.fromOffset(240, 62),
+														Text = "Auto-sell",
+														TextColor3 = Color3.fromRGB(255, 255, 255),
+														TextSize = 24,
+														TextXAlignment = Enum.TextXAlignment.Left,
+													},
+													Children = {
+														{
+															ClassName = "UIStroke",
+															Name = "UIStroke",
+															Properties = {
+																LineJoinMode = Enum.LineJoinMode.Miter,
+																Thickness = 2.5,
+															},
+															Children = {},
+														},
+													},
+												},
+												{
+													ClassName = "Frame",
+													Name = "Common",
+													Properties = {
+														BackgroundTransparency = 1,
+														LayoutOrder = 3,
+														Position = UDim2.fromOffset(10, 62),
+														Size = UDim2.fromOffset(152, 46),
+													},
+													Children = {
+														{
+															ClassName = "ImageButton",
+															Name = "Button",
+															Properties = {
+																AutoButtonColor = false,
+																BackgroundTransparency = 1,
+																Image = "rbxassetid://72685006448628",
+																ImageRectOffset = Vector2.new(
+																	0,
+																	610
+																),
+																ImageRectSize = Vector2.new(
+																	152,
+																	46
+																),
+																Size = UDim2.fromScale(1, 1),
+															},
+															Children = {
+																{
+																	ClassName = "ImageLabel",
+																	Name = "Icon",
+																	Properties = {
+																		BackgroundTransparency = 1,
+																		Image = "rbxassetid://72685006448628",
+																		ImageRectOffset = Vector2.new(
+																			532,
+																			610
+																		),
+																		ImageRectSize = Vector2.new(
+																			40,
+																			40
+																		),
+																		LayoutOrder = 1,
+																		Position = UDim2.fromOffset(
+																			19,
+																			3
+																		),
+																		Size = UDim2.fromOffset(
+																			35,
+																			35
+																		),
+																	},
+																	Children = {},
+																},
+																{
+																	ClassName = "TextLabel",
+																	Name = "Label",
+																	Properties = {
+																		BackgroundTransparency = 1,
+																		FontFace = Font.new(
+																			"rbxasset://fonts/families/GothamSSm.json",
+																			Enum.FontWeight.Heavy,
+																			Enum.FontStyle.Normal
+																		),
+																		LayoutOrder = 2,
+																		Position = UDim2.fromOffset(
+																			56,
+																			2
+																		),
+																		Size = UDim2.fromOffset(
+																			77,
+																			37
+																		),
+																		Text = "Common",
+																		TextColor3 = Color3.fromRGB(
+																			255,
+																			255,
+																			255
+																		),
+																		TextSize = 19,
+																		TextXAlignment = Enum.TextXAlignment.Left,
+																	},
+																	Children = {
+																		{
+																			ClassName = "UIStroke",
+																			Name = "UIStroke",
+																			Properties = {
+																				LineJoinMode = Enum.LineJoinMode.Miter,
+																				Thickness = 2,
+																			},
+																			Children = {},
+																		},
+																	},
+																},
+															},
+														},
+													},
+												},
+												{
+													ClassName = "Frame",
+													Name = "Uncommon",
+													Properties = {
+														BackgroundTransparency = 1,
+														LayoutOrder = 4,
+														Position = UDim2.fromOffset(170, 62),
+														Size = UDim2.fromOffset(152, 46),
+													},
+													Children = {
+														{
+															ClassName = "ImageButton",
+															Name = "Button",
+															Properties = {
+																AutoButtonColor = false,
+																BackgroundTransparency = 1,
+																Image = "rbxassetid://72685006448628",
+																ImageRectOffset = Vector2.new(
+																	0,
+																	610
+																),
+																ImageRectSize = Vector2.new(
+																	152,
+																	46
+																),
+																Size = UDim2.fromScale(1, 1),
+															},
+															Children = {
+																{
+																	ClassName = "ImageLabel",
+																	Name = "Icon",
+																	Properties = {
+																		BackgroundTransparency = 1,
+																		Image = "rbxassetid://72685006448628",
+																		ImageRectOffset = Vector2.new(
+																			532,
+																			610
+																		),
+																		ImageRectSize = Vector2.new(
+																			40,
+																			40
+																		),
+																		LayoutOrder = 1,
+																		Position = UDim2.fromOffset(
+																			7,
+																			3
+																		),
+																		Size = UDim2.fromOffset(
+																			35,
+																			35
+																		),
+																	},
+																	Children = {},
+																},
+																{
+																	ClassName = "TextLabel",
+																	Name = "Label",
+																	Properties = {
+																		BackgroundTransparency = 1,
+																		FontFace = Font.new(
+																			"rbxasset://fonts/families/GothamSSm.json",
+																			Enum.FontWeight.Heavy,
+																			Enum.FontStyle.Normal
+																		),
+																		LayoutOrder = 2,
+																		Position = UDim2.fromOffset(
+																			44,
+																			2
+																		),
+																		Size = UDim2.fromOffset(
+																			101,
+																			37
+																		),
+																		Text = "Uncommon",
+																		TextColor3 = Color3.fromRGB(
+																			255,
+																			255,
+																			255
+																		),
+																		TextSize = 19,
+																		TextXAlignment = Enum.TextXAlignment.Left,
+																	},
+																	Children = {
+																		{
+																			ClassName = "UIStroke",
+																			Name = "UIStroke",
+																			Properties = {
+																				LineJoinMode = Enum.LineJoinMode.Miter,
+																				Thickness = 2,
+																			},
+																			Children = {},
+																		},
+																	},
+																},
+															},
+														},
+													},
+												},
+												{
+													ClassName = "Frame",
+													Name = "Rare",
+													Properties = {
+														BackgroundTransparency = 1,
+														LayoutOrder = 5,
+														Position = UDim2.fromOffset(330, 62),
+														Size = UDim2.fromOffset(152, 46),
+													},
+													Children = {
+														{
+															ClassName = "ImageButton",
+															Name = "Button",
+															Properties = {
+																AutoButtonColor = false,
+																BackgroundTransparency = 1,
+																Image = "rbxassetid://72685006448628",
+																ImageRectOffset = Vector2.new(
+																	154,
+																	610
+																),
+																ImageRectSize = Vector2.new(
+																	152,
+																	46
+																),
+																Size = UDim2.fromScale(1, 1),
+															},
+															Children = {
+																{
+																	ClassName = "ImageLabel",
+																	Name = "Icon",
+																	Properties = {
+																		BackgroundTransparency = 1,
+																		Image = "rbxassetid://72685006448628",
+																		ImageRectOffset = Vector2.new(
+																			574,
+																			610
+																		),
+																		ImageRectSize = Vector2.new(
+																			40,
+																			40
+																		),
+																		LayoutOrder = 1,
+																		Position = UDim2.fromOffset(
+																			31,
+																			3
+																		),
+																		Size = UDim2.fromOffset(
+																			35,
+																			35
+																		),
+																	},
+																	Children = {},
+																},
+																{
+																	ClassName = "TextLabel",
+																	Name = "Label",
+																	Properties = {
+																		BackgroundTransparency = 1,
+																		FontFace = Font.new(
+																			"rbxasset://fonts/families/GothamSSm.json",
+																			Enum.FontWeight.Heavy,
+																			Enum.FontStyle.Normal
+																		),
+																		LayoutOrder = 2,
+																		Position = UDim2.fromOffset(
+																			68,
+																			2
+																		),
+																		Size = UDim2.fromOffset(
+																			53,
+																			37
+																		),
+																		Text = "Rare",
+																		TextColor3 = Color3.fromRGB(
+																			255,
+																			255,
+																			255
+																		),
+																		TextSize = 19,
+																		TextXAlignment = Enum.TextXAlignment.Left,
+																	},
+																	Children = {
+																		{
+																			ClassName = "UIStroke",
+																			Name = "UIStroke",
+																			Properties = {
+																				LineJoinMode = Enum.LineJoinMode.Miter,
+																				Thickness = 2,
 																			},
 																			Children = {},
 																		},

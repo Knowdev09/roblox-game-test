@@ -35,7 +35,7 @@ return {
 					Name = "Window",
 					Properties = {
 						BackgroundTransparency = 1,
-						Image = "rbxassetid://79973578539712",
+						Image = "rbxassetid://107660898119248",
 						ImageRectSize = Vector2.new(620, 520),
 						LayoutOrder = 1,
 						Position = UDim2.fromOffset(-10, 40),
@@ -47,8 +47,8 @@ return {
 							Name = "Icon",
 							Properties = {
 								BackgroundTransparency = 1,
-								Image = "rbxassetid://79973578539712",
-								ImageRectOffset = Vector2.new(722, 932),
+								Image = "rbxassetid://107660898119248",
+								ImageRectOffset = Vector2.new(804, 932),
 								ImageRectSize = Vector2.new(64, 64),
 								LayoutOrder = 1,
 								Position = UDim2.fromOffset(12, 5),
@@ -132,8 +132,8 @@ return {
 									Properties = {
 										AutoButtonColor = false,
 										BackgroundTransparency = 1,
-										Image = "rbxassetid://107912534322659",
-										ImageRectOffset = Vector2.new(198, 0),
+										Image = "rbxassetid://128052009999027",
+										ImageRectOffset = Vector2.new(666, 0),
 										ImageRectSize = Vector2.new(45, 47),
 										Size = UDim2.fromScale(1, 1),
 									},
@@ -242,7 +242,7 @@ return {
 													Name = "Background",
 													Properties = {
 														BackgroundTransparency = 1,
-														Image = "rbxassetid://119641106545384",
+														Image = "rbxassetid://90224472872820",
 														ImageRectOffset = Vector2.new(353, 406),
 														ImageRectSize = Vector2.new(592, 150),
 														Size = UDim2.fromScale(1, 1),
@@ -253,7 +253,7 @@ return {
 															Name = "Icon",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://119641106545384",
+																Image = "rbxassetid://90224472872820",
 																ImageRectOffset = Vector2.new(
 																	0,
 																	918
@@ -307,10 +307,10 @@ return {
 															Name = "OneTime",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://107912534322659",
+																Image = "rbxassetid://128052009999027",
 																ImageRectOffset = Vector2.new(
-																	740,
-																	52
+																	213,
+																	178
 																),
 																ImageRectSize = Vector2.new(
 																	107,
@@ -396,7 +396,7 @@ return {
 																			Name = "Background",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://119641106545384",
+																				Image = "rbxassetid://90224472872820",
 																				ImageRectOffset = Vector2.new(
 																					288,
 																					918
@@ -416,9 +416,9 @@ return {
 																					Name = "PictureArea",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://79973578539712",
+																						Image = "rbxassetid://107660898119248",
 																						ImageRectOffset = Vector2.new(
-																							656,
+																							738,
 																							932
 																						),
 																						ImageRectSize = Vector2.new(
@@ -442,7 +442,7 @@ return {
 																					Name = "Picture",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://79973578539712",
+																						Image = "rbxassetid://107660898119248",
 																						ImageRectOffset = Vector2.new(
 																							0,
 																							932
@@ -567,7 +567,7 @@ return {
 																			Name = "Background",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://119641106545384",
+																				Image = "rbxassetid://90224472872820",
 																				ImageRectOffset = Vector2.new(
 																					288,
 																					918
@@ -587,9 +587,9 @@ return {
 																					Name = "PictureArea",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://79973578539712",
+																						Image = "rbxassetid://107660898119248",
 																						ImageRectOffset = Vector2.new(
-																							656,
+																							738,
 																							932
 																						),
 																						ImageRectSize = Vector2.new(
@@ -613,10 +613,10 @@ return {
 																					Name = "Picture",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://79973578539712",
+																						Image = "rbxassetid://90224472872820",
 																						ImageRectOffset = Vector2.new(
-																							930,
-																							932
+																							362,
+																							918
 																						),
 																						ImageRectSize = Vector2.new(
 																							56,
@@ -738,7 +738,7 @@ return {
 																			Name = "Background",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://119641106545384",
+																				Image = "rbxassetid://90224472872820",
 																				ImageRectOffset = Vector2.new(
 																					288,
 																					918
@@ -758,9 +758,9 @@ return {
 																					Name = "PictureArea",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://79973578539712",
+																						Image = "rbxassetid://107660898119248",
 																						ImageRectOffset = Vector2.new(
-																							656,
+																							738,
 																							932
 																						),
 																						ImageRectSize = Vector2.new(
@@ -784,9 +784,9 @@ return {
 																					Name = "Picture",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://119641106545384",
+																						Image = "rbxassetid://90224472872820",
 																						ImageRectOffset = Vector2.new(
-																							362,
+																							420,
 																							918
 																						),
 																						ImageRectSize = Vector2.new(
@@ -909,7 +909,7 @@ return {
 																			Name = "Background",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://119641106545384",
+																				Image = "rbxassetid://90224472872820",
 																				ImageRectOffset = Vector2.new(
 																					288,
 																					918
@@ -929,9 +929,9 @@ return {
 																					Name = "PictureArea",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://79973578539712",
+																						Image = "rbxassetid://107660898119248",
 																						ImageRectOffset = Vector2.new(
-																							656,
+																							738,
 																							932
 																						),
 																						ImageRectSize = Vector2.new(
@@ -955,9 +955,9 @@ return {
 																					Name = "Picture",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://119641106545384",
+																						Image = "rbxassetid://90224472872820",
 																						ImageRectOffset = Vector2.new(
-																							420,
+																							478,
 																							918
 																						),
 																						ImageRectSize = Vector2.new(
@@ -1092,9 +1092,9 @@ return {
 																			Properties = {
 																				AutoButtonColor = false,
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://79973578539712",
+																				Image = "rbxassetid://107660898119248",
 																				ImageRectOffset = Vector2.new(
-																					788,
+																					870,
 																					932
 																				),
 																				ImageRectSize = Vector2.new(
@@ -1222,7 +1222,7 @@ return {
 													Name = "Background",
 													Properties = {
 														BackgroundTransparency = 1,
-														Image = "rbxassetid://119641106545384",
+														Image = "rbxassetid://90224472872820",
 														ImageRectOffset = Vector2.new(292, 0),
 														ImageRectSize = Vector2.new(290, 214),
 														Size = UDim2.fromScale(1, 1),
@@ -1233,7 +1233,7 @@ return {
 															Name = "Icon",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://79973578539712",
+																Image = "rbxassetid://107660898119248",
 																ImageRectOffset = Vector2.new(
 																	82,
 																	932
@@ -1336,10 +1336,10 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			0,
-																			52
+																			482,
+																			130
 																		),
 																		ImageRectSize = Vector2.new(
 																			130,
@@ -1413,10 +1413,10 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			0,
-																			52
+																			482,
+																			130
 																		),
 																		ImageRectSize = Vector2.new(
 																			130,
@@ -1490,9 +1490,9 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			245,
+																			713,
 																			0
 																		),
 																		ImageRectSize = Vector2.new(
@@ -1567,7 +1567,7 @@ return {
 													Name = "Background",
 													Properties = {
 														BackgroundTransparency = 1,
-														Image = "rbxassetid://119641106545384",
+														Image = "rbxassetid://90224472872820",
 														ImageRectOffset = Vector2.new(584, 0),
 														ImageRectSize = Vector2.new(290, 214),
 														Size = UDim2.fromScale(1, 1),
@@ -1578,7 +1578,7 @@ return {
 															Name = "Icon",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://79973578539712",
+																Image = "rbxassetid://107660898119248",
 																ImageRectOffset = Vector2.new(
 																	164,
 																	932
@@ -1681,10 +1681,10 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			0,
-																			52
+																			482,
+																			130
 																		),
 																		ImageRectSize = Vector2.new(
 																			130,
@@ -1758,10 +1758,10 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			0,
-																			52
+																			482,
+																			130
 																		),
 																		ImageRectSize = Vector2.new(
 																			130,
@@ -1835,10 +1835,10 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			517,
-																			0
+																			0,
+																			130
 																		),
 																		ImageRectSize = Vector2.new(
 																			270,
@@ -1963,7 +1963,7 @@ return {
 													Name = "Background",
 													Properties = {
 														BackgroundTransparency = 1,
-														Image = "rbxassetid://79973578539712",
+														Image = "rbxassetid://107660898119248",
 														ImageRectOffset = Vector2.new(594, 522),
 														ImageRectSize = Vector2.new(290, 404),
 														Size = UDim2.fromScale(1, 1),
@@ -1974,7 +1974,7 @@ return {
 															Name = "Icon",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://79973578539712",
+																Image = "rbxassetid://107660898119248",
 																ImageRectOffset = Vector2.new(
 																	246,
 																	932
@@ -2098,10 +2098,10 @@ return {
 																			Name = "Background",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					0,
-																					100
+																					460,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					270,
@@ -2118,10 +2118,10 @@ return {
 																					Name = "State",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://107912534322659",
+																						Image = "rbxassetid://128052009999027",
 																						ImageRectOffset = Vector2.new(
-																							544,
-																							100
+																							0,
+																							220
 																						),
 																						ImageRectSize = Vector2.new(
 																							24,
@@ -2203,10 +2203,10 @@ return {
 																			Name = "Background",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					0,
-																					100
+																					460,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					270,
@@ -2223,10 +2223,10 @@ return {
 																					Name = "State",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://107912534322659",
+																						Image = "rbxassetid://128052009999027",
 																						ImageRectOffset = Vector2.new(
-																							544,
-																							100
+																							0,
+																							220
 																						),
 																						ImageRectSize = Vector2.new(
 																							24,
@@ -2308,10 +2308,10 @@ return {
 																			Name = "Background",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					0,
-																					100
+																					460,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					270,
@@ -2328,10 +2328,10 @@ return {
 																					Name = "State",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://107912534322659",
+																						Image = "rbxassetid://128052009999027",
 																						ImageRectOffset = Vector2.new(
-																							544,
-																							100
+																							0,
+																							220
 																						),
 																						ImageRectSize = Vector2.new(
 																							24,
@@ -2413,10 +2413,10 @@ return {
 																			Name = "Background",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					0,
-																					100
+																					460,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					270,
@@ -2433,10 +2433,10 @@ return {
 																					Name = "State",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://107912534322659",
+																						Image = "rbxassetid://128052009999027",
 																						ImageRectOffset = Vector2.new(
-																							544,
-																							100
+																							0,
+																							220
 																						),
 																						ImageRectSize = Vector2.new(
 																							24,
@@ -2518,10 +2518,10 @@ return {
 																			Name = "Background",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					272,
-																					100
+																					732,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					270,
@@ -2538,10 +2538,10 @@ return {
 																					Name = "State",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://107912534322659",
+																						Image = "rbxassetid://128052009999027",
 																						ImageRectOffset = Vector2.new(
-																							570,
-																							100
+																							26,
+																							220
 																						),
 																						ImageRectSize = Vector2.new(
 																							24,
@@ -2623,10 +2623,10 @@ return {
 																			Name = "Background",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					272,
-																					100
+																					732,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					270,
@@ -2643,10 +2643,10 @@ return {
 																					Name = "State",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://107912534322659",
+																						Image = "rbxassetid://128052009999027",
 																						ImageRectOffset = Vector2.new(
-																							570,
-																							100
+																							26,
+																							220
 																						),
 																						ImageRectSize = Vector2.new(
 																							24,
@@ -2728,10 +2728,10 @@ return {
 																			Name = "Background",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					272,
-																					100
+																					732,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					270,
@@ -2748,10 +2748,10 @@ return {
 																					Name = "State",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://107912534322659",
+																						Image = "rbxassetid://128052009999027",
 																						ImageRectOffset = Vector2.new(
-																							570,
-																							100
+																							26,
+																							220
 																						),
 																						ImageRectSize = Vector2.new(
 																							24,
@@ -2833,10 +2833,10 @@ return {
 																			Name = "Background",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					272,
-																					100
+																					732,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					270,
@@ -2853,10 +2853,10 @@ return {
 																					Name = "State",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://107912534322659",
+																						Image = "rbxassetid://128052009999027",
 																						ImageRectOffset = Vector2.new(
-																							570,
-																							100
+																							26,
+																							220
 																						),
 																						ImageRectSize = Vector2.new(
 																							24,
@@ -2938,10 +2938,10 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://119641106545384",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			812,
-																			918
+																			258,
+																			0
 																		),
 																		ImageRectSize = Vector2.new(
 																			208,
@@ -3015,9 +3015,9 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			142,
+																			610,
 																			0
 																		),
 																		ImageRectSize = Vector2.new(
@@ -3035,10 +3035,10 @@ return {
 																			Name = "Icon",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					698,
-																					52
+																					171,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					40,
@@ -3079,7 +3079,7 @@ return {
 													Name = "Background",
 													Properties = {
 														BackgroundTransparency = 1,
-														Image = "rbxassetid://119641106545384",
+														Image = "rbxassetid://90224472872820",
 														ImageRectSize = Vector2.new(290, 404),
 														Size = UDim2.fromScale(1, 1),
 													},
@@ -3089,7 +3089,7 @@ return {
 															Name = "Icon",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://79973578539712",
+																Image = "rbxassetid://107660898119248",
 																ImageRectOffset = Vector2.new(
 																	328,
 																	932
@@ -3239,10 +3239,10 @@ return {
 																			Name = "Background",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					0,
-																					100
+																					460,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					270,
@@ -3259,10 +3259,10 @@ return {
 																					Name = "State",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://107912534322659",
+																						Image = "rbxassetid://128052009999027",
 																						ImageRectOffset = Vector2.new(
-																							544,
-																							100
+																							0,
+																							220
 																						),
 																						ImageRectSize = Vector2.new(
 																							24,
@@ -3344,10 +3344,10 @@ return {
 																			Name = "Background",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					0,
-																					100
+																					460,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					270,
@@ -3364,10 +3364,10 @@ return {
 																					Name = "State",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://107912534322659",
+																						Image = "rbxassetid://128052009999027",
 																						ImageRectOffset = Vector2.new(
-																							544,
-																							100
+																							0,
+																							220
 																						),
 																						ImageRectSize = Vector2.new(
 																							24,
@@ -3449,10 +3449,10 @@ return {
 																			Name = "Background",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					0,
-																					100
+																					460,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					270,
@@ -3469,10 +3469,10 @@ return {
 																					Name = "State",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://107912534322659",
+																						Image = "rbxassetid://128052009999027",
 																						ImageRectOffset = Vector2.new(
-																							544,
-																							100
+																							0,
+																							220
 																						),
 																						ImageRectSize = Vector2.new(
 																							24,
@@ -3554,10 +3554,10 @@ return {
 																			Name = "Background",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					0,
-																					100
+																					460,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					270,
@@ -3574,10 +3574,10 @@ return {
 																					Name = "State",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://107912534322659",
+																						Image = "rbxassetid://128052009999027",
 																						ImageRectOffset = Vector2.new(
-																							544,
-																							100
+																							0,
+																							220
 																						),
 																						ImageRectSize = Vector2.new(
 																							24,
@@ -3659,10 +3659,10 @@ return {
 																			Name = "Background",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					0,
-																					100
+																					460,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					270,
@@ -3679,10 +3679,10 @@ return {
 																					Name = "State",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://107912534322659",
+																						Image = "rbxassetid://128052009999027",
 																						ImageRectOffset = Vector2.new(
-																							544,
-																							100
+																							0,
+																							220
 																						),
 																						ImageRectSize = Vector2.new(
 																							24,
@@ -3764,10 +3764,10 @@ return {
 																			Name = "Background",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					0,
-																					100
+																					460,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					270,
@@ -3784,10 +3784,10 @@ return {
 																					Name = "State",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://107912534322659",
+																						Image = "rbxassetid://128052009999027",
 																						ImageRectOffset = Vector2.new(
-																							544,
-																							100
+																							0,
+																							220
 																						),
 																						ImageRectSize = Vector2.new(
 																							24,
@@ -3869,10 +3869,10 @@ return {
 																			Name = "Background",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					0,
-																					100
+																					460,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					270,
@@ -3889,10 +3889,10 @@ return {
 																					Name = "State",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://107912534322659",
+																						Image = "rbxassetid://128052009999027",
 																						ImageRectOffset = Vector2.new(
-																							544,
-																							100
+																							0,
+																							220
 																						),
 																						ImageRectSize = Vector2.new(
 																							24,
@@ -3974,10 +3974,10 @@ return {
 																			Name = "Background",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					0,
-																					100
+																					460,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					270,
@@ -3994,10 +3994,10 @@ return {
 																					Name = "State",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://107912534322659",
+																						Image = "rbxassetid://128052009999027",
 																						ImageRectOffset = Vector2.new(
-																							544,
-																							100
+																							0,
+																							220
 																						),
 																						ImageRectSize = Vector2.new(
 																							24,
@@ -4079,10 +4079,10 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://119641106545384",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			812,
-																			918
+																			258,
+																			0
 																		),
 																		ImageRectSize = Vector2.new(
 																			208,
@@ -4156,9 +4156,9 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			142,
+																			610,
 																			0
 																		),
 																		ImageRectSize = Vector2.new(
@@ -4176,10 +4176,10 @@ return {
 																			Name = "Icon",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					698,
-																					52
+																					171,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					40,
@@ -4271,7 +4271,7 @@ return {
 													Name = "Background",
 													Properties = {
 														BackgroundTransparency = 1,
-														Image = "rbxassetid://119641106545384",
+														Image = "rbxassetid://90224472872820",
 														ImageRectOffset = Vector2.new(594, 614),
 														ImageRectSize = Vector2.new(290, 150),
 														Size = UDim2.fromScale(1, 1),
@@ -4282,7 +4282,7 @@ return {
 															Name = "Icon",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://79973578539712",
+																Image = "rbxassetid://107660898119248",
 																ImageRectOffset = Vector2.new(
 																	0,
 																	932
@@ -4378,10 +4378,10 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			789,
-																			0
+																			272,
+																			130
 																		),
 																		ImageRectSize = Vector2.new(
 																			208,
@@ -4455,10 +4455,10 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			248,
-																			52
+																			730,
+																			130
 																		),
 																		ImageRectSize = Vector2.new(
 																			54,
@@ -4475,10 +4475,10 @@ return {
 																			Name = "Icon",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					698,
-																					52
+																					171,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					40,
@@ -4519,7 +4519,7 @@ return {
 													Name = "Background",
 													Properties = {
 														BackgroundTransparency = 1,
-														Image = "rbxassetid://119641106545384",
+														Image = "rbxassetid://90224472872820",
 														ImageRectOffset = Vector2.new(594, 614),
 														ImageRectSize = Vector2.new(290, 150),
 														Size = UDim2.fromScale(1, 1),
@@ -4530,7 +4530,7 @@ return {
 															Name = "Icon",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://79973578539712",
+																Image = "rbxassetid://107660898119248",
 																ImageRectOffset = Vector2.new(
 																	410,
 																	932
@@ -4626,10 +4626,10 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			789,
-																			0
+																			272,
+																			130
 																		),
 																		ImageRectSize = Vector2.new(
 																			208,
@@ -4703,10 +4703,10 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			248,
-																			52
+																			730,
+																			130
 																		),
 																		ImageRectSize = Vector2.new(
 																			54,
@@ -4723,10 +4723,10 @@ return {
 																			Name = "Icon",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					698,
-																					52
+																					171,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					40,
@@ -4770,7 +4770,6 @@ return {
 											Properties = {
 												BackgroundTransparency = 1,
 												LayoutOrder = 1,
-												Position = UDim2.fromOffset(151, 0),
 												Size = UDim2.fromOffset(290, 150),
 											},
 											Children = {
@@ -4779,7 +4778,7 @@ return {
 													Name = "Background",
 													Properties = {
 														BackgroundTransparency = 1,
-														Image = "rbxassetid://119641106545384",
+														Image = "rbxassetid://90224472872820",
 														ImageRectOffset = Vector2.new(0, 766),
 														ImageRectSize = Vector2.new(290, 150),
 														Size = UDim2.fromScale(1, 1),
@@ -4790,7 +4789,7 @@ return {
 															Name = "Icon",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://79973578539712",
+																Image = "rbxassetid://107660898119248",
 																ImageRectOffset = Vector2.new(
 																	492,
 																	932
@@ -4886,10 +4885,10 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			789,
-																			0
+																			272,
+																			130
 																		),
 																		ImageRectSize = Vector2.new(
 																			208,
@@ -4963,10 +4962,10 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			248,
-																			52
+																			730,
+																			130
 																		),
 																		ImageRectSize = Vector2.new(
 																			54,
@@ -4983,10 +4982,258 @@ return {
 																			Name = "Icon",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					698,
-																					52
+																					171,
+																					178
+																				),
+																				ImageRectSize = Vector2.new(
+																					40,
+																					40
+																				),
+																				LayoutOrder = 1,
+																				Position = UDim2.fromOffset(
+																					9,
+																					3
+																				),
+																				Size = UDim2.fromOffset(
+																					36,
+																					36
+																				),
+																			},
+																			Children = {},
+																		},
+																	},
+																},
+															},
+														},
+													},
+												},
+											},
+										},
+										{
+											ClassName = "Frame",
+											Name = "AutoRoll",
+											Properties = {
+												BackgroundTransparency = 1,
+												LayoutOrder = 2,
+												Position = UDim2.fromOffset(302, 0),
+												Size = UDim2.fromOffset(290, 150),
+											},
+											Children = {
+												{
+													ClassName = "ImageLabel",
+													Name = "Background",
+													Properties = {
+														BackgroundTransparency = 1,
+														Image = "rbxassetid://90224472872820",
+														ImageRectOffset = Vector2.new(292, 766),
+														ImageRectSize = Vector2.new(290, 150),
+														Size = UDim2.fromScale(1, 1),
+													},
+													Children = {
+														{
+															ClassName = "ImageLabel",
+															Name = "Icon",
+															Properties = {
+																BackgroundTransparency = 1,
+																Image = "rbxassetid://107660898119248",
+																ImageRectOffset = Vector2.new(
+																	574,
+																	932
+																),
+																ImageRectSize = Vector2.new(80, 80),
+																LayoutOrder = 1,
+																Position = UDim2.fromOffset(10, 10),
+																Size = UDim2.fromOffset(80, 80),
+															},
+															Children = {},
+														},
+														{
+															ClassName = "TextLabel",
+															Name = "Title",
+															Properties = {
+																BackgroundTransparency = 1,
+																FontFace = Font.new(
+																	"rbxasset://fonts/families/GothamSSm.json",
+																	Enum.FontWeight.Heavy,
+																	Enum.FontStyle.Normal
+																),
+																LayoutOrder = 2,
+																Position = UDim2.fromOffset(98, 16),
+																Size = UDim2.fromOffset(186, 30),
+																Text = "Auto Roll",
+																TextColor3 = Color3.fromRGB(
+																	255,
+																	255,
+																	255
+																),
+																TextSize = 25,
+																TextXAlignment = Enum.TextXAlignment.Left,
+															},
+															Children = {
+																{
+																	ClassName = "UIStroke",
+																	Name = "UIStroke",
+																	Properties = {
+																		LineJoinMode = Enum.LineJoinMode.Miter,
+																		Thickness = 2.5,
+																	},
+																	Children = {},
+																},
+															},
+														},
+														{
+															ClassName = "TextLabel",
+															Name = "Perk",
+															Properties = {
+																BackgroundTransparency = 1,
+																FontFace = Font.new(
+																	"rbxasset://fonts/families/GothamSSm.json",
+																	Enum.FontWeight.Bold,
+																	Enum.FontStyle.Normal
+																),
+																LayoutOrder = 3,
+																Position = UDim2.fromOffset(98, 48),
+																Size = UDim2.fromOffset(186, 36),
+																Text = "Rolls for you, nonstop",
+																TextColor3 = Color3.fromRGB(
+																	215,
+																	220,
+																	230
+																),
+																TextSize = 16,
+																TextXAlignment = Enum.TextXAlignment.Left,
+															},
+															Children = {
+																{
+																	ClassName = "UIStroke",
+																	Name = "UIStroke",
+																	Properties = {
+																		LineJoinMode = Enum.LineJoinMode.Miter,
+																		Thickness = 2,
+																	},
+																	Children = {},
+																},
+															},
+														},
+														{
+															ClassName = "Frame",
+															Name = "Buy",
+															Properties = {
+																BackgroundTransparency = 1,
+																LayoutOrder = 4,
+																Position = UDim2.fromOffset(10, 94),
+																Size = UDim2.fromOffset(208, 46),
+															},
+															Children = {
+																{
+																	ClassName = "ImageButton",
+																	Name = "Button",
+																	Properties = {
+																		AutoButtonColor = false,
+																		BackgroundTransparency = 1,
+																		Image = "rbxassetid://128052009999027",
+																		ImageRectOffset = Vector2.new(
+																			272,
+																			130
+																		),
+																		ImageRectSize = Vector2.new(
+																			208,
+																			46
+																		),
+																		Size = UDim2.fromScale(
+																			1,
+																			1
+																		),
+																	},
+																	Children = {
+																		{
+																			ClassName = "TextLabel",
+																			Name = "Label",
+																			Properties = {
+																				BackgroundTransparency = 1,
+																				FontFace = Font.new(
+																					"rbxasset://fonts/families/GothamSSm.json",
+																					Enum.FontWeight.Heavy,
+																					Enum.FontStyle.Normal
+																				),
+																				LayoutOrder = 1,
+																				Position = UDim2.fromOffset(
+																					0,
+																					2
+																				),
+																				Size = UDim2.fromOffset(
+																					208,
+																					37
+																				),
+																				Text = " 199",
+																				TextColor3 = Color3.fromRGB(
+																					255,
+																					255,
+																					255
+																				),
+																				TextSize = 24,
+																			},
+																			Children = {
+																				{
+																					ClassName = "UIStroke",
+																					Name = "UIStroke",
+																					Properties = {
+																						LineJoinMode = Enum.LineJoinMode.Miter,
+																						Thickness = 2.5,
+																					},
+																					Children = {},
+																				},
+																			},
+																		},
+																	},
+																},
+															},
+														},
+														{
+															ClassName = "Frame",
+															Name = "Gift",
+															Properties = {
+																BackgroundTransparency = 1,
+																LayoutOrder = 5,
+																Position = UDim2.fromOffset(
+																	226,
+																	94
+																),
+																Size = UDim2.fromOffset(54, 46),
+															},
+															Children = {
+																{
+																	ClassName = "ImageButton",
+																	Name = "Button",
+																	Properties = {
+																		AutoButtonColor = false,
+																		BackgroundTransparency = 1,
+																		Image = "rbxassetid://128052009999027",
+																		ImageRectOffset = Vector2.new(
+																			730,
+																			130
+																		),
+																		ImageRectSize = Vector2.new(
+																			54,
+																			46
+																		),
+																		Size = UDim2.fromScale(
+																			1,
+																			1
+																		),
+																	},
+																	Children = {
+																		{
+																			ClassName = "ImageLabel",
+																			Name = "Icon",
+																			Properties = {
+																				BackgroundTransparency = 1,
+																				Image = "rbxassetid://128052009999027",
+																				ImageRectOffset = Vector2.new(
+																					171,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					40,
@@ -5078,7 +5325,7 @@ return {
 													Name = "Background",
 													Properties = {
 														BackgroundTransparency = 1,
-														Image = "rbxassetid://119641106545384",
+														Image = "rbxassetid://90224472872820",
 														ImageRectOffset = Vector2.new(0, 406),
 														ImageRectSize = Vector2.new(189, 206),
 														Size = UDim2.fromScale(1, 1),
@@ -5089,7 +5336,7 @@ return {
 															Name = "Icon",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://79973578539712",
+																Image = "rbxassetid://107660898119248",
 																ImageRectOffset = Vector2.new(
 																	0,
 																	932
@@ -5139,10 +5386,10 @@ return {
 															Name = "AmountWell",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://107912534322659",
+																Image = "rbxassetid://128052009999027",
 																ImageRectOffset = Vector2.new(
-																	527,
-																	52
+																	0,
+																	178
 																),
 																ImageRectSize = Vector2.new(
 																	169,
@@ -5236,10 +5483,10 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			354,
-																			52
+																			836,
+																			130
 																		),
 																		ImageRectSize = Vector2.new(
 																			123,
@@ -5313,10 +5560,10 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			479,
-																			52
+																			961,
+																			130
 																		),
 																		ImageRectSize = Vector2.new(
 																			46,
@@ -5333,10 +5580,10 @@ return {
 																			Name = "Icon",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					698,
-																					52
+																					171,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					40,
@@ -5377,7 +5624,7 @@ return {
 													Name = "Background",
 													Properties = {
 														BackgroundTransparency = 1,
-														Image = "rbxassetid://119641106545384",
+														Image = "rbxassetid://90224472872820",
 														ImageRectOffset = Vector2.new(0, 406),
 														ImageRectSize = Vector2.new(189, 206),
 														Size = UDim2.fromScale(1, 1),
@@ -5388,7 +5635,7 @@ return {
 															Name = "Icon",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://79973578539712",
+																Image = "rbxassetid://107660898119248",
 																ImageRectOffset = Vector2.new(
 																	0,
 																	932
@@ -5438,10 +5685,10 @@ return {
 															Name = "AmountWell",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://107912534322659",
+																Image = "rbxassetid://128052009999027",
 																ImageRectOffset = Vector2.new(
-																	527,
-																	52
+																	0,
+																	178
 																),
 																ImageRectSize = Vector2.new(
 																	169,
@@ -5535,10 +5782,10 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			354,
-																			52
+																			836,
+																			130
 																		),
 																		ImageRectSize = Vector2.new(
 																			123,
@@ -5612,10 +5859,10 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			479,
-																			52
+																			961,
+																			130
 																		),
 																		ImageRectSize = Vector2.new(
 																			46,
@@ -5632,10 +5879,10 @@ return {
 																			Name = "Icon",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					698,
-																					52
+																					171,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					40,
@@ -5676,7 +5923,7 @@ return {
 													Name = "Background",
 													Properties = {
 														BackgroundTransparency = 1,
-														Image = "rbxassetid://119641106545384",
+														Image = "rbxassetid://90224472872820",
 														ImageRectOffset = Vector2.new(0, 406),
 														ImageRectSize = Vector2.new(189, 206),
 														Size = UDim2.fromScale(1, 1),
@@ -5687,7 +5934,7 @@ return {
 															Name = "Icon",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://79973578539712",
+																Image = "rbxassetid://107660898119248",
 																ImageRectOffset = Vector2.new(
 																	0,
 																	932
@@ -5737,10 +5984,10 @@ return {
 															Name = "AmountWell",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://107912534322659",
+																Image = "rbxassetid://128052009999027",
 																ImageRectOffset = Vector2.new(
-																	527,
-																	52
+																	0,
+																	178
 																),
 																ImageRectSize = Vector2.new(
 																	169,
@@ -5834,10 +6081,10 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			354,
-																			52
+																			836,
+																			130
 																		),
 																		ImageRectSize = Vector2.new(
 																			123,
@@ -5911,10 +6158,10 @@ return {
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectOffset = Vector2.new(
-																			479,
-																			52
+																			961,
+																			130
 																		),
 																		ImageRectSize = Vector2.new(
 																			46,
@@ -5931,10 +6178,10 @@ return {
 																			Name = "Icon",
 																			Properties = {
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					698,
-																					52
+																					171,
+																					178
 																				),
 																				ImageRectSize = Vector2.new(
 																					40,
@@ -6026,7 +6273,7 @@ return {
 													Name = "Background",
 													Properties = {
 														BackgroundTransparency = 1,
-														Image = "rbxassetid://79973578539712",
+														Image = "rbxassetid://107660898119248",
 														ImageRectOffset = Vector2.new(0, 522),
 														ImageRectSize = Vector2.new(592, 408),
 														Size = UDim2.fromScale(1, 1),
@@ -6037,7 +6284,7 @@ return {
 															Name = "Rays",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://119641106545384",
+																Image = "rbxassetid://90224472872820",
 																ImageRectOffset = Vector2.new(
 																	191,
 																	406
@@ -6057,11 +6304,7 @@ return {
 															Name = "Art",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://119641106545384",
-																ImageRectOffset = Vector2.new(
-																	664,
-																	766
-																),
+																Image = "rbxassetid://128052009999027",
 																ImageRectSize = Vector2.new(
 																	128,
 																	128
@@ -6196,7 +6439,7 @@ to boost a floor",
 																			Properties = {
 																				AutoButtonColor = false,
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://119641106545384",
+																				Image = "rbxassetid://90224472872820",
 																				ImageRectOffset = Vector2.new(
 																					106,
 																					918
@@ -6216,7 +6459,7 @@ to boost a floor",
 																					Name = "Picture",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://119641106545384",
+																						Image = "rbxassetid://90224472872820",
 																						ImageRectOffset = Vector2.new(
 																							190,
 																							918
@@ -6341,7 +6584,7 @@ to boost a floor",
 																			Properties = {
 																				AutoButtonColor = false,
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://119641106545384",
+																				Image = "rbxassetid://90224472872820",
 																				ImageRectOffset = Vector2.new(
 																					106,
 																					918
@@ -6361,7 +6604,7 @@ to boost a floor",
 																					Name = "Picture",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://119641106545384",
+																						Image = "rbxassetid://90224472872820",
 																						ImageRectOffset = Vector2.new(
 																							190,
 																							918
@@ -6486,7 +6729,7 @@ to boost a floor",
 																			Properties = {
 																				AutoButtonColor = false,
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://119641106545384",
+																				Image = "rbxassetid://90224472872820",
 																				ImageRectOffset = Vector2.new(
 																					106,
 																					918
@@ -6506,7 +6749,7 @@ to boost a floor",
 																					Name = "Picture",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://119641106545384",
+																						Image = "rbxassetid://90224472872820",
 																						ImageRectOffset = Vector2.new(
 																							190,
 																							918
@@ -6631,7 +6874,7 @@ to boost a floor",
 																			Properties = {
 																				AutoButtonColor = false,
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://119641106545384",
+																				Image = "rbxassetid://90224472872820",
 																				ImageRectOffset = Vector2.new(
 																					106,
 																					918
@@ -6651,7 +6894,7 @@ to boost a floor",
 																					Name = "Picture",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://119641106545384",
+																						Image = "rbxassetid://90224472872820",
 																						ImageRectOffset = Vector2.new(
 																							190,
 																							918
@@ -6776,7 +7019,7 @@ to boost a floor",
 																			Properties = {
 																				AutoButtonColor = false,
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://119641106545384",
+																				Image = "rbxassetid://90224472872820",
 																				ImageRectOffset = Vector2.new(
 																					106,
 																					918
@@ -6796,7 +7039,7 @@ to boost a floor",
 																					Name = "Picture",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://119641106545384",
+																						Image = "rbxassetid://90224472872820",
 																						ImageRectOffset = Vector2.new(
 																							190,
 																							918
@@ -6921,7 +7164,7 @@ to boost a floor",
 																			Properties = {
 																				AutoButtonColor = false,
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://119641106545384",
+																				Image = "rbxassetid://90224472872820",
 																				ImageRectOffset = Vector2.new(
 																					106,
 																					918
@@ -6941,7 +7184,7 @@ to boost a floor",
 																					Name = "Picture",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://119641106545384",
+																						Image = "rbxassetid://90224472872820",
 																						ImageRectOffset = Vector2.new(
 																							190,
 																							918
@@ -7066,7 +7309,7 @@ to boost a floor",
 																			Properties = {
 																				AutoButtonColor = false,
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://119641106545384",
+																				Image = "rbxassetid://90224472872820",
 																				ImageRectOffset = Vector2.new(
 																					876,
 																					0
@@ -7086,10 +7329,10 @@ to boost a floor",
 																					Name = "Rays",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://119641106545384",
+																						Image = "rbxassetid://128052009999027",
 																						ImageRectOffset = Vector2.new(
-																							794,
-																							766
+																							130,
+																							0
 																						),
 																						ImageRectSize = Vector2.new(
 																							126,
@@ -7112,7 +7355,7 @@ to boost a floor",
 																					Name = "Picture",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://119641106545384",
+																						Image = "rbxassetid://90224472872820",
 																						ImageRectOffset = Vector2.new(
 																							190,
 																							918
@@ -7261,9 +7504,9 @@ to boost a floor",
 															Name = "Bundle1",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://119641106545384",
+																Image = "rbxassetid://90224472872820",
 																ImageRectOffset = Vector2.new(
-																	292,
+																	584,
 																	766
 																),
 																ImageRectSize = Vector2.new(
@@ -7283,11 +7526,7 @@ to boost a floor",
 																	Name = "Icon",
 																	Properties = {
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://119641106545384",
-																		ImageRectOffset = Vector2.new(
-																			664,
-																			766
-																		),
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectSize = Vector2.new(
 																			128,
 																			128
@@ -7404,10 +7643,10 @@ to boost a floor",
 																			Properties = {
 																				AutoButtonColor = false,
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					132,
-																					52
+																					614,
+																					130
 																				),
 																				ImageRectSize = Vector2.new(
 																					114,
@@ -7484,10 +7723,10 @@ to boost a floor",
 																			Properties = {
 																				AutoButtonColor = false,
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					304,
-																					52
+																					786,
+																					130
 																				),
 																				ImageRectSize = Vector2.new(
 																					48,
@@ -7504,10 +7743,10 @@ to boost a floor",
 																					Name = "Icon",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://107912534322659",
+																						Image = "rbxassetid://128052009999027",
 																						ImageRectOffset = Vector2.new(
-																							698,
-																							52
+																							171,
+																							178
 																						),
 																						ImageRectSize = Vector2.new(
 																							40,
@@ -7536,9 +7775,9 @@ to boost a floor",
 															Name = "Bundle3",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://119641106545384",
+																Image = "rbxassetid://90224472872820",
 																ImageRectOffset = Vector2.new(
-																	478,
+																	770,
 																	766
 																),
 																ImageRectSize = Vector2.new(
@@ -7558,11 +7797,7 @@ to boost a floor",
 																	Name = "Icon",
 																	Properties = {
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://119641106545384",
-																		ImageRectOffset = Vector2.new(
-																			664,
-																			766
-																		),
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectSize = Vector2.new(
 																			128,
 																			128
@@ -7679,10 +7914,10 @@ to boost a floor",
 																			Properties = {
 																				AutoButtonColor = false,
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					132,
-																					52
+																					614,
+																					130
 																				),
 																				ImageRectSize = Vector2.new(
 																					114,
@@ -7759,10 +7994,10 @@ to boost a floor",
 																			Properties = {
 																				AutoButtonColor = false,
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					304,
-																					52
+																					786,
+																					130
 																				),
 																				ImageRectSize = Vector2.new(
 																					48,
@@ -7779,10 +8014,10 @@ to boost a floor",
 																					Name = "Icon",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://107912534322659",
+																						Image = "rbxassetid://128052009999027",
 																						ImageRectOffset = Vector2.new(
-																							698,
-																							52
+																							171,
+																							178
 																						),
 																						ImageRectSize = Vector2.new(
 																							40,
@@ -7811,10 +8046,10 @@ to boost a floor",
 															Name = "BestValue",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://107912534322659",
+																Image = "rbxassetid://128052009999027",
 																ImageRectOffset = Vector2.new(
-																	849,
-																	52
+																	322,
+																	178
 																),
 																ImageRectSize = Vector2.new(
 																	136,
@@ -7875,9 +8110,9 @@ to boost a floor",
 															Name = "Bundle5",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://119641106545384",
+																Image = "rbxassetid://90224472872820",
 																ImageRectOffset = Vector2.new(
-																	292,
+																	584,
 																	766
 																),
 																ImageRectSize = Vector2.new(
@@ -7897,11 +8132,7 @@ to boost a floor",
 																	Name = "Icon",
 																	Properties = {
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://119641106545384",
-																		ImageRectOffset = Vector2.new(
-																			664,
-																			766
-																		),
+																		Image = "rbxassetid://128052009999027",
 																		ImageRectSize = Vector2.new(
 																			128,
 																			128
@@ -8018,10 +8249,10 @@ to boost a floor",
 																			Properties = {
 																				AutoButtonColor = false,
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					132,
-																					52
+																					614,
+																					130
 																				),
 																				ImageRectSize = Vector2.new(
 																					114,
@@ -8098,10 +8329,10 @@ to boost a floor",
 																			Properties = {
 																				AutoButtonColor = false,
 																				BackgroundTransparency = 1,
-																				Image = "rbxassetid://107912534322659",
+																				Image = "rbxassetid://128052009999027",
 																				ImageRectOffset = Vector2.new(
-																					304,
-																					52
+																					786,
+																					130
 																				),
 																				ImageRectSize = Vector2.new(
 																					48,
@@ -8118,10 +8349,10 @@ to boost a floor",
 																					Name = "Icon",
 																					Properties = {
 																						BackgroundTransparency = 1,
-																						Image = "rbxassetid://107912534322659",
+																						Image = "rbxassetid://128052009999027",
 																						ImageRectOffset = Vector2.new(
-																							698,
-																							52
+																							171,
+																							178
 																						),
 																						ImageRectSize = Vector2.new(
 																							40,
@@ -8215,7 +8446,7 @@ to boost a floor",
 													Name = "Background",
 													Properties = {
 														BackgroundTransparency = 1,
-														Image = "rbxassetid://119641106545384",
+														Image = "rbxassetid://90224472872820",
 														ImageRectOffset = Vector2.new(0, 614),
 														ImageRectSize = Vector2.new(592, 150),
 														Size = UDim2.fromScale(1, 1),
@@ -8226,9 +8457,9 @@ to boost a floor",
 															Name = "Icon",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://79973578539712",
+																Image = "rbxassetid://107660898119248",
 																ImageRectOffset = Vector2.new(
-																	574,
+																	656,
 																	932
 																),
 																ImageRectSize = Vector2.new(80, 80),
@@ -8309,9 +8540,9 @@ to boost a floor",
 															Name = "Input",
 															Properties = {
 																BackgroundTransparency = 1,
-																Image = "rbxassetid://119641106545384",
+																Image = "rbxassetid://90224472872820",
 																ImageRectOffset = Vector2.new(
-																	478,
+																	536,
 																	918
 																),
 																ImageRectSize = Vector2.new(
@@ -8380,7 +8611,11 @@ to boost a floor",
 																	Properties = {
 																		AutoButtonColor = false,
 																		BackgroundTransparency = 1,
-																		Image = "rbxassetid://107912534322659",
+																		Image = "rbxassetid://128052009999027",
+																		ImageRectOffset = Vector2.new(
+																			468,
+																			0
+																		),
 																		ImageRectSize = Vector2.new(
 																			140,
 																			50

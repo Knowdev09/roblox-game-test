@@ -18,8 +18,9 @@ local roblox = require("@lune/roblox")
 
 local DEFAULT_OUTPUT = "places/main/src/ServerScriptService/Modules/InterfaceLayouts"
 -- The kit sheet only shows the shared parts, and codes moved into the Shop;
--- no screen uses either.
-local SKIPPED_FILES = { "CodesUI.rbxm", "KitUI.rbxm" }
+-- no screen uses either. RollLoopUI bundles designs that also come as their
+-- own files.
+local SKIPPED_FILES = { "CodesUI.rbxm", "KitUI.rbxm", "RollLoopUI.rbxm" }
 -- vide sets its own defaults for these, or lune's database knows no default
 -- for them (a list's direction and alignments), so they are written even when
 -- they match Roblox's.
