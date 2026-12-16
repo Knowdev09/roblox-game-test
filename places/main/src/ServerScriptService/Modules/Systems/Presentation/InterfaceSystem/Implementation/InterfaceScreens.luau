@@ -187,10 +187,13 @@ const OWNER_BADGE_IMAGE = "rbxassetid://71628314212841"
 const OWNER_BADGE_OFFSET = Vector2.new(595, 64)
 const OWNER_BADGE_RECT = Vector2.new(32, 32)
 
--- How fast the tutorial bar follows the progress.
-const TUTORIAL_FILL_PERIOD = 0.4
--- The design's box touches the hotbar.
-const TUTORIAL_GAP = 12
+-- The tutorial's line, like the references: upper middle for a step to do,
+-- the middle of the screen for a wait.
+const TUTORIAL_ACTION_Y = 0.25
+const TUTORIAL_WAITING_Y = 0.5
+const TUTORIAL_WIDTH_SHARE = 0.8
+const TUTORIAL_TEXT_SIZE = 52
+const TUTORIAL_STROKE = 4.5
 -- Degrees a second the rays behind the thank-you icon turn.
 const RAYS_SPEED = 30
 
@@ -419,74 +422,60 @@ function Module.confirm(): Instance
 end
 
 --[[
-	The tutorial's box above the hotbar, with what guide() says. Hidden
-	without one.
+	The tutorial's step as one big outlined line, nothing else: in the upper
+	middle while there is somewhere to go, in the middle while the player
+	waits. Hidden without a guide.
 ]]
 function Module.tutorial(guide: () -> TutorialClientService.Guide?): Instance
 	const layout = TutorialLayout :: any
-	const design = InterfaceParts.nodeAt(layout, "Box").Properties
-	const fill = InterfaceParts.nodeAt(layout, "Box/Progress/Fill").Properties
-	const track = InterfaceParts.nodeAt(layout, "Box/Progress/Track").Properties
-	const fillHeight = (fill.Size :: UDim2).Y.Offset
-	const fullWidth = (track.Size :: UDim2).X.Offset - 2 * (fill.Position :: UDim2).X.Offset
-	const progress = spring(function()
-		const current = guide()
-		return if current then current.Progress else 0
-	end, TUTORIAL_FILL_PERIOD)
-
 	local function isWaiting(): boolean
 		const current = guide()
 		return current ~= nil and current.IsWaiting
 	end
 
-	const instruction = InterfaceParts.fitText(InterfaceParts.nodeAt(layout, "Box/Instruction"))
-	instruction.Text = function()
-		const current = guide()
-		return if current then current.Text else ""
-	end
-	const step = InterfaceParts.fitText(InterfaceParts.nodeAt(layout, "Box/Step"))
-	step.Text = function()
-		const current = guide()
-		return if current then `STEP {current.Step} / {current.StepCount}` else ""
-	end
 	return InterfaceLayout.screen({
-		Layout = layout,
+		Layout = {
+			ClassName = layout.ClassName,
+			Name = layout.Name,
+			Properties = layout.Properties,
+			Children = {},
+		},
 		Visible = function()
-			-- A window would sit on top of the box.
+			-- A window would sit on top of the text.
 			return guide() ~= nil
 				and not InterfaceClientService:IsHudCovered()
 				and InterfaceClientService:GetOpenWindow() == nil
 		end,
 		DisplayOrder = HUD_DISPLAY_ORDER,
 		Bindings = {
-			Box = {
-				-- Above the hotbar while there is somewhere to go; in the middle
-				-- of the screen while the player waits. The hotbar shrinks on
-				-- small screens, so the space for it does too.
-				AnchorPoint = function()
-					return if isWaiting() then Vector2.new(0.5, 0.5) else design.AnchorPoint
-				end,
-				Position = function()
-					if isWaiting() then
-						return UDim2.fromScale(0.5, 0.5)
-					end
-					const offset = (design.Position :: UDim2).Y.Offset - TUTORIAL_GAP
-					return UDim2.new(0.5, 0, 1, offset * InterfaceScreen.partScale())
-				end,
-			},
-			["Box/Instruction"] = instruction,
-			["Box/Step"] = step,
-			["Box/Progress/Fill"] = {
-				-- Narrower than its round ends are tall, the slice breaks.
-				Size = function()
-					return UDim2.fromOffset(
-						math.clamp(fullWidth * progress(), fillHeight, fullWidth),
-						fillHeight
-					)
-				end,
-				Visible = function()
-					return progress() > 0
-				end,
+			[""] = {
+				create("TextLabel")({
+					Name = "Instruction",
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = function()
+						return UDim2.fromScale(
+							0.5,
+							if isWaiting() then TUTORIAL_WAITING_Y else TUTORIAL_ACTION_Y
+						)
+					end,
+					Size = UDim2.fromScale(TUTORIAL_WIDTH_SHARE, 0),
+					AutomaticSize = Enum.AutomaticSize.Y,
+					BackgroundTransparency = 1,
+					FontFace = TOAST_FONT,
+					TextSize = TUTORIAL_TEXT_SIZE,
+					TextWrapped = true,
+					TextColor3 = Color3.new(1, 1, 1),
+					Text = function()
+						const current = guide()
+						return if current then current.Text else ""
+					end,
+
+					create("UIStroke")({
+						Thickness = TUTORIAL_STROKE,
+						LineJoinMode = Enum.LineJoinMode.Round,
+					}),
+					create("UIScale")({ Scale = InterfaceScreen.partScale }),
+				}),
 			},
 		},
 	})
@@ -934,7 +923,6 @@ function Module.images(): { string }
 		ManagerRevealLayout,
 		CapsuleRevealLayout,
 		MutationRevealLayout,
-		TutorialLayout,
 		PlayerList.Layout,
 		PlayerPopoverLayout,
 		LuckTooltipLayout,
