@@ -14,6 +14,7 @@ const Networker = require("@game/ReplicatedStorage/Packages/Networker")
 const Signal = require("@game/ReplicatedStorage/Packages/Signal")
 
 const BrainrotCatalog = require("@game/ServerScriptService/Modules/DataCatalogs/BrainrotCatalog")
+const BrainrotModels = require("@game/ServerScriptService/Modules/Utilities/BrainrotModels")
 const CashServerService = require(
 	"@game/ServerScriptService/Modules/Systems/Economy/CashSystem/SystemPackage/CashServerService"
 )
@@ -571,7 +572,14 @@ function Module:IsNearSpot(player: Player, spot: Vector3): boolean
 	return place ~= nil and floor == 1 and isNear(place, spot)
 end
 
-local function buildPartTool(character: Model): Tool?
+-- A part being made: a black silhouette of the floor's brainrot, or a plain
+-- block for a floor without a model.
+local function buildPartTool(character: Model, floor: number): Tool?
+	const name = Module.getBrainrot(floor)
+	const silhouette = if name then BrainrotModels.silhouette(name, PART_SIZE.Y) else nil
+	if silhouette then
+		return (OverheadCarry.build(character, "Part", silhouette.Model, silhouette.Base))
+	end
 	const base = Instance.new("Part")
 	base.CanCollide = false
 	base.CanQuery = false
@@ -597,7 +605,7 @@ local function carry(factory: Factory, floor: number, key: string?): boolean
 	InventoryServerService:PutAway(factory.Player)
 	const tool = if key
 		then (OverheadCarry.buildBrainrot(character, key))
-		else buildPartTool(character)
+		else buildPartTool(character, floor)
 	if not tool then
 		return false
 	end

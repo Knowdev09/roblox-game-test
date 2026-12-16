@@ -26,7 +26,10 @@ const FactoryEffects = require("./FactoryEffects")
 
 const ITEM_SIZE = 3.5
 const MANAGER_SIZE = 5
-const PART_SIZE = Vector3.new(1.6, 1.6, 1.6)
+const PART_HEIGHT = 2
+const GLOW_COLOR = Color3.fromRGB(255, 210, 78)
+const GLOW_WAITING_TRANSPARENCY = 0.6
+const GLOW_FILL_DONE = 0.35
 const PART_COLOR = Color3.fromRGB(255, 176, 46)
 -- A customer walks in for this long before taking a brainrot.
 const APPROACH_SECONDS = 4.5
@@ -73,13 +76,21 @@ type ItemView = {
 	HasLanded: boolean,
 	HasPaid: boolean,
 }
+type DeskPart = {
+	Model: Instance,
+	-- At the part's feet; moving it moves the whole part.
+	Root: BasePart,
+	Dust: ParticleEmitter,
+	Glow: Highlight?,
+	-- From the root up to the part's feet.
+	Lift: number,
+}
 type FloorView = {
 	Config: Instance,
 	Number: number,
 	Folder: Folder,
 	Workers: { [string]: FactoryCharacters.Character },
-	Parts: { [number]: BasePart },
-	Dust: { [number]: ParticleEmitter },
+	Parts: { [number]: DeskPart },
 	DeskStates: { [number]: string? },
 	Carried: BrainrotModels.Built?,
 	CarriedKey: string?,
@@ -381,6 +392,48 @@ local function showDeskText(self: Scene, floor: number, desk: number, text: stri
 	end
 end
 
+-- A part being made: a black silhouette of the floor's brainrot, with an
+-- outline on the player's own plot (there are few outlines to go round).
+local function createPart(view: FloorView, isOwn: boolean): DeskPart
+	const name = FactorySharedService.getBrainrot(view.Number)
+	const silhouette = if name then BrainrotModels.silhouette(name, PART_HEIGHT) else nil
+	local model: Instance, root: BasePart
+	if silhouette then
+		model, root = silhouette.Model, silhouette.Base
+		root.Anchored = true
+		root.Parent = model
+	else
+		const block = Instance.new("Part")
+		block.Anchored = true
+		block.CanCollide = false
+		block.CanQuery = false
+		block.CanTouch = false
+		block.Color = PART_COLOR
+		block.Material = Enum.Material.SmoothPlastic
+		block.Size = Vector3.one * PART_HEIGHT
+		model, root = block, block
+	end
+	model.Parent = view.Folder
+	local glow: Highlight? = nil
+	if isOwn then
+		const created = Instance.new("Highlight")
+		created.FillColor = GLOW_COLOR
+		created.FillTransparency = 1
+		created.OutlineColor = GLOW_COLOR
+		created.DepthMode = Enum.HighlightDepthMode.Occluded
+		created.Adornee = model
+		created.Parent = model
+		glow = created
+	end
+	return {
+		Model = model,
+		Root = root,
+		Dust = FactoryEffects.attachDust(root),
+		Glow = glow,
+		Lift = if silhouette then 0 else PART_HEIGHT / 2,
+	}
+end
+
 local function stepDesk(self: Scene, view: FloorView, index: number, now: number, deltaTime: number)
 	const config = view.Config
 	const state = attribute(config, `Desk{index}`)
@@ -398,7 +451,7 @@ local function stepDesk(self: Scene, view: FloorView, index: number, now: number
 	-- A worker's part goes straight on to the assembly, so it skips "Done".
 	if lastState == "Working" and state ~= "Working" then
 		const top = floorPoint(self, view.Number, FactoryLayout.deskTop(index))
-		cue("PartDone", top + Vector3.yAxis * PART_SIZE.Y, self._IsOwn and not isByWorker)
+		cue("PartDone", top + Vector3.yAxis * PART_HEIGHT, self._IsOwn and not isByWorker)
 	end
 
 	const desk = floorPoint(self, view.Number, FactoryLayout.deskSpot(index))
@@ -437,40 +490,46 @@ local function stepDesk(self: Scene, view: FloorView, index: number, now: number
 		end
 	end
 
-	local part: BasePart? = view.Parts[index]
+	local part = view.Parts[index]
 	const hasPart = isCarrying or (state ~= "Empty" and not isFetching)
 	if hasPart and not part then
-		const created = Instance.new("Part")
-		created.Anchored = true
-		created.CanCollide = false
-		created.CanQuery = false
-		created.CanTouch = false
-		created.Color = PART_COLOR
-		created.Material = Enum.Material.SmoothPlastic
-		created.Size = PART_SIZE
-		created.Parent = view.Folder
-		view.Parts[index] = created
-		view.Dust[index] = FactoryEffects.attachDust(created)
-		part = created
+		part = createPart(view, self._IsOwn)
+		view.Parts[index] = part
 	elseif not hasPart and part then
-		part:Destroy()
+		part.Model:Destroy()
 		view.Parts[index] = nil :: any
-		view.Dust[index] = nil :: any
 		return
 	end
-	const dust = view.Dust[index]
-	if dust then
-		dust.Enabled = isWorking and not isFetching
+	if not part then
+		return
 	end
-	if part then
-		const onDesk = floorPoint(self, view.Number, FactoryLayout.deskTop(index))
-			+ Vector3.yAxis * PART_SIZE.Y / 2
-		-- Crafting shakes it a little.
-		const shake = if isWorking and not isFetching then math.sin(now * 30) * 0.06 else 0
-		part.CFrame = if isCarrying and worker
-			then worker.Root.CFrame * CFrame.new(0, CARRY_HEIGHT - worker.Height + 0.8, 0)
-			else CFrame.new(onDesk + Vector3.yAxis * shake)
+	const isCrafting = isWorking and not isFetching
+	part.Dust.Enabled = isCrafting
+	const glow = part.Glow
+	if glow then
+		-- Plain while it waits, glowing gold in pulses while crafted, gold
+		-- once done.
+		if isCrafting then
+			const pulse = (math.sin(now * 8) + 1) / 2
+			glow.FillTransparency = GLOW_FILL_DONE + (1 - GLOW_FILL_DONE) * pulse
+			glow.OutlineTransparency = 0
+		elseif state == "Done" then
+			glow.FillTransparency = GLOW_FILL_DONE
+			glow.OutlineTransparency = 0
+		else
+			glow.FillTransparency = 1
+			glow.OutlineTransparency = GLOW_WAITING_TRANSPARENCY
+		end
 	end
+	-- Crafting shakes it a little.
+	const shake = if isCrafting then math.sin(now * 30) * 0.06 else 0
+	const facing = self._Pivot.Rotation
+	const lift = part.Lift + shake
+	part.Root.CFrame = if isCarrying and worker
+		then worker.Root.CFrame * CFrame.new(0, CARRY_HEIGHT - worker.Height + lift, 0)
+		else facing
+			+ floorPoint(self, view.Number, FactoryLayout.deskTop(index))
+			+ Vector3.yAxis * lift
 end
 
 local function stepCarrier(self: Scene, view: FloorView, now: number, deltaTime: number)
@@ -579,7 +638,6 @@ local function stepFloor(self: Scene, floor: number, now: number, deltaTime: num
 			Folder = folder,
 			Workers = {},
 			Parts = {},
-			Dust = {},
 			DeskStates = {},
 			Finished = {},
 			FinishedKeys = "",
