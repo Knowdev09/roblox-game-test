@@ -32,6 +32,7 @@ const MAIN_STUDS = TUBE_Z
 	+ (LANDING - Vector3.new(TUBE_X, BELT_HEIGHT, MAIN_END_Z)).Magnitude
 
 Module.Landing = LANDING
+Module.JumpSeconds = JUMP_SECONDS
 Module.Toolbox = Vector3.new(-47, SURFACE, 69)
 Module.Assembly = Vector3.new(42, SURFACE, 66)
 Module.AssemblyTop = Vector3.new(48, 5.2, 68)

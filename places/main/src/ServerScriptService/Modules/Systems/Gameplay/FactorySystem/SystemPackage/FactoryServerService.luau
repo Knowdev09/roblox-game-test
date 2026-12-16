@@ -245,6 +245,9 @@ end
 
 local function progress(factory: Factory, action: string, argument: unknown)
 	Module.Progressed:Fire(factory.Player, action, argument)
+	if network then
+		network:fire(factory.Player, "ReceiveProgress", action)
+	end
 end
 
 local function refreshState(factory: Factory)
@@ -654,6 +657,7 @@ local function buySlots(factory: Factory)
 		refreshSlotButton(factory)
 		refreshState(factory)
 		notify(factory.Player, "Success", `+{Module.SlotsPerUpgrade} display slots!`)
+		progress(factory, "Slots", nil)
 	end
 end
 

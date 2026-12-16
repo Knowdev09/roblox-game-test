@@ -7,6 +7,7 @@
 	sees the same without the server moving a single part.
 ]]
 
+const Players = game:GetService("Players")
 const ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
@@ -14,11 +15,14 @@ const Vide = require("@game/ReplicatedStorage/Packages/vide")
 const BrainrotLabel = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/InterfaceSystem/SystemPackage/BrainrotLabel"
 )
+const BrainrotCatalog = require("@game/ServerScriptService/Modules/DataCatalogs/BrainrotCatalog")
 const BrainrotModels = require("@game/ServerScriptService/Modules/Utilities/BrainrotModels")
 
+const FactoryClientService = require("../SystemPackage/FactoryClientService")
 const FactoryLayout = require("../SystemPackage/FactoryLayout")
 const FactorySharedService = require("../SystemPackage/FactorySharedService")
 const FactoryCharacters = require("./FactoryCharacters")
+const FactoryEffects = require("./FactoryEffects")
 
 const ITEM_SIZE = 3.5
 const MANAGER_SIZE = 5
@@ -40,6 +44,9 @@ const FINISHED_GAP = 3.2
 const DESK_COUNT = FactorySharedService.DeskCount
 -- The display faces the shop's entrance.
 const DISPLAY_TURN = CFrame.identity
+-- A moment older than this when first seen happened before the plot came into
+-- view, so it plays no effect.
+const CUE_SECONDS = 1
 
 type ItemState = {
 	Key: string,
@@ -63,6 +70,8 @@ type ItemView = {
 	IsIdling: boolean,
 	-- Takes down the label shown while it is on display.
 	DestroyLabel: (() -> ())?,
+	HasLanded: boolean,
+	HasPaid: boolean,
 }
 type FloorView = {
 	Config: Instance,
@@ -70,12 +79,16 @@ type FloorView = {
 	Folder: Folder,
 	Workers: { [string]: FactoryCharacters.Character },
 	Parts: { [number]: BasePart },
+	Dust: { [number]: ParticleEmitter },
+	DeskStates: { [number]: string? },
 	Carried: BrainrotModels.Built?,
 	CarriedKey: string?,
 	Finished: { BrainrotModels.Built },
 	FinishedKeys: string,
 	Manager: BrainrotModels.Built?,
 	ManagerKey: string?,
+	-- Until its finished brainrots are first read, a change is not a new one.
+	IsFresh: boolean,
 }
 
 local Scene = {}
@@ -90,11 +103,16 @@ export type Scene = typeof(setmetatable(
 		_Items: { [Instance]: ItemView },
 		_Connections: { RBXScriptConnection },
 		_Floor: FloorView?,
+		_IsOwn: boolean,
 	},
 	Scene
 ))
 
 local Module = {}
+
+local function cue(name: string, position: Vector3, isHeard: boolean)
+	FactoryClientService.Cued:Fire(name, position, isHeard)
+end
 
 local function readItem(config: Instance, last: ItemState?): ItemState
 	const slot = config:GetAttribute("Slot") :: number?
@@ -171,18 +189,27 @@ function Module.new(state: Instance, plot: Model, parent: Instance): Scene
 		_Items = {},
 		_Connections = {},
 		_Floor = nil :: FloorView?,
+		_IsOwn = state:GetAttribute("OwnerId") == Players.LocalPlayer.UserId,
 	}, Scene) :: any
 
 	const items = state:WaitForChild("Items")
 	local function onItemAdded(config: Instance)
+		const key = config:GetAttribute("Key") :: string
+		const built = spawnBrainrot(key, ITEM_SIZE, folder)
+		const entry = BrainrotCatalog.getEntry(key)
+		if built and entry then
+			FactoryEffects.attachAura(built.Base, built.Height, entry.Mutation)
+		end
 		const view: ItemView = {
 			State = readItem(config, nil),
-			Built = spawnBrainrot(config:GetAttribute("Key") :: string, ITEM_SIZE, folder),
+			Built = built,
 			Customer = nil,
 			Connection = nil :: any,
 			LastPoint = nil,
 			IsIdling = false,
 			DestroyLabel = nil,
+			HasLanded = false,
+			HasPaid = false,
 		}
 		view.Connection = config.AttributeChanged:Connect(function()
 			view.State = readItem(config, view.State)
@@ -268,6 +295,23 @@ local function stepItem(
 		)
 	end
 
+	if state.PaidAt and not view.HasPaid and now >= state.PaidAt then
+		view.HasPaid = true
+		if now - state.PaidAt < CUE_SECONDS then
+			cue("Sale", self._Pivot * FactoryLayout.Counter, false)
+		end
+	end
+	const shownAt = state.ShownAt
+	if state.Slot and state.Floor and shownAt and not view.HasLanded then
+		const landedAt = shownAt + FactoryLayout.JumpSeconds
+		if now >= landedAt then
+			view.HasLanded = true
+			if now - landedAt < CUE_SECONDS then
+				cue("Land", self._Pivot * FactoryLayout.slot(state.Slot), self._IsOwn)
+			end
+		end
+	end
+
 	const built = view.Built
 	if not built then
 		return customer ~= nil
@@ -349,6 +393,13 @@ local function stepDesk(self: Scene, view: FloorView, index: number, now: number
 	const isFetching = isWorking and isByWorker and share < WALK_SHARE
 	const isCarrying = isFetching and share > TO_TOOLBOX_SHARE
 	showDeskText(self, view.Number, index, deskText(state, share))
+	const lastState = view.DeskStates[index]
+	view.DeskStates[index] = state
+	-- A worker's part goes straight on to the assembly, so it skips "Done".
+	if lastState == "Working" and state ~= "Working" then
+		const top = floorPoint(self, view.Number, FactoryLayout.deskTop(index))
+		cue("PartDone", top + Vector3.yAxis * PART_SIZE.Y, self._IsOwn and not isByWorker)
+	end
 
 	const desk = floorPoint(self, view.Number, FactoryLayout.deskSpot(index))
 	const name = `Worker{index}`
@@ -399,11 +450,17 @@ local function stepDesk(self: Scene, view: FloorView, index: number, now: number
 		created.Size = PART_SIZE
 		created.Parent = view.Folder
 		view.Parts[index] = created
+		view.Dust[index] = FactoryEffects.attachDust(created)
 		part = created
 	elseif not hasPart and part then
 		part:Destroy()
 		view.Parts[index] = nil :: any
+		view.Dust[index] = nil :: any
 		return
+	end
+	const dust = view.Dust[index]
+	if dust then
+		dust.Enabled = isWorking and not isFetching
 	end
 	if part then
 		const onDesk = floorPoint(self, view.Number, FactoryLayout.deskTop(index))
@@ -441,6 +498,11 @@ local function stepCarrier(self: Scene, view: FloorView, now: number, deltaTime:
 
 	const key = attribute(config, "Carried")
 	if key ~= view.CarriedKey then
+		-- The carrier takes each brainrot the moment its parts combine.
+		if key and not view.IsFresh then
+			const top = FactoryLayout.AssemblyTop + FactoryLayout.floorOffset(view.Number)
+			cue("Combine", self._Pivot * (top + Vector3.yAxis * 1.5), false)
+		end
 		destroyBuilt(view.Carried)
 		view.CarriedKey = key
 		view.Carried = if key then spawnBrainrot(key, ITEM_SIZE, view.Folder) else nil
@@ -456,6 +518,9 @@ end
 local function stepFinished(self: Scene, view: FloorView)
 	const keys = attribute(view.Config, "Finished") or ""
 	if keys ~= view.FinishedKeys then
+		const lastCount = if view.FinishedKeys == ""
+			then 0
+			else #string.split(view.FinishedKeys, ",")
 		view.FinishedKeys = keys
 		for _, built in view.Finished do
 			destroyBuilt(built)
@@ -471,7 +536,16 @@ local function stepFinished(self: Scene, view: FloorView)
 				table.insert(view.Finished, built)
 			end
 		end
+		if #list > lastCount and not view.IsFresh then
+			const top = FactoryLayout.AssemblyTop + Vector3.xAxis * ((#list - 2) * FINISHED_GAP)
+			cue(
+				"Combine",
+				self._Pivot * (top + FactoryLayout.floorOffset(view.Number) + Vector3.yAxis * 1.5),
+				self._IsOwn
+			)
+		end
 	end
+	view.IsFresh = false
 
 	const managerKey = attribute(view.Config, "Manager")
 	if managerKey ~= view.ManagerKey then
@@ -505,8 +579,11 @@ local function stepFloor(self: Scene, floor: number, now: number, deltaTime: num
 			Folder = folder,
 			Workers = {},
 			Parts = {},
+			Dust = {},
+			DeskStates = {},
 			Finished = {},
 			FinishedKeys = "",
+			IsFresh = true,
 		} :: FloorView
 		self._Floor = view
 	end

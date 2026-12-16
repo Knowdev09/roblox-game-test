@@ -24,6 +24,13 @@ Module.ManagerRequested = Signal.new()
 Module.MachineRequested = Signal.new()
 -- Fires with a plot and an item when the player wants someone's brainrot.
 Module.StealRequested = Signal.new()
+-- Fires with the name of something the player did in their own factory that
+-- worked: an action, "Built", "Staff" or "Slots".
+Module.Progressed = Signal.new()
+-- Fires with a moment the factory drew ("PartDone", "Combine", "Land" or
+-- "Sale"), where it happened, and whether it was the player's own doing, so it
+-- may make a sound.
+Module.Cued = Signal.new()
 
 --[[
 	What the prompt on another player's brainrot says, or nil for no prompt.
@@ -84,6 +91,13 @@ end
 ]]
 function Module:ReceiveNotice(kind: string, text: string)
 	Module.Noticed:Fire(kind, text)
+end
+
+--[[
+	Called by the server.
+]]
+function Module:ReceiveProgress(action: string)
+	Module.Progressed:Fire(action)
 end
 
 function Module:Init()
