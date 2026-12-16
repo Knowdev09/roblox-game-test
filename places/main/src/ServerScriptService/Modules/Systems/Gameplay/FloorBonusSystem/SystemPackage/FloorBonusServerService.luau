@@ -36,16 +36,12 @@ function Module:GetMultiplier(player: Player, floor: number, kind: Kind): number
 end
 
 --[[
-	Each bonus of a kind on one floor by its name, leaving out those that
-	change nothing.
+	Each bonus of a kind on one floor by its name, 1 for those not running.
 ]]
 function Module:GetBreakdown(player: Player, floor: number, kind: Kind): { [string]: number }
 	const breakdown = {}
 	for name, bonus in bonuses[kind] do
-		const multiplier = bonus(player, floor)
-		if multiplier ~= 1 then
-			breakdown[name] = multiplier
-		end
+		breakdown[name] = bonus(player, floor)
 	end
 	return breakdown
 end

@@ -42,8 +42,9 @@ const LUCK_SOURCES: { [string]: { Label: string, Image: string } } = {
 	LuckPotion = { Label = "Luck Potion", Image = "rbxassetid://97082173128680" },
 	DoubleLuckPass = { Label = "2x Luck Pass", Image = "rbxassetid://137220019273956" },
 	ServerLuck = { Label = "Server Boost", Image = "rbxassetid://105206658929350" },
-	ServerMutationLuck = { Label = "Server Boost", Image = "rbxassetid://105206658929350" },
+	ServerMutationLuck = { Label = "Server Mutation Boost", Image = "rbxassetid://105206658929350" },
 	Title = { Label = "Title", Image = "rbxassetid://113302420009982" },
+	Manager = { Label = "Best Manager", Image = "rbxassetid://97528475025798" },
 }
 const OTHER_SOURCE_IMAGE = CLOVER_IMAGE
 
@@ -67,8 +68,10 @@ const DIAMOND_ROW_HEIGHT = 64
 const ROW_GAP = 8
 const ICON_GAP = 10
 const PLUS_SIZE = 56
-const STATUS_HEIGHT = 100
-const POTION_SIZE = 76
+const STATUS_HEIGHT = 112
+const TILE_ICON_SIZE = 80
+const TILE_TEXT_HEIGHT = 30
+const TILE_TEXT_SIZE = 28
 const CARD_ICON_SIZE = 40
 
 -- A changed number grows to this, then settles back.
@@ -80,7 +83,7 @@ local Module = {}
 
 Module.CurrenciesSize = Vector2.new(360, CASH_ROW_HEIGHT + ROW_GAP + DIAMOND_ROW_HEIGHT)
 Module.HomeSize = Vector2.new(260, 86)
-Module.StatusSize = Vector2.new(380, STATUS_HEIGHT)
+Module.StatusSize = Vector2.new(3 * TILE_ICON_SIZE + 2 * ICON_GAP, STATUS_HEIGHT)
 -- Art drawn here, for the loading screen to fetch with the layouts' art.
 Module.Images = { DIAMOND_IMAGE, HOME_IMAGE, CLOVER_IMAGE, OTHER_SOURCE_IMAGE }
 for _, potion in POTIONS do
@@ -293,12 +296,11 @@ local function luckCard(rows: () -> { LuckRow }, total: () -> number, isShown: (
 
 	return create("Frame")({
 		Name = "LuckCard",
-		-- Beside the status row, clear of the currencies above it.
-		AnchorPoint = Vector2.new(0, 0.5),
+		-- Above the status row, which sits in the bottom corner.
+		AnchorPoint = Vector2.new(0, 1),
 		AutomaticSize = Enum.AutomaticSize.XY,
 		BackgroundColor3 = CARD_COLOR,
-		BackgroundTransparency = 0.1,
-		Position = UDim2.new(0, Module.StatusSize.X + 10, 0.5, 0),
+		Position = UDim2.fromOffset(0, -10),
 		Visible = isShown,
 		ZIndex = 5,
 		create("UICorner")({ CornerRadius = UDim.new(0, 16) }),
@@ -334,6 +336,11 @@ local function luckCard(rows: () -> { LuckRow }, total: () -> number, isShown: (
 						const named = LUCK_SOURCES[luckRow().Name]
 						return if named then named.Label else luckRow().Name
 					end,
+					TextColor3 = function()
+						return if luckRow().Multiplier > 1
+							then Color3.new(1, 1, 1)
+							else INACTIVE_TINT
+					end,
 					TextSize = 24,
 					LayoutOrder = 2,
 				}),
@@ -342,7 +349,9 @@ local function luckCard(rows: () -> { LuckRow }, total: () -> number, isShown: (
 					Text = function()
 						return formatMultiplier(luckRow().Multiplier)
 					end,
-					TextColor3 = LUCK_COLOR,
+					TextColor3 = function()
+						return if luckRow().Multiplier > 1 then LUCK_COLOR else INACTIVE_TINT
+					end,
 					TextSize = 24,
 					LayoutOrder = 3,
 				}),
@@ -352,9 +361,7 @@ local function luckCard(rows: () -> { LuckRow }, total: () -> number, isShown: (
 			outlined({
 				Size = UDim2.fromOffset(0, CARD_ICON_SIZE),
 				Text = function()
-					return if #rows() == 0
-						then "No luck boosts yet"
-						else `Total {formatMultiplier(total())}`
+					return `Total {formatMultiplier(total())}`
 				end,
 				TextColor3 = TOTAL_COLOR,
 				TextSize = 28,
@@ -364,9 +371,76 @@ local function luckCard(rows: () -> { LuckRow }, total: () -> number, isShown: (
 	})
 end
 
+type TileProps = {
+	Order: number,
+	Image: string,
+	Text: () -> string,
+	TextColor: Color3,
+	IsActive: () -> boolean,
+	Activated: () -> (),
+	-- Set while the mouse is over the tile.
+	Hovered: ((boolean) -> ())?,
+	-- The tile's text pops when this changes.
+	Pop: (() -> any)?,
+}
+
+-- A picture with a value under it, grayed while it isn't active.
+local function tile(props: TileProps): Instance
+	const label = create("TextLabel")({
+		BackgroundTransparency = 1,
+		FontFace = FONT,
+		Position = UDim2.fromOffset(-12, TILE_ICON_SIZE - 6),
+		Size = UDim2.fromOffset(TILE_ICON_SIZE + 24, TILE_TEXT_HEIGHT),
+		Text = props.Text,
+		TextColor3 = props.TextColor,
+		TextSize = TILE_TEXT_SIZE,
+		create("UIStroke")({ Color = OUTLINE_COLOR, Thickness = 3 }),
+		if props.Pop then popScale(props.Pop) else nil,
+	})
+	const holder = button({
+		LayoutOrder = props.Order,
+		Size = UDim2.fromOffset(TILE_ICON_SIZE, STATUS_HEIGHT),
+	}, {
+		AutoButtonColor = false,
+		BackgroundTransparency = 1,
+	}, {
+		{
+			ClassName = "ImageLabel",
+			Name = "Icon",
+			Properties = {
+				BackgroundTransparency = 1,
+				Image = props.Image,
+				ImageColor3 = function()
+					return if props.IsActive() then Color3.new(1, 1, 1) else INACTIVE_TINT
+				end,
+				ImageTransparency = function()
+					return if props.IsActive() then 0 else 0.35
+				end,
+				ScaleType = Enum.ScaleType.Fit,
+				Size = UDim2.fromOffset(TILE_ICON_SIZE, TILE_ICON_SIZE),
+			},
+			Children = {},
+		},
+	}, props.Activated)
+	const tileButton = holder:FindFirstChild("Button") :: ImageButton
+	label.Parent = tileButton
+	const hovered = props.Hovered
+	if hovered then
+		tileButton.MouseEnter:Connect(function()
+			if UserInputService.PreferredInput ~= Enum.PreferredInput.Touch then
+				hovered(true)
+			end
+		end)
+		tileButton.MouseLeave:Connect(function()
+			hovered(false)
+		end)
+	end
+	return holder
+end
+
 --[[
-	Luck and the potions: the clover shows the total luck, and hovering or
-	tapping it lists where it comes from. Each potion shows its time left,
+	Luck and the potions, for the bottom left corner: the clover shows the
+	total luck, and hovering or tapping it lists every luck source. Each potion shows its time left,
 	grayed while it isn't running; tapping one opens the potions shop.
 ]]
 function Module.status(props: StatusProps): Frame
@@ -376,7 +450,10 @@ function Module.status(props: StatusProps): Frame
 			table.insert(list, { Name = name, Multiplier = multiplier })
 		end
 		table.sort(list, function(a: LuckRow, b: LuckRow)
-			return a.Multiplier > b.Multiplier
+			if a.Multiplier ~= b.Multiplier then
+				return a.Multiplier > b.Multiplier
+			end
+			return a.Name < b.Name
 		end)
 		return list
 	end
@@ -390,40 +467,22 @@ function Module.status(props: StatusProps): Frame
 	const isHovered = source(false)
 	const isPinned = source(false)
 
-	const clover = button(
-		{ LayoutOrder = 1, Size = UDim2.fromOffset(STATUS_HEIGHT, STATUS_HEIGHT) },
-		{
-			AutoButtonColor = false,
-			BackgroundTransparency = 1,
-			Image = CLOVER_IMAGE,
-			ScaleType = Enum.ScaleType.Fit,
-		},
-		{},
-		function()
-			isPinned(not isPinned())
-		end
-	)
-	const cloverButton = clover:FindFirstChild("Button") :: ImageButton
-	cloverButton.MouseEnter:Connect(function()
-		if UserInputService.PreferredInput ~= Enum.PreferredInput.Touch then
-			isHovered(true)
-		end
-	end)
-	cloverButton.MouseLeave:Connect(function()
-		isHovered(false)
-	end)
-
 	const children: { Instance } = {
-		clover,
-		outlined({
-			Size = UDim2.fromOffset(0, 40),
+		tile({
+			Order = 1,
+			Image = CLOVER_IMAGE,
 			Text = function()
 				return formatMultiplier(total())
 			end,
-			TextColor3 = LUCK_COLOR,
-			TextSize = 34,
-			LayoutOrder = 2,
-			popScale(total),
+			TextColor = LUCK_COLOR,
+			IsActive = function()
+				return true
+			end,
+			Activated = function()
+				isPinned(not isPinned())
+			end,
+			Hovered = isHovered,
+			Pop = total,
 		}),
 	}
 	for index, potion in POTIONS do
@@ -435,63 +494,26 @@ function Module.status(props: StatusProps): Frame
 		end
 		table.insert(
 			children,
-			button(
-				{ LayoutOrder = 2 + index, Size = UDim2.fromOffset(POTION_SIZE, STATUS_HEIGHT) },
-				{
-					AutoButtonColor = false,
-					BackgroundTransparency = 1,
-				},
-				{
-					{
-						ClassName = "ImageLabel",
-						Name = "Icon",
-						Properties = {
-							BackgroundTransparency = 1,
-							Image = potion.Image,
-							ImageColor3 = function()
-								return if isRunning() then Color3.new(1, 1, 1) else INACTIVE_TINT
-							end,
-							ImageTransparency = function()
-								return if isRunning() then 0 else 0.35
-							end,
-							ScaleType = Enum.ScaleType.Fit,
-							Size = UDim2.fromOffset(POTION_SIZE, POTION_SIZE),
-						},
-						Children = {},
-					},
-					{
-						ClassName = "TextLabel",
-						Name = "Time",
-						Properties = {
-							BackgroundTransparency = 1,
-							FontFace = FONT,
-							Position = UDim2.fromOffset(-12, POTION_SIZE - 6),
-							Size = UDim2.fromOffset(POTION_SIZE + 24, 30),
-							Text = function()
-								return if isRunning()
-									then InterfaceFormat.formatTimeLeft(secondsLeft())
-									else "--"
-							end,
-							TextColor3 = Color3.new(1, 1, 1),
-							TextSize = 26,
-						},
-						Children = {
-							{
-								ClassName = "UIStroke",
-								Name = "UIStroke",
-								Properties = { Color = OUTLINE_COLOR, Thickness = 3 },
-								Children = {},
-							},
-						},
-					},
-				},
-				props.OpenPotions
-			)
+			tile({
+				Order = 1 + index,
+				Image = potion.Image,
+				Text = function()
+					return if isRunning()
+						then InterfaceFormat.formatTimeLeft(secondsLeft())
+						else "--"
+				end,
+				TextColor = Color3.new(1, 1, 1),
+				IsActive = isRunning,
+				Activated = props.OpenPotions,
+			})
 		)
 	end
 
 	return create("Frame")({
 		Name = "Status",
+		AnchorPoint = Vector2.new(0, 1),
+		-- The luck card opens over the currencies above.
+		ZIndex = 5,
 		BackgroundTransparency = 1,
 		Position = props.Position,
 		Size = UDim2.fromOffset(Module.StatusSize.X, Module.StatusSize.Y),

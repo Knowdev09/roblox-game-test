@@ -128,6 +128,7 @@ const HOME_GAP = 8
 -- The left buttons in a row, with the currencies under them.
 const LEFT_ROW_GAP = 12
 const CURRENCIES_GAP = 14
+const STATUS_MARGIN = 16
 -- The side columns end above this share of the screen height, where the
 -- touch thumbstick and jump button start on short (phone) screens.
 const COLUMN_BOTTOM_SHARE = 0.74
@@ -197,9 +198,9 @@ local function closeWindow()
 end
 
 --[[
-	The HUD: window buttons in a row on the left with the cash, diamonds, luck
-	and potions under them, the Home button top center, and Floors on the
-	right. The Index button shows a "!" while HasIndexReward().
+	The HUD: window buttons in a row on the left with the cash and diamonds
+	under them, luck and potions in the bottom left corner, the Home button
+	top center, and Floors on the right. The Index button shows a "!" while HasIndexReward().
 ]]
 export type HudProps = {
 	Cash: () -> number,
@@ -219,11 +220,7 @@ function Module.hud(props: HudProps): Instance
 	const leftCount = #HUD_BUTTONS.Left
 	const rowWidth = buttonSize.X.Offset * leftCount + LEFT_ROW_GAP * (leftCount - 1)
 	const rowHeight = buttonSize.Y.Offset
-	const groupHeight = rowHeight
-		+ CURRENCIES_GAP
-		+ HudExtras.CurrenciesSize.Y
-		+ CURRENCIES_GAP
-		+ HudExtras.StatusSize.Y
+	const groupHeight = rowHeight + CURRENCIES_GAP + HudExtras.CurrenciesSize.Y
 
 	-- Centered, unless that runs under the top bar or into the thumbstick.
 	local function columnCenter(halfHeight: number): number
@@ -274,8 +271,7 @@ function Module.hud(props: HudProps): Instance
 				end,
 				Position = function()
 					const scale = InterfaceScreen.partScale()
-					const above = rowHeight + CURRENCIES_GAP * 2 + HudExtras.CurrenciesSize.Y
-					return UDim2.fromOffset(leftX * scale, leftTop() + above * scale)
+					return UDim2.new(0, leftX * scale, 1, -STATUS_MARGIN * scale)
 				end,
 			}),
 		},
