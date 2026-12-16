@@ -32,8 +32,14 @@ return function(target: Frame)
 
 	const destroy = root(function()
 		const screens = {
-			InterfaceScreens.hud(source(SAMPLE_CASH), source(0), source(false)),
-			InterfaceScreens.boosts(source(SAMPLE_BOOSTS)),
+			InterfaceScreens.hud({
+				Cash = source(SAMPLE_CASH),
+				Income = source(0),
+				Diamonds = source(0),
+				Luck = source({}),
+				Boosts = source(SAMPLE_BOOSTS),
+				HasIndexReward = source(false),
+			}),
 		}
 		for _, name in InterfaceScreens.WindowNames do
 			table.insert(screens, InterfaceScreens.window(name))
