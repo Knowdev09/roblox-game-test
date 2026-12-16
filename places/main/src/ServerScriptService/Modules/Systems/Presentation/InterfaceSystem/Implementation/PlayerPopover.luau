@@ -13,6 +13,7 @@ const PlayerPopoverLayout =
 
 const InterfaceFormat = require("../SystemPackage/InterfaceFormat")
 const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
+const Motion = require("../SystemPackage/Motion")
 
 const cleanup = Vide.cleanup
 const effect = Vide.effect
@@ -21,6 +22,10 @@ const source = Vide.source
 const CARD = "PlayerPopover/Card"
 
 local Module = {}
+
+-- The design pulses View Profile once, 0.8 s after the card opens.
+const VIEW_PULSE_SIZE = 1.05
+const VIEW_PULSE_START = 0.8
 
 const card = InterfaceLayout.find(PlayerPopoverLayout :: any, CARD) :: InterfaceLayout.Node
 
@@ -49,14 +54,15 @@ function Module.build(props: Props): Instance
 		return if typeof(value) == "number" then value else 0
 	end
 
-	return InterfaceLayout.render(card, {
+	const isShown = function()
+		return props.Target() ~= nil
+	end
+	const bindings: InterfaceLayout.Bindings = {
 		[""] = {
 			Name = "PlayerPopover",
 			AnchorPoint = Vector2.new(1, 0),
 			Position = props.Position,
-			Visible = function()
-				return props.Target() ~= nil
-			end,
+			Visible = isShown,
 		},
 		Avatar = {
 			Image = function()
@@ -103,7 +109,14 @@ function Module.build(props: Props): Instance
 				end
 			end,
 		},
-	})
+	}
+	Motion.scaleAt(
+		bindings,
+		card,
+		"ViewProfile",
+		Motion.pulse(isShown, VIEW_PULSE_SIZE, VIEW_PULSE_START)
+	)
+	return InterfaceLayout.render(card, bindings)
 end
 
 return Module

@@ -11,6 +11,7 @@ const UserInputService = game:GetService("UserInputService")
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
 const DrawnParts = require("./DrawnParts")
+const Motion = require("../SystemPackage/Motion")
 const InterfaceFormat = require("../SystemPackage/InterfaceFormat")
 const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
 const InterfaceScreen = require("../SystemPackage/InterfaceScreen")
@@ -45,6 +46,21 @@ const LUCK_ROWS: { [string]: string } = {
 	Manager = "Manager",
 }
 const LUCK_CARD = "LuckTooltip/Card"
+-- The design's motion: rows slide in from 16 px left, top to bottom, from
+-- 0.1 s and 0.04 s apart.
+const LUCK_ROW_ORDER = {
+	"Friends",
+	"Rebirths",
+	"Group",
+	"LuckPotion",
+	"2xLuckPass",
+	"ServerBoost",
+	"Title",
+	"Manager",
+}
+const ROW_SLIDE_FROM = Vector2.new(-16, 0)
+const ROW_SLIDE_START = 0.1
+const ROW_SLIDE_STEP = 0.04
 -- Rows whose art the design draws running, and not running.
 const ACTIVE_ROW = "Friends"
 const INACTIVE_ROW = "2xLuckPass"
@@ -53,6 +69,10 @@ const FONT = DrawnParts.Font
 const CASH_COLOR = Color3.fromRGB(91, 230, 91)
 const DIAMOND_COLOR = Color3.fromRGB(95, 212, 255)
 const OUTLINE_COLOR = DrawnParts.OutlineColor
+-- The design pulses Home at 0.6 s, then every 2.2 s.
+const HOME_PULSE_SIZE = 1.06
+const HOME_PULSE_START = 0.6
+const HOME_PULSE_EVERY = 2.2
 const HOME_COLOR = Color3.fromRGB(70, 205, 80)
 const HOME_EDGE_COLOR = Color3.fromRGB(20, 95, 35)
 const LUCK_COLOR = Color3.fromRGB(124, 240, 124)
@@ -228,6 +248,14 @@ local function luckCard(
 			end,
 		}
 	end
+	for index, rowName in LUCK_ROW_ORDER do
+		Motion.offsetAt(
+			bindings,
+			card,
+			`Sources/{rowName}/Background`,
+			Motion.slide(isShown, ROW_SLIDE_FROM, ROW_SLIDE_START + ROW_SLIDE_STEP * (index - 1))
+		)
+	end
 	return InterfaceLayout.render(card, bindings)
 end
 
@@ -381,12 +409,19 @@ export type HomeProps = {
 	The big green button that takes the player back to their plot.
 ]]
 function Module.home(props: HomeProps): Frame
+	const pulse = Motion.pulse(function()
+		return true
+	end, HOME_PULSE_SIZE, HOME_PULSE_START, HOME_PULSE_EVERY)
 	const holder = button({
 		AnchorPoint = Vector2.new(0.5, 0),
 		Name = "Home",
 		Position = props.Position,
 		Size = UDim2.fromOffset(Module.HomeSize.X, Module.HomeSize.Y),
-		create("UIScale")({ Scale = InterfaceScreen.partScale }),
+		create("UIScale")({
+			Scale = function()
+				return InterfaceScreen.partScale() * pulse()
+			end,
+		}),
 	}, {
 		AutoButtonColor = false,
 		BackgroundColor3 = HOME_COLOR,

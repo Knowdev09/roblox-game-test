@@ -27,6 +27,7 @@ const InterfaceClientService = require("../SystemPackage/InterfaceClientService"
 const InterfaceFormat = require("../SystemPackage/InterfaceFormat")
 const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
 const InterfaceParts = require("./InterfaceParts")
+const Motion = require("../SystemPackage/Motion")
 
 type Bindings = InterfaceLayout.Bindings
 type Card = ProfileSharedService.Card
@@ -41,6 +42,16 @@ const source = Vide.source
 const WINDOW_NAME = "Profile"
 const WINDOW = "Profile/Window"
 const CARD_COUNT = 3
+const STAT_TILES = { "CashEarned", "Rebirths", "Level", "Found", "Managers", "PlayTime" }
+-- The design's motion: tiles pop from 0.25 s, 0.05 s apart; cards slide up
+-- 30 px from 0.5 s, 0.08 s apart; the level badge wiggles at 1.1 s.
+const TILE_POP_START = 0.25
+const TILE_POP_STEP = 0.05
+const CARD_SLIDE_FROM = Vector2.new(0, 30)
+const CARD_SLIDE_START = 0.5
+const CARD_SLIDE_STEP = 0.08
+const BADGE_WIGGLE_DEGREES = 10
+const BADGE_WIGGLE_START = 1.1
 -- The banner art in gray, so the saved banner color tints it.
 const BANNER_TINT_IMAGE = "rbxassetid://124301495605857"
 
@@ -302,7 +313,24 @@ function Module.bindings(layout: Node): Bindings
 			end,
 		}
 		bindings[`{path}/Background/Income`] = { Text = field("Figure", "") }
+		Motion.offsetAt(
+			bindings,
+			layout,
+			path,
+			Motion.slide(isOpen, CARD_SLIDE_FROM, CARD_SLIDE_START + CARD_SLIDE_STEP * (index - 1))
+		)
 	end
+	for index, name in STAT_TILES do
+		Motion.scaleAt(
+			bindings,
+			layout,
+			`{WINDOW}/{name}`,
+			Motion.pop(isOpen, TILE_POP_START + TILE_POP_STEP * (index - 1))
+		)
+	end
+	bindings[`{WINDOW}/Banner/LevelBadge`] = {
+		Rotation = Motion.wiggle(isOpen, BADGE_WIGGLE_DEGREES, BADGE_WIGGLE_START),
+	}
 	return bindings
 end
 

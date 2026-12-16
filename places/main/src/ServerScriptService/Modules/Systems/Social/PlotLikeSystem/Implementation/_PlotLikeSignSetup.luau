@@ -15,6 +15,9 @@ const InterfaceFormat = require(
 const InterfaceLayout = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/InterfaceSystem/SystemPackage/InterfaceLayout"
 )
+const Motion = require(
+	"@game/ServerScriptService/Modules/Systems/Presentation/InterfaceSystem/SystemPackage/Motion"
+)
 const PlotSharedService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/PlotSystem/SystemPackage/PlotSharedService"
 )
@@ -35,6 +38,10 @@ const values = Vide.values
 
 -- Studs between the top of the plot sign and the bottom of this one.
 const ABOVE_SIGN = 0.5
+-- The design's motion: the pressed button pulses, and a count pops when it
+-- changes.
+const PRESS_SIZE = 1.12
+const COUNT_SIZE = 1.25
 
 local Module = {}
 
@@ -90,7 +97,17 @@ local function buildSign(
 		end)
 	end
 	local function side(kind: Vote, amount: () -> number?): InterfaceLayout.Bindings
+		const design = PlotLikeSignLayout :: any
 		return {
+			[kind] = {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = Motion.centeredPosition(InterfaceLayout.find(design, kind) :: any),
+				create("UIScale")({
+					Scale = Motion.kick(function()
+						return myVote() == kind
+					end, PRESS_SIZE),
+				}),
+			},
 			[`{kind}/Button`] = {
 				Activated = function()
 					vote(kind)
@@ -110,6 +127,11 @@ local function buildSign(
 				Text = function()
 					return count(amount())
 				end,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = Motion.centeredPosition(
+					InterfaceLayout.find(design, `{kind}/Button/Count`) :: any
+				),
+				create("UIScale")({ Scale = Motion.kick(amount, COUNT_SIZE) }),
 			},
 		}
 	end

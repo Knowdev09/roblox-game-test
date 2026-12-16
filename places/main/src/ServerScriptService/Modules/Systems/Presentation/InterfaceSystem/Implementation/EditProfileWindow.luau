@@ -26,6 +26,7 @@ const TitleSharedService = require(
 const InterfaceClientService = require("../SystemPackage/InterfaceClientService")
 const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
 const InterfaceParts = require("./InterfaceParts")
+const Motion = require("../SystemPackage/Motion")
 const ProfileWindow = require("./ProfileWindow")
 
 type Bindings = InterfaceLayout.Bindings
@@ -39,6 +40,14 @@ const source = Vide.source
 
 const WINDOW_NAME = "EditProfile"
 const WINDOW = "EditProfile/Window"
+-- The design's motion: the color ring pulses at 0.6 s, then every 1.4 s;
+-- Save pulses at 1 s, then every 2 s.
+const RING_PULSE_SIZE = 1.12
+const RING_PULSE_START = 0.6
+const RING_PULSE_EVERY = 1.4
+const SAVE_PULSE_SIZE = 1.06
+const SAVE_PULSE_START = 1
+const SAVE_PULSE_EVERY = 2
 const STATUS_TEXT: { [Status]: string } = {
 	Idle = "Save",
 	Saving = "Saving...",
@@ -123,6 +132,7 @@ end
 	What the window's parts show and do.
 ]]
 function Module.bindings(layout: Node): Bindings
+	const isOpen = InterfaceClientService:IsWindowOpen(WINDOW_NAME)
 	local function readTitle(): string
 		const value = Players.LocalPlayer:GetAttribute(TitleSharedService.EQUIPPED_ATTRIBUTE)
 		return if typeof(value) == "string" then value else ""
@@ -233,12 +243,25 @@ function Module.bindings(layout: Node): Bindings
 			end,
 		}
 	end
+	-- Centered, so the design's pulses grow the ring and Save in place.
+	const ringCenter = Motion.centeredPosition(selectedNode)
+		- selectedNode.Properties.Position :: UDim2
 	bindings[`{WINDOW}/Selected`] = {
+		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = function()
 			const color = InterfaceParts.nodeAt(layout, `{WINDOW}/Color{banner()}`)
-			return (color.Properties.Position :: UDim2) + ringOffset
+			return (color.Properties.Position :: UDim2) + ringOffset + ringCenter
 		end,
+		create("UIScale")({
+			Scale = Motion.pulse(isOpen, RING_PULSE_SIZE, RING_PULSE_START, RING_PULSE_EVERY),
+		}),
 	}
+	Motion.scaleAt(
+		bindings,
+		layout,
+		`{WINDOW}/Save`,
+		Motion.pulse(isOpen, SAVE_PULSE_SIZE, SAVE_PULSE_START, SAVE_PULSE_EVERY)
+	)
 	return bindings
 end
 
