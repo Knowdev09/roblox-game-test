@@ -51,6 +51,8 @@ const BrainrotCatalog = require("@game/ServerScriptService/Modules/DataCatalogs/
 const GiftPickerLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/GiftPicker")
 const IndexLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Index")
 const ShopLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Shop")
+const ShopStarterPackOwnedLayout =
+	require("@game/ServerScriptService/Modules/InterfaceLayouts/ShopStarterPackOwned")
 
 const IndexConfig = require(
 	"@game/ServerScriptService/Modules/Systems/Progression/IndexSystem/Implementation/IndexConfig"
@@ -252,6 +254,10 @@ const PACK_CARD = "Shop/Window/List/PackRow/ManagerPack/Background"
 
 local function field(name: string): any
 	return fields[name]()
+end
+
+local function isStarterPackBought(): boolean
+	return field("StarterPackBought") == true
 end
 
 local function notify(kind: "Success" | "Error" | "Info", text: string)
@@ -1171,9 +1177,94 @@ local function bindPackManagers(bindings: Bindings, layout: Node)
 	end
 end
 
+-- The properties the Owned design changes on the Starter Pack card, with the
+-- value the importer leaves out because it is the engine default. Image and
+-- Text have none: a node without them keeps the design's.
+const OWNED_LOOK_DEFAULTS: { [string]: any } = {
+	ImageRectOffset = Vector2.zero,
+	ImageRectSize = Vector2.zero,
+	ImageTransparency = 0,
+	TextTransparency = 0,
+	Transparency = 0,
+}
+const OWNED_LOOK_PROPERTIES = {
+	"Image",
+	"ImageRectOffset",
+	"ImageRectSize",
+	"ImageTransparency",
+	"Text",
+	"TextTransparency",
+	"Transparency",
+}
+
+--[[
+	Binds every property the owned design draws differently, under the node at
+	path, to switch to the owned design while isOwned().
+]]
+local function bindOwnedLook(
+	bindings: Bindings,
+	path: string,
+	design: Node,
+	owned: Node,
+	isOwned: () -> boolean
+)
+	const binding = table.clone(bindings[path] or {})
+	for _, property in OWNED_LOOK_PROPERTIES do
+		const default = OWNED_LOOK_DEFAULTS[property]
+		const designValue = design.Properties[property] or default
+		const ownedValue = owned.Properties[property] or default
+		if ownedValue ~= nil and ownedValue ~= designValue then
+			binding[property] = function()
+				return if isOwned() then ownedValue else designValue
+			end
+		end
+	end
+	if next(binding) then
+		bindings[path] = binding
+	end
+	for _, child in design.Children do
+		for _, ownedChild in owned.Children do
+			if ownedChild.Name == child.Name and ownedChild.ClassName == child.ClassName then
+				bindOwnedLook(bindings, `{path}/{child.Name}`, child, ownedChild, isOwned)
+				break
+			end
+		end
+	end
+end
+
+-- The Shop's Starter Pack card, which shows G's Owned design once bought.
+local function bindStarterPackCard(bindings: Bindings, layout: Node, list: string)
+	const card = `{list}/StarterPack`
+	const ownedLayout = ShopStarterPackOwnedLayout :: any
+	bindOwnedLook(
+		bindings,
+		card,
+		nodeAt(layout, card),
+		nodeAt(ownedLayout, "ShopStarterPackOwned/StarterPack"),
+		isStarterPackBought
+	)
+	const button = `{card}/Background/Background/Buy/Button/Button`
+	const buy = table.clone(bindings[button] or {})
+	buy.Activated = function()
+		if isStarterPackBought() then
+			notify("Info", "You already own the Starter Pack")
+		else
+			promptProduct("StarterPack")
+		end
+	end
+	bindings[button] = buy
+	const price = priceText("Product", "StarterPack")
+	const label = table.clone(bindings[`{button}/Label`] or {})
+	label.Text = function()
+		return if isStarterPackBought() then "Owned" else price()
+	end
+	bindings[`{button}/Label`] = label
+end
+
 local function shop(layout: Node): Bindings
 	const bindings: Bindings = {}
 	const list = "Shop/Window/List"
+	bindStarterPackCard(bindings, layout, list)
 	-- The design draws the Cash card's Use button ready and the Luck card's
 	-- empty.
 	const useReadyRect = rectOf(layout, `{list}/PotionRow/CashPotion/Background/Use/Button`)
@@ -1582,9 +1673,7 @@ end
 -- The reward cards keep the design's text, which matches MarketplaceConfig.
 local function starterPack(layout: Node): Bindings
 	const buyPath = "StarterPackPopup/Window/Buy/Button"
-	local function isBought(): boolean
-		return field("StarterPackBought") == true
-	end
+	const isBought = isStarterPackBought
 	const buy = grayWhen(nodeAt(layout, buyPath).Properties, isBought)
 	buy.Activated = function()
 		if not isBought() then
