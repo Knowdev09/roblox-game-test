@@ -134,6 +134,14 @@ local Module = {
 		BannerColor = 1,
 		Showcase = { "", "", "" },
 	},
+
+	-- PlotLikeSystem: likes and dislikes others gave this player's plot, and
+	-- the vote this player gave each plot owner, by owner user id.
+	PlotVotes = {
+		Likes = 0,
+		Dislikes = 0,
+		Given = {} :: { [string]: string },
+	},
 }
 
 export type Data = typeof(Module)
