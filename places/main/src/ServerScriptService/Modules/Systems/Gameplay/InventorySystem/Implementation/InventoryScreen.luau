@@ -1130,7 +1130,12 @@ function Module.build(props: Props): Instance
 				return if entry then chipColor(entry.Mutation) else WHITE
 			end,
 		},
-		[`{content}/Hotbar`] = { hitArea(8, 12, 8, 4, toggleSelectedOnHotbar) },
+		[`{content}/Hotbar`] = {
+			hitArea(8, 12, 8, 4, toggleSelectedOnHotbar),
+			Visible = function()
+				return not props.IsHotbarHidden()
+			end,
+		},
 		[`{content}/Hotbar/Button`] = { Activated = toggleSelectedOnHotbar },
 		[`{content}/Hotbar/Button/Label`] = {
 			Text = function()
@@ -1259,6 +1264,15 @@ function Module.build(props: Props): Instance
 				props.Close()
 			end
 		elseif isProcessed then
+			return
+		elseif
+			props.IsHotbarHidden()
+			and (
+				SLOT_KEYS[keyCode]
+				or keyCode == Enum.KeyCode.ButtonR1
+				or keyCode == Enum.KeyCode.ButtonL1
+			)
+		then
 			return
 		elseif SLOT_KEYS[keyCode] then
 			useSlot(SLOT_KEYS[keyCode])

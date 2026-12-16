@@ -14,13 +14,15 @@ export type RollTile = "Luck" | "Bonus" | "Brainrot"
 -- landed in a row.
 export type RollChain = { Luck: number, Bonuses: number }
 -- What the server sends the roller: the tiles landed in order, then the
--- brainrot, with the luck it was rolled at.
+-- brainrot, with the luck it was rolled at. An ultra roll also sends the two
+-- sealed picks the player does not get.
 export type RollResult = {
 	Floor: number,
 	Tiles: { RollTile },
 	Key: string,
 	Luck: number,
 	IsUltra: boolean,
+	Missed: { string }?,
 }
 
 export type UpgradeKind = "WorkerSpeed" | "WalkSpeed" | "Price" | "ConveyorSpeed"

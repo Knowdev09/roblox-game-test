@@ -4,8 +4,8 @@
 	The roll: the HUD around the Roll button, and the reels that play each roll
 	the server sends. A reel spins down and stops on what the server picked; a
 	tile it lands on stays to the left while the next reel spins beside it.
-	Four Bonuses in a row play the ultra intro, then a gold reel. Hide moves
-	the reels to a small strip at the top.
+	Four Bonuses in a row open the Rift Roll: the player taps one of three
+	sealed cards. Hide moves the reels to a small strip at the top.
 ]]
 
 const RunService = game:GetService("RunService")
@@ -33,13 +33,13 @@ const Hud3Layout = require("@game/ServerScriptService/Modules/InterfaceLayouts/H
 const MiniReelLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/MiniReel")
 const ReelItemsLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/ReelItems")
 const RollOverlayLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/RollOverlay")
-const UltraReelLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/UltraReel")
-const UltraRollLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/UltraRoll")
+const UltraPickLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/UltraPick")
 
 const cleanup = Vide.cleanup
 const create = Vide.create
 const source = Vide.source
 const spring = Vide.spring
+const show = Vide.show
 const values = Vide.values
 
 type Node = InterfaceLayout.Node
@@ -60,13 +60,16 @@ const MINI_REACH = 1.3
 const LAND_POP = 1.3
 const POP_PERIOD = 0.3
 const POP_DAMPING = 0.5
--- Seconds between a landed tile and the next reel, a landed brainrot shown,
--- and the ultra intro.
+-- Seconds between a landed tile and the next reel, and a landed brainrot shown.
 const TILE_PAUSE = 0.35
 const HOLD_SECONDS = 1.4
-const ULTRA_INTRO_SECONDS = 2.2
--- Each Bonus of the intro pops in this long after the one before.
-const BONUS_STAGGER = 0.2
+-- Seconds the Rift Roll waits for a tap before it picks, and on Auto before it
+-- collects.
+const AUTO_PICK_SECONDS = 5
+const AUTO_COLLECT_SECONDS = 2
+-- Each sealed card comes out this long after the one before.
+const PICK_STAGGER = 0.15
+const PICK_COUNT = 3
 const RAYS_SPEED = 40
 -- Tiles on the way to the landing, so they turn up between rolls too.
 const FILLER_LUCK_CHANCE = 0.08
@@ -89,16 +92,23 @@ type Column = {
 	Shift: Vide.Source<number>,
 	HasLanded: Vide.Source<boolean>,
 }
-type Phase = "Idle" | "Spinning" | "Intro" | "Done"
+type Phase = "Idle" | "Spinning" | "Pick" | "Done"
 
 local Module = {}
 
 const columns = source({} :: { Column })
 const phase = source("Idle" :: Phase)
-const isUltra = source(false)
 const isHidden = source(false)
 const isAuto = source(false)
-const introAge = source(0)
+-- The Rift Roll: the brainrot on each card once one is tapped, the tapped
+-- one, and the seconds left before it picks on its own.
+const picks = source({} :: { string })
+const chosen = source(0)
+const pickLeft = source(0)
+const pickAge = source(0)
+const pickFloor = source(0)
+local tapped = 0
+local isCollected = false
 const rayAngle = source(0)
 const random = Random.new()
 
@@ -137,28 +147,22 @@ local function oddsText(entry: Entry, floor: number): string
 	return if chance and chance > 0 then `1 / {shortCount(1 / chance)}` else ""
 end
 
-local function fillerEntry(floor: number, luck: number, isUltraReel: boolean): Entry
-	if not isUltraReel then
-		const roll = random:NextNumber()
-		if roll < FILLER_LUCK_CHANCE then
-			return { Kind = "Luck", Luck = 2 ^ random:NextInteger(1, 7) }
-		elseif roll < FILLER_LUCK_CHANCE + FILLER_BONUS_CHANCE then
-			return { Kind = "Bonus", Luck = luck }
-		end
+local function fillerEntry(floor: number, luck: number): Entry
+	const roll = random:NextNumber()
+	if roll < FILLER_LUCK_CHANCE then
+		return { Kind = "Luck", Luck = 2 ^ random:NextInteger(1, 7) }
+	elseif roll < FILLER_LUCK_CHANCE + FILLER_BONUS_CHANCE then
+		return { Kind = "Bonus", Luck = luck }
 	end
-	const name = if isUltraReel
-		then FactorySharedService.rollUltra(floor, random:NextNumber(), 1)
-		else FactorySharedService.rollBrainrot(floor, random:NextNumber(), 1)
+	const name = FactorySharedService.rollBrainrot(floor, random:NextNumber(), 1)
 	return { Kind = "Brainrot", Key = BrainrotCatalog.entryKey("Normal", name or ""), Luck = luck }
 end
 
 -- Spins a new reel beside the ones that landed, and waits until it stops.
-local function spinAsync(landing: Entry, floor: number, isUltraReel: boolean)
+local function spinAsync(landing: Entry, floor: number)
 	const entries = {}
 	for index = 1, RUN_LENGTH + PAST_LANDING do
-		entries[index] = if index == RUN_LENGTH
-			then landing
-			else fillerEntry(floor, landing.Luck, isUltraReel)
+		entries[index] = if index == RUN_LENGTH then landing else fillerEntry(floor, landing.Luck)
 	end
 	const column: Column = {
 		Entries = entries,
@@ -192,44 +196,65 @@ local function spinAsync(landing: Entry, floor: number, isUltraReel: boolean)
 	column.HasLanded(true)
 end
 
+-- The Rift Roll: waits for a tap, or picks on its own, then for Collect.
+-- The cards are sealed, so the tapped one shows the brainrot the server gave.
+local function pickAsync(result: FactorySharedService.RollResult)
+	picks({})
+	chosen(0)
+	pickFloor(result.Floor)
+	tapped = 0
+	isCollected = false
+	isHidden(false)
+	phase("Pick")
+	SoundClientService:Play("Rebirth")
+	local started = os.clock()
+	while tapped == 0 and os.clock() - started < AUTO_PICK_SECONDS do
+		pickAge(os.clock() - started)
+		pickLeft(AUTO_PICK_SECONDS - (os.clock() - started))
+		RunService.RenderStepped:Wait()
+	end
+	const pick = if tapped == 0 then random:NextInteger(1, PICK_COUNT) else tapped
+	const missed = table.clone(result.Missed or {})
+	const shown = {}
+	for place = 1, PICK_COUNT do
+		shown[place] = if place == pick then result.Key else table.remove(missed, 1) or result.Key
+	end
+	picks(shown)
+	chosen(pick)
+	SoundClientService:Play("Success")
+	started = os.clock()
+	while not isCollected do
+		if isAuto() and os.clock() - started > AUTO_COLLECT_SECONDS then
+			break
+		end
+		RunService.RenderStepped:Wait()
+	end
+	chosen(0)
+end
+
 --[[
 	Plays a roll the server made, then calls finished.
 ]]
 function Module.play(result: FactorySharedService.RollResult, finished: () -> ())
 	task.spawn(function()
 		columns({})
-		isUltra(false)
 		phase("Spinning")
 		local chain: FactorySharedService.RollChain = { Luck = 1, Bonuses = 0 }
 		for _, tile in result.Tiles do
 			chain = FactorySharedService.addRollTile(chain, tile :: RollTile)
-			spinAsync({ Kind = tile :: RollTile, Luck = chain.Luck }, result.Floor, false)
+			spinAsync({ Kind = tile :: RollTile, Luck = chain.Luck }, result.Floor)
 			SoundClientService:Play("Unlock")
 			task.wait(TILE_PAUSE)
 		end
 		if result.IsUltra then
-			phase("Intro")
-			isUltra(true)
-			introAge(0)
-			SoundClientService:Play("Rebirth")
-			const started = os.clock()
-			while os.clock() - started < ULTRA_INTRO_SECONDS do
-				introAge(os.clock() - started)
-				RunService.RenderStepped:Wait()
-			end
-			columns({})
-			phase("Spinning")
+			pickAsync(result)
+		else
+			spinAsync({ Kind = "Brainrot", Key = result.Key, Luck = chain.Luck }, result.Floor)
+			SoundClientService:Play("Success")
+			phase("Done")
+			task.wait(HOLD_SECONDS)
 		end
-		spinAsync(
-			{ Kind = "Brainrot", Key = result.Key, Luck = chain.Luck },
-			result.Floor,
-			result.IsUltra
-		)
-		SoundClientService:Play("Success")
-		phase("Done")
-		task.wait(HOLD_SECONDS)
 		phase("Idle")
-		isUltra(false)
 		columns({})
 		finished()
 	end)
@@ -330,7 +355,7 @@ end
 -- Turns the rays while something shows them.
 local function turnRays()
 	cleanup(RunService.Heartbeat:Connect(function(deltaTime: number)
-		if isUltra() then
+		if phase() == "Pick" then
 			rayAngle((rayAngle() + RAYS_SPEED * deltaTime) % 360)
 		end
 	end))
@@ -344,7 +369,7 @@ function Module.overlay(): Instance
 	return InterfaceLayout.screen({
 		Layout = layout,
 		Visible = function()
-			return isOverlayShown() and not isUltra()
+			return isOverlayShown() and phase() ~= "Pick"
 		end,
 		DisplayOrder = DISPLAY_ORDER,
 		Bindings = {
@@ -374,51 +399,164 @@ function Module.overlay(): Instance
 	})
 end
 
+-- Each rarity's open card, and the parts only some of the design's cards
+-- carry: the missed shade and stamp, and the Rift badge.
+local function openCards(): ({ [string]: Node }, { Node }, Node?)
+	const cards: { [string]: Node } = {}
+	local missedParts: { Node } = {}
+	local riftBadge: Node? = nil
+	const stripped = { Shade = true, Stamp = true, RiftBadge = true }
+	for place = 1, PICK_COUNT do
+		const open = InterfaceLayout.find(UltraPickLayout :: any, `Pick{place}/Open`)
+		if not open then
+			continue
+		end
+		const card = table.clone(open)
+		card.Children = {}
+		for _, child in open.Children do
+			if child.Name == "RiftBadge" then
+				riftBadge = child
+			elseif child.Name == "Shade" or child.Name == "Stamp" then
+				if #missedParts < 2 then
+					table.insert(missedParts, child)
+				end
+			end
+			if not stripped[child.Name] then
+				table.insert(card.Children, child)
+			end
+		end
+		const rarity = InterfaceLayout.find(open, "Rarity")
+		const text = if rarity then rarity.Properties.Text else nil
+		if typeof(text) == "string" then
+			cards[string.upper(text)] = card
+		end
+	end
+	return cards, missedParts, riftBadge
+end
+
+local function openCard(place: number, floor: number): Instance
+	const cards, missedParts, riftBadge = openCards()
+	const key = picks()[place] or ""
+	const brainrot = BrainrotCatalog.getEntry(key)
+	const rarity = if brainrot then string.upper(brainrot.Rarity) else "EPIC"
+	const card = cards[rarity] or cards.EPIC or next(cards) :: any
+	const extras = {}
+	if place == chosen() then
+		if riftBadge then
+			table.insert(extras, InterfaceLayout.render(riftBadge))
+		end
+	else
+		for _, part in missedParts do
+			table.insert(extras, InterfaceLayout.render(part))
+		end
+	end
+	return InterfaceLayout.render(card, {
+		[""] = { Name = "Open", Visible = true, extras },
+		Picture = {
+			Image = if brainrot
+				then BrainrotCatalog.picture(brainrot.Mutation, brainrot.Name)
+				else "",
+			ImageRectOffset = Vector2.zero,
+			ImageRectSize = Vector2.zero,
+		},
+		Rarity = { Text = rarity },
+		Name = { Text = if brainrot then brainrot.Name else "" },
+		Odds = { Text = oddsText({ Kind = "Brainrot", Key = key, Luck = 1 }, floor) },
+	})
+end
+
 --[[
-	The ultra intro, then the gold reel.
+	The Rift Roll: three sealed cards come out of the rift, the player taps
+	one, and all three open.
 ]]
 function Module.ultra(): Instance
 	turnRays()
-	local function badgeScale(place: number): () -> number
-		return function()
-			const age = introAge() - (place - 1) * BONUS_STAGGER
-			return math.clamp(age / BONUS_STAGGER, 0, 1)
-		end
+	local layout = UltraPickLayout :: any
+	for place = 1, PICK_COUNT do
+		layout = InterfaceLayout.withChanged(layout, `Pick{place}`, function(node: Node): Node
+			const copy = table.clone(node)
+			copy.Children = {}
+			for _, child in node.Children do
+				if child.Name ~= "Open" then
+					table.insert(copy.Children, child)
+				end
+			end
+			return copy
+		end)
 	end
-	const titleScale = spring(function()
-		return if phase() == "Intro" and introAge() > 4 * BONUS_STAGGER then 1 else 0.2
-	end, POP_PERIOD, POP_DAMPING)
-	const introBindings: InterfaceLayout.Bindings = {
+	local function isOpen(): boolean
+		return chosen() ~= 0
+	end
+	const bindings: InterfaceLayout.Bindings = {
 		Rays = { Rotation = rayAngle },
-		["Title/UIScale"] = { Scale = titleScale },
-		["Subtitle/UIScale"] = { Scale = titleScale },
+		Tap = {
+			Visible = function()
+				return not isOpen()
+			end,
+		},
+		Timer = {
+			Visible = function()
+				return not isOpen()
+			end,
+			Text = function()
+				return `Auto-pick in {math.max(math.ceil(pickLeft()), 0)}`
+			end,
+		},
+		Value = {
+			Visible = isOpen,
+			-- Under the picked card, wherever it is.
+			Position = function()
+				const pick =
+					InterfaceLayout.find(UltraPickLayout :: any, `Pick{math.max(chosen(), 1)}`)
+				const value = InterfaceLayout.find(UltraPickLayout :: any, "Value")
+				const x = (pick and pick.Properties.Position or UDim2.new()) :: UDim2
+				const y = (value and value.Properties.Position or UDim2.new()) :: UDim2
+				return UDim2.new(x.X, y.Y)
+			end,
+		},
+		Collect = { Visible = isOpen },
+		["Collect/Button"] = {
+			Activated = function()
+				isCollected = true
+			end,
+		},
 	}
-	for place = 1, FactorySharedService.UltraBonuses do
-		introBindings[`Bonus{place}/UIScale`] = { Scale = badgeScale(place) }
+	for place = 1, PICK_COUNT do
+		const path = `Pick{place}`
+		const scale = spring(function()
+			return if pickAge() > (place - 1) * PICK_STAGGER or isOpen() then 1 else 0
+		end, POP_PERIOD, POP_DAMPING)
+		bindings[path] = {
+			create("TextButton")({
+				Name = "Tap",
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				Text = "",
+				ZIndex = 5,
+				Activated = function()
+					if tapped == 0 then
+						tapped = place
+					end
+				end,
+			}),
+			show(isOpen, function()
+				return openCard(place, pickFloor())
+			end),
+		}
+		bindings[`{path}/UIScale`] = { Scale = scale }
+		bindings[`{path}/Sealed`] = {
+			Visible = function()
+				return not isOpen()
+			end,
+		}
 	end
-	return create("Frame")({
-		Name = "Ultra",
-		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
-		ZIndex = DISPLAY_ORDER,
-
-		InterfaceLayout.screen({
-			Layout = UltraRollLayout :: any,
-			Visible = function()
-				return phase() == "Intro" and not isHidden()
-			end,
-			Bindings = introBindings,
-		}),
-		InterfaceLayout.screen({
-			Layout = InterfaceLayout.withoutItems(UltraReelLayout :: any, "Reel"),
-			Visible = function()
-				return isUltra() and phase() ~= "Intro" and isOverlayShown()
-			end,
-			Bindings = {
-				Rays = { Rotation = rayAngle },
-				Reel = { reels(BIG_SCALE, BIG_REACH) },
-			},
-		}),
+	return InterfaceLayout.screen({
+		Layout = layout,
+		Visible = function()
+			return phase() == "Pick"
+		end,
+		DisplayOrder = DISPLAY_ORDER,
+		Bindings = bindings,
 	})
 end
 

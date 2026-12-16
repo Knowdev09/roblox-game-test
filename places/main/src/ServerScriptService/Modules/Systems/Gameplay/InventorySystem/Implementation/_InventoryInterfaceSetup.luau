@@ -10,17 +10,8 @@ const StarterGui = game:GetService("StarterGui")
 
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
-const DataClientService = require(
-	"@game/ServerScriptService/Modules/Systems/Core/DataSystem/SystemPackage/DataClientService"
-)
 const InterfaceClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/InterfaceSystem/SystemPackage/InterfaceClientService"
-)
-const LevelBar = require(
-	"@game/ServerScriptService/Modules/Systems/Progression/LevelSystem/SystemPackage/LevelBar"
-)
-const LevelSharedService = require(
-	"@game/ServerScriptService/Modules/Systems/Progression/LevelSystem/SystemPackage/LevelSharedService"
 )
 const SoundClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Core/SoundSystem/SystemPackage/SoundClientService"
@@ -36,19 +27,6 @@ const WINDOW_NAME = "Backpack"
 local Module = {}
 
 const isAlive = source(false)
-const level = source(1)
-const experience = source(0)
-
-local function followLevelAsync()
-	const data = DataClientService:WaitForDataAsync()
-	local function refresh()
-		level(data.Level())
-		experience(data.Experience())
-	end
-	data.Level.Changed(refresh)
-	data.Experience.Changed(refresh)
-	refresh()
-end
 
 local function watchCharacter(character: Model)
 	const humanoid = character:WaitForChild("Humanoid") :: Humanoid
@@ -64,7 +42,6 @@ end
 
 function Module:Start()
 	const player = Players.LocalPlayer
-	task.spawn(followLevelAsync)
 	player.CharacterAdded:Connect(watchCharacter)
 	if player.Character then
 		task.spawn(watchCharacter, player.Character)
@@ -85,10 +62,9 @@ function Module:Start()
 				return InventoryClientService:GetHeld()
 			end,
 			IsOpen = InterfaceClientService:IsWindowOpen(WINDOW_NAME),
+			-- The HUD's Backpack button and the window replace the hotbar.
 			IsHotbarHidden = function()
-				return not InterfaceClientService:IsHudPartShown("Hotbar")
-					or InterfaceClientService:IsHudCovered()
-						and InterfaceClientService:GetOpenWindow() ~= WINDOW_NAME
+				return true
 			end,
 			IsAlive = isAlive,
 			Toggle = function()
@@ -124,21 +100,6 @@ function Module:Start()
 					connection:Disconnect()
 				end
 			end,
-			Footer = function(position, anchorPoint)
-				return LevelBar.build({
-					Level = level,
-					Experience = experience,
-					Required = function()
-						return LevelSharedService.getRequired(
-							level(),
-							LevelSharedService:GetSettings()
-						)
-					end,
-					Position = position,
-					AnchorPoint = anchorPoint,
-				})
-			end,
-			FooterHeight = LevelBar.Height,
 		})
 	end)
 end

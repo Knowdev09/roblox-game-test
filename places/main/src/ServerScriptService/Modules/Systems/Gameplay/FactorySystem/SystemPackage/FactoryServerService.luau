@@ -428,6 +428,8 @@ end
 -- A brainrot from the floor's pool. The roll's own luck raises the rarity
 -- odds only; the mutation odds take the player's luck alone. The news goes
 -- out once the reels stop, after delay seconds.
+-- shortcut: an ultra roll's Rift-touched pick is a Diamond (x3 worth) until
+-- a Rift mutation has its own models and pictures.
 local function rollBrainrot(
 	player: Player,
 	floor: number,
@@ -436,8 +438,9 @@ local function rollBrainrot(
 	delay: number
 ): string
 	const luck = FloorBonusServerService:GetMultiplier(player, floor, "Luck")
-	const mutation: BrainrotCatalog.Mutation =
-		Module.getMutation(random:NextNumber(), luck, hasDiamond(player))
+	const mutation: BrainrotCatalog.Mutation = if isUltra
+		then "Diamond"
+		else Module.getMutation(random:NextNumber(), luck, hasDiamond(player))
 	const name = if isUltra
 		then Module.rollUltra(floor, random:NextNumber(), luck * chain.Luck) or ""
 		else Module.rollBrainrot(floor, random:NextNumber(), luck * chain.Luck) or ""
@@ -1026,6 +1029,15 @@ actions.Roll = function(factory, _place, _floor, _argument)
 		return "Your inventory is still loading"
 	end
 	saved.RollTokens(saved.RollTokens() - 1)
+	-- The cards are sealed, so whichever one the player taps holds the brainrot
+	-- already given; these two show on the others.
+	const missed = {}
+	if isUltra then
+		for _ = 1, 2 do
+			const name = Module.rollUltra(floor, random:NextNumber(), chain.Luck) or ""
+			table.insert(missed, BrainrotCatalog.entryKey("Diamond", name))
+		end
+	end
 	-- The client may finish its reels a little early.
 	factory.RollEndsAt = now + seconds * 0.8
 	if network then
@@ -1035,6 +1047,7 @@ actions.Roll = function(factory, _place, _floor, _argument)
 			Key = key,
 			Luck = chain.Luck,
 			IsUltra = isUltra,
+			Missed = if isUltra then missed else nil,
 		})
 	end
 	return nil
