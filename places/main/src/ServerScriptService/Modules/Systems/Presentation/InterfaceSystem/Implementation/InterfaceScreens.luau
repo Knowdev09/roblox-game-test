@@ -42,7 +42,10 @@ const FloorManagerLayout =
 	require("@game/ServerScriptService/Modules/InterfaceLayouts/FloorManager")
 const FloorsLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Floors")
 const GiftPickerLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/GiftPicker")
-const GroupRewardLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/GroupReward")
+const FavoritePopupLayout =
+	require("@game/ServerScriptService/Modules/InterfaceLayouts/FavoritePopup")
+const GroupRewardPopupLayout =
+	require("@game/ServerScriptService/Modules/InterfaceLayouts/GroupRewardPopup")
 const HudLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/HUD")
 const IndexLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Index")
 const ManagerRevealLayout =
@@ -95,7 +98,8 @@ const WINDOWS: { [string]: Node } = {
 		InterfaceLayout.withoutItems(GiftPickerLayout :: any, "GiftPicker/Window/Players"),
 		"GiftPicker/Window/Results"
 	),
-	GroupReward = GroupRewardLayout :: any,
+	Favorite = FavoritePopupLayout :: any,
+	GroupReward = GroupRewardPopupLayout :: any,
 	-- Its cards are built from the sample cards at runtime.
 	Index = InterfaceLayout.withoutItems(IndexLayout :: any, "Index/Window/List"),
 	MutateConfirm = MutateConfirmLayout :: any,
@@ -439,7 +443,10 @@ function Module.tutorial(guide: () -> TutorialClientService.Guide?): Instance
 	return InterfaceLayout.screen({
 		Layout = layout,
 		Visible = function()
-			return guide() ~= nil and not InterfaceClientService:IsHudCovered()
+			-- A window would sit on top of the box.
+			return guide() ~= nil
+				and not InterfaceClientService:IsHudCovered()
+				and InterfaceClientService:GetOpenWindow() == nil
 		end,
 		DisplayOrder = HUD_DISPLAY_ORDER,
 		Bindings = {

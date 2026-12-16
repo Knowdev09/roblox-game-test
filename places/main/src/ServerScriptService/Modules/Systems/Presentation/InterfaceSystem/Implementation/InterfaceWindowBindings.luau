@@ -6,6 +6,7 @@
 	connect() hands over the player's data.
 ]]
 
+const AvatarEditorService = game:GetService("AvatarEditorService")
 const Players = game:GetService("Players")
 const PolicyService = game:GetService("PolicyService")
 const TweenService = game:GetService("TweenService")
@@ -512,19 +513,40 @@ local function dailyRewards(layout: Node): Bindings
 	return bindings
 end
 
-local function groupReward(): Bindings
+local function groupReward(layout: Node): Bindings
+	const claimPath = "GroupRewardPopup/Window/Claim/Button"
+	local function isClaimed(): boolean
+		return field("GroupRewardClaimed") == true
+	end
+	const claim = grayWhen(nodeAt(layout, claimPath).Properties, isClaimed)
+	claim.Activated = function()
+		const outcome = GroupRewardClientService:ClaimAsync()
+		notify(if outcome == "Claimed" then "Success" else "Error", GROUP_MESSAGES[outcome])
+		if outcome == "Claimed" then
+			InterfaceClientService:CloseWindow()
+		end
+	end
 	return {
-		["GroupReward/Window/Claim/Button"] = {
-			Activated = function()
-				const outcome = GroupRewardClientService:ClaimAsync()
-				notify(if outcome == "Claimed" then "Success" else "Error", GROUP_MESSAGES[outcome])
+		[claimPath] = claim,
+		[`{claimPath}/Label`] = {
+			Text = function()
+				return if isClaimed() then "Claimed" else "Claim"
 			end,
 		},
-		["GroupReward/Window/Status"] = {
-			Text = function()
-				return if field("GroupRewardClaimed")
-					then "Reward claimed, thanks for joining!"
-					else "Join the group, then claim your reward"
+	}
+end
+
+local function favorite(): Bindings
+	return {
+		["FavoritePopup/Window/Favorite/Button"] = {
+			Activated = function()
+				AvatarEditorService:PromptSetFavorite(game.PlaceId, Enum.AvatarItemType.Asset, true)
+				InterfaceClientService:CloseWindow()
+			end,
+		},
+		["FavoritePopup/Window/Later/Button"] = {
+			Activated = function()
+				InterfaceClientService:CloseWindow()
 			end,
 		},
 	}
@@ -1703,7 +1725,9 @@ function Module.forWindow(name: string, layout: Node): Bindings?
 	if name == "DailyRewards" then
 		return dailyRewards(layout)
 	elseif name == "GroupReward" then
-		return groupReward()
+		return groupReward(layout)
+	elseif name == "Favorite" then
+		return favorite()
 	elseif name == "Index" then
 		return index(layout)
 	elseif name == "OfflineEarnings" then

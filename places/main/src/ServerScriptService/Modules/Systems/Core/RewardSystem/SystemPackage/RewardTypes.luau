@@ -9,6 +9,8 @@ export type Reward = {
 	Kind: string,
 	Amount: number,
 	Key: string?,
+	-- For IncomeCash: the least it gives, in place of IncomeCashMinimum.
+	Minimum: number?,
 }
 
 return {

@@ -28,7 +28,10 @@ function Module:Init()
 		const income = CashServerService:GetBestIncome(player)
 		return CashServerService:AddCash(
 			player,
-			math.max(RewardTypes.IncomeCashMinimum, math.floor(income * reward.Amount))
+			math.max(
+				reward.Minimum or RewardTypes.IncomeCashMinimum,
+				math.floor(income * reward.Amount)
+			)
 		)
 	end)
 	-- A boost reward's Amount is its length in seconds.
