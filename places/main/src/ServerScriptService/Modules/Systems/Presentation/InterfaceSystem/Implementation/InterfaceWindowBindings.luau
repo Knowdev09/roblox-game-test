@@ -1194,8 +1194,24 @@ local function bindPackManagers(bindings: Bindings, layout: Node)
 		end)
 		label.Text = manager.Name
 		bindings[`{button}/ManagerName`] = label
-		const percent = ManagerSharedService.chance(managers, manager.Key) * 100
-		bindings[`{button}/Line`] = { Text = string.format("%.3g%%", percent) }
+		const chance = ManagerSharedService.chance(managers, manager.Key)
+		bindings[`{button}/Line`] = { Text = string.format("%.3g%%", chance * 100) }
+		-- On the tile, not its Button: the Button's hover events grow it.
+		const info: InterfaceClientService.HoverInfo = {
+			Name = manager.Name,
+			-- formatCash without its "$".
+			Chance = `1 in {string.sub(InterfaceFormat.formatCash(math.round(1 / chance)), 2)}`,
+			Rarity = manager.Rarity,
+			Footer = "Manager",
+		}
+		bindings[tile] = {
+			MouseEnter = function()
+				InterfaceClientService:ShowHover(info)
+			end,
+			MouseLeave = function()
+				InterfaceClientService:ShowHover(nil)
+			end,
+		}
 	end
 end
 

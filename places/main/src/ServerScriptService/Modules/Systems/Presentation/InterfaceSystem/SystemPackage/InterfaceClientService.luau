@@ -70,6 +70,14 @@ const notificationExpiries: { [number]: number } = {}
 const confirmRequest = source(nil :: ConfirmRequest?)
 const thanks = source(nil :: Thanks?)
 const covers = source({} :: { () -> boolean })
+-- What the hover card shows, while the mouse is over something with one.
+export type HoverInfo = {
+	Name: string,
+	Chance: string,
+	Rarity: string,
+	Footer: string,
+}
+const hover = source(nil :: HoverInfo?)
 -- The HUD parts allowed on screen, or nil for every part.
 const hudFocus = source(nil :: { string }?)
 -- The window the thank-you popup closed, opened again when it goes.
@@ -85,6 +93,8 @@ const ALWAYS_SHOWN: { [NotificationKind]: true } = { Error = true, Announcement 
 
 local function setOpenWindow(name: string?)
 	if openWindow() ~= name then
+		-- The leave event doesn't come when the hovered window goes away.
+		hover(nil)
 		openWindow(name)
 		Module.WindowChanged:Fire(name)
 	end
@@ -382,6 +392,21 @@ end
 function Module:IsHudPartShown(part: string): boolean
 	const parts = hudFocus()
 	return parts == nil or table.find(parts, part) ~= nil
+end
+
+--[[
+	Shows the hover card next to the mouse with this info, or hides it with
+	nil.
+]]
+function Module:ShowHover(info: HoverInfo?)
+	hover(info)
+end
+
+--[[
+	The hover card's info. Read it inside a binding to follow it.
+]]
+function Module:GetHover(): HoverInfo?
+	return hover()
 end
 
 function Module:CloseThanks()

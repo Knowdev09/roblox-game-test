@@ -6,8 +6,10 @@
 	build the same screens with sample values.
 ]]
 
+const GuiService = game:GetService("GuiService")
 const RunService = game:GetService("RunService")
 const TextService = game:GetService("TextService")
+const UserInputService = game:GetService("UserInputService")
 
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
@@ -44,6 +46,7 @@ const FloorsLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts
 const GiftPickerLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/GiftPicker")
 const FavoritePopupLayout =
 	require("@game/ServerScriptService/Modules/InterfaceLayouts/FavoritePopup")
+const HoverCardLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/HoverCard")
 const GroupRewardPopupLayout =
 	require("@game/ServerScriptService/Modules/InterfaceLayouts/GroupRewardPopup")
 const HudLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/HUD")
@@ -67,6 +70,8 @@ const RebirthLayout = require("@game/ServerScriptService/Modules/InterfaceLayout
 const SettingsLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Settings")
 const ThankYouLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/ThankYou")
 const ShopLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/Shop")
+const ShopStarterPackOwnedLayout =
+	require("@game/ServerScriptService/Modules/InterfaceLayouts/ShopStarterPackOwned")
 const SpinRewardLayout = require("@game/ServerScriptService/Modules/InterfaceLayouts/SpinReward")
 const StarterPackPopupLayout =
 	require("@game/ServerScriptService/Modules/InterfaceLayouts/StarterPackPopup")
@@ -75,6 +80,7 @@ const TutorialLayout = require("@game/ServerScriptService/Modules/InterfaceLayou
 
 const cleanup = Vide.cleanup
 const create = Vide.create
+const effect = Vide.effect
 const source = Vide.source
 const spring = Vide.spring
 const values = Vide.values
@@ -193,6 +199,9 @@ const PLAYER_LIST_DISPLAY_ORDER = 5
 const WINDOW_DISPLAY_ORDER = 10
 const CONFIRM_DISPLAY_ORDER = 20
 const REVEAL_DISPLAY_ORDER = 22
+const HOVER_DISPLAY_ORDER = 24
+-- Pixels between the mouse and the hover card.
+const HOVER_OFFSET = 18
 const THANKS_DISPLAY_ORDER = 25
 const NOTIFICATIONS_DISPLAY_ORDER = 30
 const REBIRTH_DISPLAY_ORDER = 35
@@ -481,6 +490,69 @@ function Module.tutorial(guide: () -> TutorialClientService.Guide?): Instance
 			},
 		},
 	})
+end
+
+--[[
+	The card beside the mouse while it is over something with hover info
+	(InterfaceClientService:ShowHover). Without a mouse nothing hovers.
+]]
+function Module.hoverCard(): Instance
+	const card = InterfaceParts.nodeAt(HoverCardLayout :: any, "HoverCard/NoStats").Properties
+	const cardSize = card.Size :: UDim2
+	const mouse = source(Vector2.zero)
+	local layer: GuiObject? = nil
+
+	local function info(): InterfaceClientService.HoverInfo?
+		return InterfaceClientService:GetHover()
+	end
+	-- Follows the mouse only while the card shows.
+	effect(function()
+		if not info() then
+			return
+		end
+		cleanup(RunService.PreRender:Connect(function()
+			const origin = if layer then layer.AbsolutePosition else Vector2.zero
+			mouse(UserInputService:GetMouseLocation() - GuiService:GetGuiInset() - origin)
+		end))
+	end)
+	local function text(field: "Name" | "Chance" | "Rarity" | "Footer"): () -> string
+		return function()
+			const current = info()
+			return if current then current[field] else ""
+		end
+	end
+
+	const gui = InterfaceLayout.screen({
+		Layout = HoverCardLayout :: any,
+		Visible = function()
+			return info() ~= nil
+		end,
+		DisplayOrder = HOVER_DISPLAY_ORDER,
+		Bindings = {
+			HoverCard = {
+				AnchorPoint = Vector2.zero,
+				Size = cardSize,
+				-- Below and right of the pointer, or left of it near the
+				-- right edge.
+				Position = function()
+					const width = cardSize.X.Offset * InterfaceScreen.partScale()
+					const at = mouse()
+					const x = if at.X + HOVER_OFFSET + width > InterfaceScreen.viewport().X
+						then at.X - HOVER_OFFSET - width
+						else at.X + HOVER_OFFSET
+					return UDim2.fromOffset(x, at.Y + HOVER_OFFSET)
+				end,
+			},
+			["HoverCard/WithStats"] = { Visible = false },
+			["HoverCard/NoStats"] = { Position = UDim2.fromOffset(0, 0) },
+			["HoverCard/NoStats/ItemName"] = { Text = text("Name") },
+			["HoverCard/NoStats/Chance"] = { Text = text("Chance") },
+			["HoverCard/NoStats/Rarity"] = { Text = text("Rarity") },
+			["HoverCard/NoStats/Footer"] = { Text = text("Footer") },
+		},
+	})
+	layer = gui :: GuiObject
+	return gui
 end
 
 --[[
@@ -866,6 +938,8 @@ function Module.images(): { string }
 		PlayerList.Layout,
 		PlayerPopoverLayout,
 		LuckTooltipLayout,
+		HoverCardLayout,
+		ShopStarterPackOwnedLayout,
 	}
 	for _, layout in WINDOWS do
 		table.insert(layouts, layout)
