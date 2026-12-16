@@ -4,8 +4,10 @@
 	The people of a factory: workers, carriers and customers. They only exist on
 	the client, which moves them by itself from the factory's times.
 
-	Customers wear the avatars of the viewer's friends. Workers, carriers, and
-	customers past the friends are plain colored characters.
+	Customers wear the avatars of the viewer's friends. Workers and carriers wear
+	a uniform of free Roblox catalog items, and customers past the friends wear
+	free hair and pants. When the catalog can't load, everyone is a plain colored
+	character instead.
 ]]
 
 const Players = game:GetService("Players")
@@ -29,8 +31,16 @@ const SHIRT_COLORS = {
 	Color3.fromRGB(226, 155, 64),
 }
 const PANTS_COLOR = Color3.fromRGB(50, 60, 80)
+-- Free catalog items made by Roblox, by asset id.
+const HAIRS = { 63690008, 376524487, 451220849, 1772336109 }
+const UNIFORMS = {
+	Worker = { Shirt = 382538059, Pants = 382537569, Hat = 48474313, Hairs = HAIRS },
+	-- The carrier's box hat covers the whole head, so hair would poke through.
+	Carrier = { Shirt = 398633584, Pants = 398633812, Hat = 4819740796, Hairs = { 0 } },
+}
+const CUSTOMER_PANTS = { 382537569, 398633812, 398635338 }
 const MAX_FRIEND_LOOKS = 12
--- With fewer friends than this, colored characters make up the rest, so the
+-- With fewer friends than this, dressed characters make up the rest, so the
 -- same few faces don't keep coming back.
 const MIN_CUSTOMER_LOOKS = 5
 const WORKER_COLOR = Color3.fromRGB(255, 140, 0)
@@ -55,6 +65,7 @@ local Module = {}
 
 local template: Model? = nil
 const friendTemplates: { Model } = {}
+const dressedTemplates: { [Look]: { Model } } = { Worker = {}, Carrier = {}, Customer = {} }
 const lookRandom = Random.new()
 local lastCustomerLook = 0
 
@@ -114,8 +125,71 @@ local function loadFriendLooksAsync()
 	end
 end
 
+-- Hair 0 means none.
+type Outfit = { Shirt: number?, Pants: number, Hat: number?, Hair: number }
+
+-- Nil when an item fails to load: that look is left out.
+local function dressAsync(outfit: Outfit): Model?
+	const description = Instance.new("HumanoidDescription")
+	description.Shirt = outfit.Shirt or 0
+	description.Pants = outfit.Pants
+	description.HairAccessory = if outfit.Hair == 0 then "" else tostring(outfit.Hair)
+	description.HatAccessory = if outfit.Hat then tostring(outfit.Hat) else ""
+	const ok, model = pcall(function()
+		return Players:CreateHumanoidModelFromDescriptionAsync(
+			description,
+			Enum.HumanoidRigType.R15
+		)
+	end)
+	if not ok then
+		return nil
+	end
+	prepareModel(model)
+	return model
+end
+
+-- Dresses every look at once, so loading takes as long as the slowest one.
+local function loadOutfitsAsync()
+	const outfits: { { Look: Look, Outfit: Outfit } } = {}
+	for look: any, uniform: typeof(UNIFORMS.Worker) in UNIFORMS :: any do
+		for _, hair in uniform.Hairs do
+			table.insert(outfits, {
+				Look = look,
+				Outfit = {
+					Shirt = uniform.Shirt,
+					Pants = uniform.Pants,
+					Hat = uniform.Hat,
+					Hair = hair,
+				},
+			})
+		end
+	end
+	for _, hair in HAIRS do
+		for _, pants in CUSTOMER_PANTS do
+			table.insert(outfits, { Look = "Customer", Outfit = { Pants = pants, Hair = hair } })
+		end
+	end
+	const thread = coroutine.running()
+	local remaining = #outfits
+	for _, entry in outfits do
+		task.spawn(function()
+			const model = dressAsync(entry.Outfit)
+			if model then
+				table.insert(dressedTemplates[entry.Look], model)
+			end
+			remaining -= 1
+			if remaining == 0 then
+				task.spawn(thread)
+			end
+		end)
+	end
+	if remaining > 0 then
+		coroutine.yield()
+	end
+end
+
 --[[
-	Makes the model every character is copied from. Yields. Characters can't be
+	Makes the models every character is copied from. Yields. Characters can't be
 	made before it returns. Friends' looks keep loading after it.
 ]]
 function Module.prepareAsync()
@@ -124,6 +198,7 @@ function Module.prepareAsync()
 		Enum.HumanoidRigType.R15
 	)
 	prepareModel(model)
+	loadOutfitsAsync()
 	template = model
 	task.spawn(loadFriendLooksAsync)
 end
@@ -170,6 +245,28 @@ local function addHat(model: Model, color: Color3)
 	end
 end
 
+-- Skin color on a dressed character; a customer without a shirt also gets a
+-- colored torso.
+local function setSkin(model: Model, look: Look, random: Random)
+	const bodyColors = model:FindFirstChildOfClass("BodyColors")
+	if not bodyColors then
+		return
+	end
+	const skin = SKIN_COLORS[random:NextInteger(1, #SKIN_COLORS)]
+	bodyColors.HeadColor3 = skin
+	bodyColors.LeftArmColor3 = skin
+	bodyColors.RightArmColor3 = skin
+	bodyColors.LeftLegColor3 = skin
+	bodyColors.RightLegColor3 = skin
+	bodyColors.TorsoColor3 = if look == "Customer"
+		then SHIRT_COLORS[random:NextInteger(1, #SHIRT_COLORS)]
+		else skin
+	if look == "Customer" then
+		bodyColors.LeftArmColor3 = bodyColors.TorsoColor3
+		bodyColors.RightArmColor3 = bodyColors.TorsoColor3
+	end
+end
+
 -- Plain colors: skin, a shirt by role, and pants.
 local function paint(model: Model, look: Look, random: Random)
 	const skin = SKIN_COLORS[random:NextInteger(1, #SKIN_COLORS)]
@@ -202,13 +299,20 @@ end
 function Module.create(look: Look, seed: number, parent: Instance): Character
 	assert(template, "prepareAsync must finish before create")
 	const friendLook = if look == "Customer" then nextFriendLook() else nil
-	const model = (friendLook or template):Clone()
+	const random = Random.new(seed)
+	const dressed = dressedTemplates[look]
+	const dressedLook = if friendLook or #dressed == 0
+		then nil
+		else dressed[random:NextInteger(1, #dressed)]
+	const model = (friendLook or dressedLook or template):Clone()
 	model.Name = look
-	if not friendLook then
-		paint(model, look, Random.new(seed))
-	end
-	if look ~= "Customer" then
-		addHat(model, if look == "Carrier" then CARRIER_COLOR else HAT_COLOR)
+	if dressedLook then
+		setSkin(model, look, random)
+	elseif not friendLook then
+		paint(model, look, random)
+		if look ~= "Customer" then
+			addHat(model, if look == "Carrier" then CARRIER_COLOR else HAT_COLOR)
+		end
 	end
 
 	const root = model:FindFirstChild("HumanoidRootPart") :: BasePart
