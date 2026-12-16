@@ -70,6 +70,8 @@ const notificationExpiries: { [number]: number } = {}
 const confirmRequest = source(nil :: ConfirmRequest?)
 const thanks = source(nil :: Thanks?)
 const covers = source({} :: { () -> boolean })
+-- The HUD parts allowed on screen, or nil for every part.
+const hudFocus = source(nil :: { string }?)
 -- The window the thank-you popup closed, opened again when it goes.
 local windowBeforeThanks: string? = nil
 const pendingScreens: { () -> Instance } = {}
@@ -364,6 +366,22 @@ function Module:IsHudCovered(): boolean
 	end
 	return InterfaceScreen.isCramped()
 		and (openWindow() ~= nil or confirmRequest() ~= nil or thanks() ~= nil)
+end
+
+--[[
+	Shows only these HUD parts, or every part with nil: "Home", "Currencies",
+	"Status", "Menu", "Floors", "Hotbar", "PlayerList", "Topbar".
+]]
+function Module:SetHudFocus(parts: { string }?)
+	hudFocus(parts)
+end
+
+--[[
+	Whether a HUD part may show. Read it inside a binding to follow it.
+]]
+function Module:IsHudPartShown(part: string): boolean
+	const parts = hudFocus()
+	return parts == nil or table.find(parts, part) ~= nil
 end
 
 function Module:CloseThanks()

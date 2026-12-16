@@ -86,8 +86,9 @@ function Module:Start()
 			end,
 			IsOpen = InterfaceClientService:IsWindowOpen(WINDOW_NAME),
 			IsHotbarHidden = function()
-				return InterfaceClientService:IsHudCovered()
-					and InterfaceClientService:GetOpenWindow() ~= WINDOW_NAME
+				return not InterfaceClientService:IsHudPartShown("Hotbar")
+					or InterfaceClientService:IsHudCovered()
+						and InterfaceClientService:GetOpenWindow() ~= WINDOW_NAME
 			end,
 			IsAlive = isAlive,
 			Toggle = function()

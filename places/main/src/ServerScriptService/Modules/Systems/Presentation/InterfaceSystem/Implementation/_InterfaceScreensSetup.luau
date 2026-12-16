@@ -124,7 +124,9 @@ function Module:Start()
 			const isShown = isLoadingShown()
 			GuiService.TouchControlsEnabled = not isShown
 			TopbarClientService:SetEnabled(
-				not isShown and not InterfaceClientService:IsHudCovered()
+				not isShown
+					and not InterfaceClientService:IsHudCovered()
+					and InterfaceClientService:IsHudPartShown("Topbar")
 			)
 		end)
 	end)

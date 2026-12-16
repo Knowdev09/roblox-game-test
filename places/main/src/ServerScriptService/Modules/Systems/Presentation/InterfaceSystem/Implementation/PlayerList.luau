@@ -184,6 +184,7 @@ function Module.screen(displayOrder: number): Instance
 		Layout = InterfaceLayout.withoutItems(Module.Layout, LIST),
 		Visible = function()
 			return not InterfaceClientService:IsHudCovered()
+				and InterfaceClientService:IsHudPartShown("PlayerList")
 		end,
 		DisplayOrder = displayOrder,
 		Bindings = {

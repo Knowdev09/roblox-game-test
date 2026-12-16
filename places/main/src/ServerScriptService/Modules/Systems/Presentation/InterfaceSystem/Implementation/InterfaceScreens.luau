@@ -222,6 +222,20 @@ export type HudProps = {
 	HasIndexReward: () -> boolean,
 }
 
+-- A full-screen holder that shows one HUD part only while the focus allows it.
+local function hudPart(part: string, child: Instance): Frame
+	return create("Frame")({
+		Name = part,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Visible = function()
+			return InterfaceClientService:IsHudPartShown(part)
+		end,
+
+		child,
+	})
+end
+
 function Module.hud(props: HudProps): Instance
 	const leftNode = InterfaceLayout.find(HudLayout :: any, "Left") :: Node
 	const leftX = (leftNode.Properties.Position :: UDim2).X.Offset
@@ -249,40 +263,49 @@ function Module.hud(props: HudProps): Instance
 			Visible = function()
 				return not InterfaceClientService:IsHudCovered()
 			end,
-			HudExtras.home({
-				Activated = function()
-					PlotClientService:GoHome()
-				end,
-				Position = function()
-					return UDim2.new(0.5, 0, 0, InterfaceScreen.topbarHeight() + HOME_GAP)
-				end,
-			}),
-			HudExtras.currencies({
-				Cash = props.Cash,
-				Income = props.Income,
-				Diamonds = props.Diamonds,
-				OpenCashShop = function()
-					InterfaceClientService:OpenWindow("Shop", "Cash")
-				end,
-				Position = function()
-					const scale = InterfaceScreen.partScale()
-					return UDim2.fromOffset(
-						leftX * scale,
-						leftTop() + (rowHeight + CURRENCIES_GAP) * scale
-					)
-				end,
-			}),
-			HudExtras.status({
-				Luck = props.Luck,
-				Boosts = props.Boosts,
-				OpenPotions = function()
-					InterfaceClientService:OpenWindow("Shop", "Potions")
-				end,
-				Position = function()
-					const scale = InterfaceScreen.partScale()
-					return UDim2.new(0, leftX * scale, 1, -STATUS_MARGIN * scale)
-				end,
-			}),
+			hudPart(
+				"Home",
+				HudExtras.home({
+					Activated = function()
+						PlotClientService:GoHome()
+					end,
+					Position = function()
+						return UDim2.new(0.5, 0, 0, InterfaceScreen.topbarHeight() + HOME_GAP)
+					end,
+				})
+			),
+			hudPart(
+				"Currencies",
+				HudExtras.currencies({
+					Cash = props.Cash,
+					Income = props.Income,
+					Diamonds = props.Diamonds,
+					OpenCashShop = function()
+						InterfaceClientService:OpenWindow("Shop", "Cash")
+					end,
+					Position = function()
+						const scale = InterfaceScreen.partScale()
+						return UDim2.fromOffset(
+							leftX * scale,
+							leftTop() + (rowHeight + CURRENCIES_GAP) * scale
+						)
+					end,
+				})
+			),
+			hudPart(
+				"Status",
+				HudExtras.status({
+					Luck = props.Luck,
+					Boosts = props.Boosts,
+					OpenPotions = function()
+						InterfaceClientService:OpenWindow("Shop", "Potions")
+					end,
+					Position = function()
+						const scale = InterfaceScreen.partScale()
+						return UDim2.new(0, leftX * scale, 1, -STATUS_MARGIN * scale)
+					end,
+				})
+			),
 		},
 		-- Replaced by the currency stack.
 		Cash = { Visible = false },
@@ -291,6 +314,9 @@ function Module.hud(props: HudProps): Instance
 		["Left/Index/Button/Badge"] = { Visible = props.HasIndexReward },
 		["Right/Floors/Button/Icon"] = InterfaceParts.image(InterfaceParts.Art.Elevator),
 		Left = {
+			Visible = function()
+				return InterfaceClientService:IsHudPartShown("Menu")
+			end,
 			AnchorPoint = Vector2.zero,
 			Size = UDim2.fromOffset(rowWidth, rowHeight),
 			Position = function()
@@ -315,7 +341,7 @@ function Module.hud(props: HudProps): Instance
 	bindings.Right = {
 		-- The player list takes the right column's place.
 		Visible = function()
-			return not PlayerList.isShown()
+			return not PlayerList.isShown() and InterfaceClientService:IsHudPartShown("Floors")
 		end,
 		Position = function()
 			return UDim2.new(
@@ -395,6 +421,11 @@ function Module.tutorial(guide: () -> TutorialClientService.Guide?): Instance
 		return if current then current.Progress else 0
 	end, TUTORIAL_FILL_PERIOD)
 
+	local function isWaiting(): boolean
+		const current = guide()
+		return current ~= nil and current.IsWaiting
+	end
+
 	const instruction = InterfaceParts.fitText(InterfaceParts.nodeAt(layout, "Box/Instruction"))
 	instruction.Text = function()
 		const current = guide()
@@ -413,9 +444,16 @@ function Module.tutorial(guide: () -> TutorialClientService.Guide?): Instance
 		DisplayOrder = HUD_DISPLAY_ORDER,
 		Bindings = {
 			Box = {
-				-- The hotbar below shrinks on small screens, so the space for
-				-- it does too.
+				-- Above the hotbar while there is somewhere to go; in the middle
+				-- of the screen while the player waits. The hotbar shrinks on
+				-- small screens, so the space for it does too.
+				AnchorPoint = function()
+					return if isWaiting() then Vector2.new(0.5, 0.5) else design.AnchorPoint
+				end,
 				Position = function()
+					if isWaiting() then
+						return UDim2.fromScale(0.5, 0.5)
+					end
 					const offset = (design.Position :: UDim2).Y.Offset - TUTORIAL_GAP
 					return UDim2.new(0.5, 0, 1, offset * InterfaceScreen.partScale())
 				end,

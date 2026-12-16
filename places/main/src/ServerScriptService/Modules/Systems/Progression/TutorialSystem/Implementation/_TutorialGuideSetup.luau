@@ -281,7 +281,9 @@ local function check(step: number, data: any)
 		StepCount = TutorialSteps.Count,
 		Text = guide.Text,
 		Progress = guide.Progress,
+		IsWaiting = guide.Target == nil,
 	})
+	InterfaceClientService:SetHudFocus(TutorialSteps.hudParts(step))
 	const target = if guide.Target then findTarget(plot, floor, guide.Target) else nil
 	goal = if target then target + Vector3.yAxis * TARGET_HEIGHT else nil
 end
@@ -313,6 +315,7 @@ function Module:Start()
 		drawing:Disconnect();
 		(path.Parent :: Instance):Destroy()
 		TutorialClientService:SetGuide(nil)
+		InterfaceClientService:SetHudFocus(nil)
 		TutorialClientService.Completed:Fire()
 	end)
 end

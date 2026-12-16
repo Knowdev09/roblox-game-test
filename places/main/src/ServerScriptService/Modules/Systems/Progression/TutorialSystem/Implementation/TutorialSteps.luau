@@ -147,6 +147,15 @@ local function nextStaff(view: View): (string?, number)
 end
 
 --[[
+	The HUD parts a step shows (see InterfaceClientService:SetHudFocus): only
+	what it teaches. Cash from the start, and from crafting on the hotbar with
+	the level bar, since sales give experience.
+]]
+function Module.hudParts(step: number): { string }
+	return if step < SHIP then { "Currencies" } else { "Currencies", "Hotbar" }
+end
+
+--[[
 	What the player should do now in a step.
 ]]
 function Module.getGuide(step: number, view: View): Guide

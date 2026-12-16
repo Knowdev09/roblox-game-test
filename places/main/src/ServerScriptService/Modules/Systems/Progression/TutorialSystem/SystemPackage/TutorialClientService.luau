@@ -12,6 +12,8 @@ export type Guide = {
 	Text: string,
 	-- 0 to 1, how far along this step is.
 	Progress: number,
+	-- Nothing to walk to: the player waits, for cash to come in.
+	IsWaiting: boolean,
 }
 
 local Module = {}
@@ -37,6 +39,7 @@ function Module:SetGuide(newGuide: Guide?)
 			and old.Step == newGuide.Step
 			and old.Text == newGuide.Text
 			and old.Progress == newGuide.Progress
+			and old.IsWaiting == newGuide.IsWaiting
 		)
 	then
 		return
