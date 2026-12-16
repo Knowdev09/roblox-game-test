@@ -13,13 +13,14 @@ const it = JestGlobals.it
 
 const FLOOR = 2
 const KEY = "Normal/Madudung"
+const TOKEN = "Token"
 const STAFF = { "Worker1", "Worker2", "Worker3", "Worker4" }
 const STEP_SECONDS = 0.1
 
 local now: number
 local slots: number
 local sold: { string }
-local kept: { [string]: true? }
+local delivered: number
 local simulation: FactorySimulation.Simulation
 
 -- A floor without its display slots: where things stand is the template's.
@@ -37,6 +38,13 @@ local function hireWorkers()
 	end
 end
 
+-- A brainrot the player puts on a belt, so it goes on display.
+local function placeOnBelt(): FactorySimulation.Item
+	const item = simulation:Ship(FLOOR, KEY, now)
+	item.IsPlaced = true
+	return item
+end
+
 local function countItems(): number
 	local count = 0
 	for _ in simulation.Items do
@@ -50,7 +58,7 @@ describe("FactorySimulation", function()
 		now = 1000
 		slots = 6
 		sold = {}
-		kept = {}
+		delivered = 0
 		simulation = FactorySimulation.new({
 			GetWorkerSeconds = function()
 				return 8
@@ -64,11 +72,11 @@ describe("FactorySimulation", function()
 			GetSlots = function()
 				return slots
 			end,
-			MakeBrainrot = function()
-				return KEY
+			Make = function()
+				return TOKEN
 			end,
-			ShouldKeep = function(key)
-				return kept[key] == true
+			Delivered = function()
+				delivered += 1
 			end,
 			FloorChanged = function() end,
 			ItemChanged = function() end,
@@ -80,7 +88,7 @@ describe("FactorySimulation", function()
 		simulation:AddFloor(FLOOR)
 	end)
 
-	it("turns four crafted parts into one brainrot", function()
+	it("turns four crafted parts into one token", function()
 		for desk = 1, 4 do
 			expect(simulation:DropPart(FLOOR, desk)).toBe(true)
 			expect(simulation:Craft(FLOOR, desk, now)).toBe(true)
@@ -88,7 +96,7 @@ describe("FactorySimulation", function()
 
 		run(2)
 
-		expect(simulation.Floors[FLOOR].Finished).toEqual({ KEY })
+		expect(simulation.Floors[FLOOR].Finished).toEqual({ TOKEN })
 		expect(simulation.Floors[FLOOR].Desks[1].State).toBe("Empty")
 	end)
 
@@ -118,45 +126,20 @@ describe("FactorySimulation", function()
 		expect(#simulation.Floors[FLOOR].Finished).toBe(3)
 	end)
 
-	it("sells every brainrot of a staffed floor once, without the player", function()
+	it("delivers every token of a staffed floor once, without the player", function()
 		hireWorkers()
 		simulation:Hire(FLOOR, "Carrier")
 
-		-- The first one takes 8 s to make, about 40 s to travel and sell.
+		-- The first one takes 8 s to make and a few seconds to travel.
 		run(100)
 
-		const made = #sold + countItems()
-		expect(#sold >= 5).toBe(true)
-		-- Those that are paid for stay a moment, while their customer leaves.
-		expect(made >= #sold).toBe(true)
-		expect(#sold <= 12).toBe(true)
-	end)
-
-	it("keeps a pull worth keeping on the shelf instead of selling it", function()
-		kept[KEY] = true
-		const item = simulation:Ship(FLOOR, KEY, now)
-
-		run(60)
-
+		expect(delivered >= 8).toBe(true)
+		expect(delivered <= 13).toBe(true)
 		expect(sold).toEqual({})
-		expect(item.Shelf).toBe(1)
-		expect(simulation:Take(item.Id, now)).toBe(item)
 	end)
 
-	it("sells a pull worth keeping once the shelf is full", function()
-		kept[KEY] = true
-		for _ = 1, 6 do
-			simulation:Ship(FLOOR, KEY, now)
-			run(1)
-		end
-
-		run(60)
-
-		expect(#sold).toBe(1)
-	end)
-
-	it("pays once for one shipped brainrot and then forgets it", function()
-		simulation:Ship(FLOOR, KEY, now)
+	it("pays once for a brainrot put on a belt and then forgets it", function()
+		placeOnBelt()
 
 		run(60)
 
@@ -165,7 +148,7 @@ describe("FactorySimulation", function()
 	end)
 
 	it("sells nothing the owner took back first", function()
-		const item = simulation:Ship(FLOOR, KEY, now)
+		const item = placeOnBelt()
 		run(5)
 
 		expect(simulation:Take(item.Id, now)).toBe(item)
@@ -192,19 +175,8 @@ describe("FactorySimulation", function()
 		expect(simulation:Place(KEY, now)).never.toBeNil()
 	end)
 
-	it("ships no more brainrots than the display has slots for", function()
-		slots = 2
-		simulation:Ship(FLOOR, KEY, now)
-		run(2)
-		simulation:Ship(FLOOR, KEY, now)
-		run(2)
-
-		expect(simulation:CanShip(FLOOR, now)).toBe(false)
-	end)
-
-	it("keeps a display slot for the player while staffed floors fill the rest", function()
-		slots = 2
-		-- Five staffed floors make more than two slots can show.
+	it("leaves the display to the player while staffed floors make tokens", function()
+		slots = 1
 		for floor = FLOOR, FLOOR + 4 do
 			if floor ~= FLOOR then
 				simulation:AddFloor(floor)
@@ -216,16 +188,16 @@ describe("FactorySimulation", function()
 		end
 		run(60)
 
-		expect(simulation:CanShip(FLOOR, now)).toBe(true)
+		expect(simulation:Place(KEY, now)).never.toBeNil()
 	end)
 
-	it("lets a low floor ship while a high floor's brainrot is still on its way down", function()
+	it("lets a low floor ship while a high floor's token is still on its way down", function()
 		simulation:Ship(FLOOR + 8, KEY, now)
 
 		expect(simulation:CanShip(FLOOR, now)).toBe(true)
 	end)
 
-	it("spaces brainrots on the main belt and stops shipping when it backs up", function()
+	it("spaces tokens on the main belt and stops shipping when it backs up", function()
 		const first = simulation:Ship(FLOOR, KEY, now)
 		const second = simulation:Ship(FLOOR, KEY, now)
 

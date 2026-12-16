@@ -2,21 +2,19 @@
 
 --[[
 	One factory running: workers make parts at four desks, four parts become a
-	brainrot, carriers put it on the belt, and it goes on display until a
-	customer takes it. It holds no instances: FactoryServerService copies what
+	roll token, and carriers put it on the belt, which delivers it to the
+	player. A brainrot the player puts on a belt or the display stays on
+	display until a customer takes it. It holds no instances: FactoryServerService copies what
 	changes to the clients, and passes the time in.
 ]]
 
 const FactoryLayout = require("./FactoryLayout")
 const FactorySharedService = require("./FactorySharedService")
 
--- A floor holds its brainrots on the assembly table, instead of shipping
--- them, while one would wait longer than this for the main belt or find the
--- display full: brainrots waiting on a belt pile up in one spot.
+-- A floor holds its tokens on the assembly table, instead of shipping them,
+-- while one would wait longer than this for the main belt: tokens waiting on
+-- a belt pile up in one spot.
 const MAX_MAIN_WAIT = 0.5
--- Carriers leave this many display slots for the player's own brainrots,
--- or a busy factory would never let the player put one back.
-const PLAYER_SLOTS = 1
 -- Shipping over this many seconds sets how fast customers come.
 const SHIP_RATE_WINDOW = 30
 
@@ -33,7 +31,7 @@ export type Desk = {
 export type Floor = {
 	Number: number,
 	Desks: { Desk },
-	-- Entry keys of finished brainrots on the assembly table, oldest first.
+	-- What the floor finished, on the assembly table, oldest first.
 	Finished: { string },
 	-- "Worker1" to "Worker4" and "Carrier".
 	Hired: { [string]: boolean },
@@ -47,16 +45,13 @@ export type Item = {
 	Key: string,
 	-- The floor that made it, or nil for one the player put on display.
 	Floor: number?,
-	-- The player put it on a belt from their backpack.
+	-- The player put it on a belt from their backpack, so it goes on display.
 	IsPlaced: boolean?,
 	Speed: number,
 	StartedAt: number,
 	MainAt: number,
 	ArrivesAt: number,
 	Slot: number?,
-	-- Its spot on the pickup shelf, where it waits for the player instead of
-	-- a customer.
-	Shelf: number?,
 	ShownAt: number?,
 	-- When a customer takes it off the display, and when they pay.
 	TakenAt: number?,
@@ -68,10 +63,10 @@ export type Environment = {
 	GetCarrySeconds: () -> number,
 	GetBeltSpeed: () -> number,
 	GetSlots: () -> number,
-	-- Picks the entry key of a brainrot the floor just finished.
-	MakeBrainrot: (floor: number) -> string,
-	-- Whether a brainrot from a floor stops on the pickup shelf.
-	ShouldKeep: (key: string) -> boolean,
+	-- The key of what the floor just finished.
+	Make: (floor: number) -> string,
+	-- A floor's token reached the end of the belt.
+	Delivered: (item: Item) -> (),
 	FloorChanged: (floor: Floor) -> (),
 	ItemChanged: (item: Item) -> (),
 	ItemRemoved: (item: Item) -> (),
@@ -133,17 +128,16 @@ function Simulation.Hire(self: Simulation, number: number, button: string)
 	self._Environment.FloorChanged(floor)
 end
 
--- How many brainrots are on their way to the display or on it, carriers'
--- included: each has a slot kept for it.
+local function isForDisplay(item: Item): boolean
+	return item.Floor == nil or item.IsPlaced == true
+end
+
+-- How many brainrots are on their way to the display or on it: each has a
+-- slot kept for it.
 local function countWaiting(self: Simulation): number
 	local count = 0
 	for _, item in self.Items do
-		if not item.PaidAt and not item.Shelf then
-			count += 1
-		end
-	end
-	for _, floor in self.Floors do
-		if floor.Carried then
+		if isForDisplay(item) and not item.PaidAt then
 			count += 1
 		end
 	end
@@ -174,11 +168,11 @@ function Simulation.CanShip(self: Simulation, number: number, now: number): bool
 	const speed = self._Environment.GetBeltSpeed()
 	const reachesMain = now + FactoryLayout.floorBeltSeconds(number, speed)
 	return mainBeltTime(self, reachesMain, now) - reachesMain < MAX_MAIN_WAIT
-		and countWaiting(self) < self._Environment.GetSlots()
 end
 
 --[[
-	Puts a finished brainrot on the floor's belt.
+	Puts something on the floor's belt: a finished token, or a brainrot the
+	player brought, which the caller marks IsPlaced.
 ]]
 function Simulation.Ship(self: Simulation, number: number, key: string, now: number): Item
 	const speed = self._Environment.GetBeltSpeed()
@@ -219,21 +213,6 @@ local function freeSlot(self: Simulation): number?
 	for slot = 1, self._Environment.GetSlots() do
 		if not used[slot] then
 			return slot
-		end
-	end
-	return nil
-end
-
-local function freeShelf(self: Simulation): number?
-	const used = {}
-	for _, item in self.Items do
-		if item.Shelf then
-			used[item.Shelf] = true
-		end
-	end
-	for spot = 1, FactoryLayout.ShelfCount do
-		if not used[spot] then
-			return spot
 		end
 	end
 	return nil
@@ -337,7 +316,7 @@ function Simulation.Craft(self: Simulation, number: number, index: number, now: 
 end
 
 --[[
-	Takes the oldest finished brainrot off the floor's assembly table.
+	Takes the oldest finished token off the floor's assembly table.
 ]]
 function Simulation.TakeFinished(self: Simulation, number: number): string?
 	const floor = self.Floors[number]
@@ -373,11 +352,11 @@ local function runFloor(self: Simulation, floor: Floor, now: number)
 		for _, desk in floor.Desks do
 			desk.State = "Empty"
 		end
-		table.insert(floor.Finished, self._Environment.MakeBrainrot(floor.Number))
+		table.insert(floor.Finished, self._Environment.Make(floor.Number))
 		hasChanged = true
 	end
 
-	-- The brainrot goes on the belt halfway through the trip.
+	-- The token goes on the belt halfway through the trip.
 	if floor.Carried and now >= (floor.CarryStart + floor.CarryEnd) / 2 then
 		self:Ship(floor.Number, floor.Carried, now)
 		floor.Carried = nil
@@ -389,7 +368,6 @@ local function runFloor(self: Simulation, floor: Floor, now: number)
 		and now >= floor.CarryEnd
 		and #floor.Finished > 0
 		and self:CanShip(floor.Number, now)
-		and countWaiting(self) < self._Environment.GetSlots() - PLAYER_SLOTS
 	then
 		floor.Carried = table.remove(floor.Finished, 1)
 		floor.CarryStart = now
@@ -403,21 +381,12 @@ end
 
 local function runItem(self: Simulation, item: Item, now: number)
 	const takenAt = item.TakenAt
-	if item.Shelf then
-		return
-	elseif not takenAt then
-		if now >= item.ArrivesAt then
-			const shelf = if item.Floor
-					and not item.IsPlaced
-					and self._Environment.ShouldKeep(item.Key)
-				then freeShelf(self)
-				else nil
-			if shelf then
-				item.Shelf = shelf
-				item.ShownAt = now
-				self._Environment.ItemChanged(item)
-				return
-			end
+	if not takenAt then
+		if now >= item.ArrivesAt and not isForDisplay(item) then
+			self.Items[item.Id] = nil
+			self._Environment.ItemRemoved(item)
+			self._Environment.Delivered(item)
+		elseif now >= item.ArrivesAt then
 			const slot = freeSlot(self)
 			if slot then
 				show(self, item, slot, now)

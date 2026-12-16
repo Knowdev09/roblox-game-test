@@ -62,7 +62,6 @@ type ItemState = {
 	StartedAt: number,
 	MainAt: number,
 	Slot: number?,
-	Shelf: number?,
 	ShownAt: number?,
 	TakenAt: number?,
 	PaidAt: number?,
@@ -165,7 +164,6 @@ local function readItem(config: Instance, last: ItemState?): ItemState
 		StartedAt = config:GetAttribute("StartedAt") :: number,
 		MainAt = config:GetAttribute("MainAt") :: number,
 		Slot = slot,
-		Shelf = config:GetAttribute("Shelf") :: number?,
 		ShownAt = config:GetAttribute("ShownAt") :: number?,
 		TakenAt = config:GetAttribute("TakenAt") :: number?,
 		PaidAt = config:GetAttribute("PaidAt") :: number?,
@@ -346,7 +344,7 @@ local function stepItem(
 		end
 	end
 	const shownAt = state.ShownAt
-	const isShown = state.Slot ~= nil or state.Shelf ~= nil
+	const isShown = state.Slot ~= nil
 	if isShown and state.Floor and shownAt and not view.HasLanded then
 		const landedAt = shownAt + FactoryLayout.JumpSeconds
 		if now >= landedAt then

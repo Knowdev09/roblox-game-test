@@ -96,6 +96,69 @@ describe("FactorySharedService", function()
 		expect(FactorySharedService.getBrowseShare(row.Rate, 6)).toBeCloseTo(row.Expected)
 	end)
 
+	it.each({
+		{
+			Case = "a fresh roll's luck tile",
+			Luck = 1,
+			Bonuses = 0,
+			Roll = 0.04,
+			Expected = "Luck",
+		},
+		{ Case = "a fresh roll's Bonus", Luck = 1, Bonuses = 0, Roll = 0.06, Expected = "Bonus" },
+		{
+			Case = "a fresh roll's brainrot",
+			Luck = 1,
+			Bonuses = 0,
+			Roll = 0.11,
+			Expected = "Brainrot",
+		},
+		{
+			Case = "a likelier second luck tile",
+			Luck = 2,
+			Bonuses = 0,
+			Roll = 0.2,
+			Expected = "Luck",
+		},
+		{
+			Case = "a likelier Bonus in a row",
+			Luck = 1,
+			Bonuses = 1,
+			Roll = 0.25,
+			Expected = "Bonus",
+		},
+		{
+			Case = "no luck tile at full luck",
+			Luck = 128,
+			Bonuses = 0,
+			Roll = 0,
+			Expected = "Bonus",
+		},
+	})("lands a reel on the right tile: $Case", function(row)
+		const chain = { Luck = row.Luck, Bonuses = row.Bonuses }
+
+		expect(FactorySharedService.getRollTile(chain, row.Roll)).toBe(row.Expected)
+	end)
+
+	it("doubles a roll's luck up to its cap, and counts only Bonuses in a row", function()
+		local chain = { Luck = 1, Bonuses = 0 }
+		for _ = 1, 8 do
+			chain = FactorySharedService.addRollTile(chain, "Luck")
+		end
+		chain = FactorySharedService.addRollTile(chain, "Bonus")
+		chain = FactorySharedService.addRollTile(chain, "Bonus")
+
+		expect(chain.Luck).toBe(128)
+		expect(chain.Bonuses).toBe(2)
+		expect(FactorySharedService.addRollTile(chain, "Luck").Bonuses).toBe(0)
+	end)
+
+	it("gives an ultra roll only the floor's Epic or best brainrot", function()
+		const pool = FactorySharedService.getPool(2) :: { string }
+
+		expect(FactorySharedService.rollUltra(2, 0, 1)).toBe(pool[4])
+		expect(FactorySharedService.rollUltra(2, 0.99, 1)).toBe(pool[5])
+	end)
+
 	it("never mutates more than half, however lucky", function()
 		expect(FactorySharedService.getMutation(0.51, 1000, true)).toBe("Normal")
 	end)

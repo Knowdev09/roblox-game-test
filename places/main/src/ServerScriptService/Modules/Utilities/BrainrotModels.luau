@@ -11,6 +11,7 @@ const BrainrotCatalog = require("@game/ServerScriptService/Modules/DataCatalogs/
 
 const BASE_SIZE = Vector3.one * 0.2
 const SILHOUETTE_COLOR = Color3.fromRGB(20, 20, 26)
+const TOKEN_COLOR = Color3.fromRGB(255, 196, 46)
 
 export type Built = {
 	Model: Model,
@@ -22,6 +23,9 @@ export type Built = {
 }
 
 local Module = {}
+
+-- What the factory makes instead of a brainrot: a roll token, drawn as a coin.
+Module.TokenKey = "Token"
 
 -- The box around a model, with its sides along the world's axes. The models'
 -- pivots point every way, so a pivot's own box says nothing about their feet.
@@ -42,12 +46,31 @@ local function worldBounds(model: Model): (Vector3, Vector3)
 	return low, high
 end
 
+-- shortcut: a plain gold coin stands in for the token model on the Build List.
+local function buildToken(): Model
+	const model = Instance.new("Model")
+	model.Name = Module.TokenKey
+	const coin = Instance.new("Part")
+	coin.Name = "Coin"
+	coin.Shape = Enum.PartType.Cylinder
+	coin.Size = Vector3.new(0.4, 2, 2)
+	-- A cylinder's flat faces point along X; turn them to face the front.
+	coin.CFrame = CFrame.Angles(0, math.pi / 2, 0)
+	coin.Color = TOKEN_COLOR
+	coin.Material = Enum.Material.Foil
+	coin.Parent = model
+	return model
+end
+
 --[[
 	A copy of an entry's model whose longest side is size studs, or nil when it
 	has no model. The copy has no parent, collides with nothing and is not
 	anchored: anchor or weld its Base.
 ]]
 function Module.build(key: string, size: number): Built?
+	if key == Module.TokenKey then
+		return Module.fromTemplate(buildToken(), size)
+	end
 	const entry = BrainrotCatalog.getEntry(key)
 	const brainrots = ReplicatedStorage:FindFirstChild("Brainrots") :: any
 	const template = if entry and brainrots

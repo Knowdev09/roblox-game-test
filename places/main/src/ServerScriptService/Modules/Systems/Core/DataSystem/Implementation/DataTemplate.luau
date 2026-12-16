@@ -96,7 +96,8 @@ local Module = {
 		Assigned = {} :: { [string]: string },
 	},
 
-	-- FactorySystem. A rebirth starts all of it over, except Made.
+	-- FactorySystem. A rebirth starts all of it over, except Made, the podiums
+	-- and the roll fields.
 	Factory = {
 		Built = false,
 		-- The highest floor open. Floor 2 comes with the factory.
@@ -117,6 +118,10 @@ local Module = {
 		PodiumLevel = 0,
 		-- Brainrots ever made.
 		Made = 0,
+		-- Roll tokens the belts delivered and not spent yet, kept on rebirth,
+		-- and the floor whose pool the player rolls (0 for their highest).
+		RollTokens = 0,
+		RollFloor = 0,
 	},
 
 	-- MarketplaceSystem: whether the one-time Starter Pack was bought.

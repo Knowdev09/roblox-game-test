@@ -27,6 +27,9 @@ Module.StealRequested = Signal.new()
 -- Fires with the name of something the player did in their own factory that
 -- worked: an action, "Built", "Staff" or "Slots".
 Module.Progressed = Signal.new()
+-- Fires with a FactorySharedService.RollResult when the player's roll was
+-- made, for the reels to play.
+Module.Rolled = Signal.new()
 -- Fires with a moment the factory drew ("PartDone", "Combine", "Land" or
 -- "Sale"), where it happened, and whether it was the player's own doing, so it
 -- may make a sound.
@@ -98,6 +101,13 @@ end
 ]]
 function Module:ReceiveProgress(action: string)
 	Module.Progressed:Fire(action)
+end
+
+--[[
+	Called by the server.
+]]
+function Module:ReceiveRoll(result: FactorySharedService.RollResult)
+	Module.Rolled:Fire(result)
 end
 
 function Module:Init()

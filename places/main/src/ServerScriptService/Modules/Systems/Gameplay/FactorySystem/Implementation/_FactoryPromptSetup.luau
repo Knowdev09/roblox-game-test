@@ -10,6 +10,7 @@ const Players = game:GetService("Players")
 const RunService = game:GetService("RunService")
 
 const BrainrotCatalog = require("@game/ServerScriptService/Modules/DataCatalogs/BrainrotCatalog")
+const BrainrotModels = require("@game/ServerScriptService/Modules/Utilities/BrainrotModels")
 const InterfaceFormat = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/InterfaceSystem/SystemPackage/InterfaceFormat"
 )
@@ -192,7 +193,7 @@ local function findItem(root: Folder, position: Vector3, now: number): NearItem?
 		for _, config in items:GetChildren() do
 			const takenAt = config:GetAttribute("TakenAt") :: number?
 			const key = config:GetAttribute("Key") :: string?
-			if not key or (takenAt and now >= takenAt) then
+			if not key or key == BrainrotModels.TokenKey or (takenAt and now >= takenAt) then
 				continue
 			end
 			const place = pivot
@@ -202,7 +203,6 @@ local function findItem(root: Folder, position: Vector3, now: number): NearItem?
 					StartedAt = config:GetAttribute("StartedAt") :: number,
 					MainAt = config:GetAttribute("MainAt") :: number,
 					Slot = config:GetAttribute("Slot") :: number?,
-					Shelf = config:GetAttribute("Shelf") :: number?,
 					ShownAt = config:GetAttribute("ShownAt") :: number?,
 				}, now)
 			const distance = (place - position).Magnitude

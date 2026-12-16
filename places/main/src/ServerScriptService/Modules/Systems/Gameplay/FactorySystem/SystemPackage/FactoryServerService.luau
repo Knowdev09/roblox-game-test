@@ -77,6 +77,8 @@ type Factory = {
 	Pad: string?,
 	-- Podium earnings not paid yet: cash is paid in whole numbers.
 	PodiumBank: number,
+	-- No new roll starts before this server time.
+	RollEndsAt: number,
 }
 
 --[[
@@ -177,33 +179,22 @@ local function podiumIncome(player: Player): number
 	return income
 end
 
--- Whether a pull beats the weakest open podium, an empty one counting as
--- nothing.
-local function shouldKeep(player: Player, key: string): boolean
+local function addTokens(player: Player, count: number)
 	const saved = getSaved(player)
-	if not saved or not Module.isKeeper(key) then
-		return false
+	if saved then
+		saved.RollTokens(saved.RollTokens() + count)
 	end
-	const podiums = saved.Podiums() :: { [string]: string }
-	const worth = BrainrotCatalog.worth(key) or 0
-	for index = 1, openPodiums(saved) do
-		const placed = podiums[tostring(index)]
-		if not placed or (BrainrotCatalog.worth(placed) or 0) < worth then
-			return true
-		end
-	end
-	return false
 end
 
--- Brainrots a second the fully staffed floors make, and the cash they bring
--- before the player's own multipliers.
+-- Tokens a second the fully staffed floors make, and the cash the podiums
+-- bring before the player's own multipliers.
 local function production(player: Player): (number, number)
 	const saved = getSaved(player)
 	if not saved or not saved.Built() then
 		return 0, 0
 	end
 	const hired = saved.Hired()
-	local rate, income = 0, 0
+	local rate = 0
 	for floor = Module.FirstFloor, saved.Floors() do
 		local isStaffed = hired[`{floor}/Carrier`] == true
 		for index = 1, Module.DeskCount do
@@ -213,33 +204,13 @@ local function production(player: Player): (number, number)
 			continue
 		end
 		const carrySeconds = Module.getCarrySeconds(upgradeMultiplier(player, "WalkSpeed"))
-		const floorRate = 1 / math.max(workerSeconds(player, floor), carrySeconds)
-		const luck = FloorBonusServerService:GetMultiplier(player, floor, "Luck")
-		const gold, diamond = Module.getMutationChances(luck, hasDiamond(player))
-		-- A gold one sells for twice as much and a diamond one for three times.
-		const average = 1 + gold + 2 * diamond
-		const pool = Module.getPool(floor) or {}
-		local poolPrice = 0
-		for index, chance in Module.getPoolChances(luck) do
-			const name = pool[index]
-			if name then
-				poolPrice += chance * salePrice(player, `Normal/{name}`, floor)
-			end
-		end
-		rate += floorRate
-		income += floorRate * average * poolPrice
+		rate += 1 / math.max(workerSeconds(player, floor), carrySeconds)
 	end
-	const limit = Module.getThroughput(
-		Module.getBeltSpeed(upgradeMultiplier(player, "ConveyorSpeed")),
-		Module.getSlots(saved.SlotLevel())
-	)
-	const share = if rate > limit then limit / rate else 1
-	return rate * share, income * share + podiumIncome(player)
+	return rate, podiumIncome(player)
 end
 
 --[[
-	What the player's fully staffed floors earn per second, before their own
-	multipliers.
+	What the player's podiums earn per second, before their own multipliers.
 ]]
 function Module:GetIncome(player: Player): number
 	const _, income = production(player)
@@ -285,7 +256,6 @@ local function copyItem(items: Instance, item: FactorySimulation.Item)
 	config:SetAttribute("StartedAt", item.StartedAt)
 	config:SetAttribute("MainAt", item.MainAt)
 	config:SetAttribute("Slot", item.Slot)
-	config:SetAttribute("Shelf", item.Shelf)
 	config:SetAttribute("ShownAt", item.ShownAt)
 	config:SetAttribute("TakenAt", item.TakenAt)
 	config:SetAttribute("PaidAt", item.PaidAt)
@@ -329,7 +299,7 @@ local function refreshState(factory: Factory)
 			Made = tostring(saved.Made()),
 			Floors = tostring(saved.Floors() - Module.FirstFloor + 1),
 			Best = Module.getBrainrot(saved.Floors()) or "-",
-			Rate = `{math.round(rate * 60)} brainrots / min`,
+			Rate = `{math.round(rate * 60)} tokens / min`,
 		})
 	end
 end
@@ -455,11 +425,22 @@ local function placeBuildings(factory: Factory)
 	refreshState(factory)
 end
 
-local function rollBrainrot(player: Player, floor: number): string
+-- A brainrot from the floor's pool. The roll's own luck raises the rarity
+-- odds only; the mutation odds take the player's luck alone. The news goes
+-- out once the reels stop, after delay seconds.
+local function rollBrainrot(
+	player: Player,
+	floor: number,
+	chain: FactorySharedService.RollChain,
+	isUltra: boolean,
+	delay: number
+): string
 	const luck = FloorBonusServerService:GetMultiplier(player, floor, "Luck")
 	const mutation: BrainrotCatalog.Mutation =
 		Module.getMutation(random:NextNumber(), luck, hasDiamond(player))
-	const name = Module.rollBrainrot(floor, random:NextNumber(), luck) or ""
+	const name = if isUltra
+		then Module.rollUltra(floor, random:NextNumber(), luck * chain.Luck) or ""
+		else Module.rollBrainrot(floor, random:NextNumber(), luck * chain.Luck) or ""
 	const key = BrainrotCatalog.entryKey(mutation, name)
 	const saved = getSaved(player)
 	if saved then
@@ -471,14 +452,22 @@ local function rollBrainrot(player: Player, floor: number): string
 	const rarity = if entry then entry.Rarity else "Common"
 	const label = if mutation == "Normal" then name else `{mutation} {name}`
 	if ANNOUNCED_RARITIES[rarity] then
-		for _, other in Players:GetPlayers() do
-			notify(other, "Announcement", `{player.DisplayName} pulled a {rarity} {label}!`)
-		end
-	elseif rarity == "Epic" or mutation ~= "Normal" then
-		notify(player, "Mutation", `{rarity} {label}!`)
+		task.delay(delay, function()
+			for _, other in Players:GetPlayers() do
+				notify(other, "Announcement", `{player.DisplayName} pulled a {rarity} {label}!`)
+			end
+		end)
 	end
 	Module.Made:Fire(player, key)
 	return key
+end
+
+-- The floor whose pool the player rolls: the one they picked, or their
+-- highest.
+local function rollFloor(saved: any): number
+	const highest = math.min(saved.Floors(), Module.MaxFloor)
+	const picked = saved.RollFloor()
+	return if picked >= Module.FirstFloor and picked <= highest then picked else highest
 end
 
 local function createFactory(player: Player, plotId: number, plot: Model): Factory
@@ -504,11 +493,11 @@ local function createFactory(player: Player, plotId: number, plot: Model): Facto
 			const saved = getSaved(player)
 			return Module.getSlots(if saved then saved.SlotLevel() else 0)
 		end,
-		MakeBrainrot = function(floor)
-			return rollBrainrot(player, floor)
+		Make = function(_floor)
+			return BrainrotModels.TokenKey
 		end,
-		ShouldKeep = function(key)
-			return shouldKeep(player, key)
+		Delivered = function(_item)
+			addTokens(player, 1)
 		end,
 		FloorChanged = function(floor)
 			copyFloor(state, floor)
@@ -537,6 +526,7 @@ local function createFactory(player: Player, plotId: number, plot: Model): Facto
 		FloorModels = {},
 		Connections = {},
 		PodiumBank = 0,
+		RollEndsAt = 0,
 	}
 end
 
@@ -925,7 +915,9 @@ end
 actions.TakeItem = function(factory, place, _floor, argument)
 	const now = workspace:GetServerTimeNow()
 	const item = if typeof(argument) == "number" then factory.Simulation.Items[argument] else nil
-	if not item or not factory.Simulation:IsAvailable(item, now) then
+	if not item or item.Key == BrainrotModels.TokenKey then
+		return "Tokens go to you at the end of the belt"
+	elseif not factory.Simulation:IsAvailable(item, now) then
 		return "A customer already took it"
 	elseif not isNear(place, FactoryLayout.itemPoint(item, now)) then
 		return TOO_FAR
@@ -1000,6 +992,67 @@ actions.TakePodium = function(factory, place, _floor, argument)
 	end
 	setPodium(factory, index, nil)
 	notify(factory.Player, "Success", "It's in your backpack")
+	return nil
+end
+
+-- Spends a token on a roll of the picked floor's pool. Reels land on tiles
+-- until one lands on a brainrot, or four Bonuses in a row make an ultra roll;
+-- the client plays the reels from what it is sent.
+actions.Roll = function(factory, _place, _floor, _argument)
+	const saved = getSaved(factory.Player)
+	const now = workspace:GetServerTimeNow()
+	if not saved or not saved.Built() then
+		return "Build your factory first"
+	elseif saved.RollTokens() < 1 then
+		return "No roll tokens yet: your factory makes them"
+	elseif now < factory.RollEndsAt then
+		return "Still rolling"
+	end
+	local chain: FactorySharedService.RollChain = { Luck = 1, Bonuses = 0 }
+	const tiles: { FactorySharedService.RollTile } = {}
+	while chain.Bonuses < Module.UltraBonuses do
+		const tile = Module.getRollTile(chain, random:NextNumber())
+		if tile == "Brainrot" then
+			break
+		end
+		table.insert(tiles, tile)
+		chain = Module.addRollTile(chain, tile :: FactorySharedService.RollTile)
+	end
+	const isUltra = chain.Bonuses >= Module.UltraBonuses
+	const seconds = (#tiles + 1) * Module.RollSeconds
+	const floor = rollFloor(saved)
+	const key = rollBrainrot(factory.Player, floor, chain, isUltra, seconds)
+	if not InventoryServerService:Add(factory.Player, key) then
+		return "Your inventory is still loading"
+	end
+	saved.RollTokens(saved.RollTokens() - 1)
+	-- The client may finish its reels a little early.
+	factory.RollEndsAt = now + seconds * 0.8
+	if network then
+		network:fire(factory.Player, "ReceiveRoll", {
+			Floor = floor,
+			Tiles = tiles,
+			Key = key,
+			Luck = chain.Luck,
+			IsUltra = isUltra,
+		})
+	end
+	return nil
+end
+
+-- Picks the floor whose pool the player rolls: one they have open.
+actions.SetRollFloor = function(factory, _place, _floor, argument)
+	const saved = getSaved(factory.Player)
+	if
+		not saved
+		or typeof(argument) ~= "number"
+		or argument ~= math.floor(argument)
+		or argument < Module.FirstFloor
+		or argument > math.min(saved.Floors(), Module.MaxFloor)
+	then
+		return "Buy that floor first"
+	end
+	saved.RollFloor(argument)
 	return nil
 end
 
@@ -1099,11 +1152,17 @@ end
 
 --[[
 	A brainrot on the belts or display of a plot, or nil once a customer has it.
+	Tokens are not found: only their owner gets them.
 ]]
 function Module:FindItem(plotId: number, itemId: number): FactorySimulation.Item?
 	const factory = factoryOn(plotId)
 	const item = if factory then factory.Simulation.Items[itemId] else nil
-	if factory and item and factory.Simulation:IsAvailable(item, workspace:GetServerTimeNow()) then
+	if
+		factory
+		and item
+		and item.Key ~= BrainrotModels.TokenKey
+		and factory.Simulation:IsAvailable(item, workspace:GetServerTimeNow())
+	then
 		return item
 	end
 	return nil
@@ -1138,17 +1197,16 @@ local function payPodiums(factory: Factory)
 	end
 end
 
--- Brainrots the player put on display themselves go back to them. Those the
--- factory made are sold.
+-- Tokens on the belts are delivered, brainrots a customer is paying for are
+-- sold, and the other brainrots the player put out go back to them.
 local function settle(factory: Factory)
 	for _, item in factory.Simulation.Items do
-		if item.IsPaid then
-			continue
-		elseif item.Shelf or (not item.Floor and not item.PaidAt) then
+		if item.Key == BrainrotModels.TokenKey then
+			addTokens(factory.Player, 1)
+		elseif not item.PaidAt then
 			InventoryServerService:Add(factory.Player, item.Key)
-		else
-			const price = salePrice(factory.Player, item.Key, item.Floor)
-			CashServerService:AddEarnings(factory.Player, price)
+		elseif not item.IsPaid then
+			CashServerService:AddEarnings(factory.Player, salePrice(factory.Player, item.Key, nil))
 		end
 	end
 end

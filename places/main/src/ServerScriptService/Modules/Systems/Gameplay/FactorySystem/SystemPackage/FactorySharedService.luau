@@ -8,11 +8,31 @@
 
 const BrainrotCatalog = require("@game/ServerScriptService/Modules/DataCatalogs/BrainrotCatalog")
 
+-- What one reel of a roll lands on.
+export type RollTile = "Luck" | "Bonus" | "Brainrot"
+-- A roll so far: its luck multiplier (1, then 2 to 128) and the Bonuses
+-- landed in a row.
+export type RollChain = { Luck: number, Bonuses: number }
+-- What the server sends the roller: the tiles landed in order, then the
+-- brainrot, with the luck it was rolled at.
+export type RollResult = {
+	Floor: number,
+	Tiles: { RollTile },
+	Key: string,
+	Luck: number,
+	IsUltra: boolean,
+}
+
 export type UpgradeKind = "WorkerSpeed" | "WalkSpeed" | "Price" | "ConveyorSpeed"
 export type Upgrade = { BaseCost: number, CostGrowth: number, Step: number, MaxLevel: number }
 
 local Module = {}
 Module.__index = Module
+
+-- Each luck tile in a roll doubles its luck up to this, and this many Bonuses
+-- in a row make the next reel an ultra roll.
+Module.MaxRollLuck = 128
+Module.UltraBonuses = 4
 
 -- PLACEHOLDERS: every number and brainrot below waits on the vault's Config To
 -- Ask. They aim at a second production floor after about 10 minutes.
@@ -90,9 +110,6 @@ const SLOT_PRICES = { 500, 10_000, 250_000 }
 const PODIUM_PRICES = { 5_000, 50_000, 500_000, 5_000_000, 50_000_000 }
 -- A brainrot on a podium earns this share of its sale price every second.
 const PODIUM_INCOME_SHARE = 0.01
--- Pulls worth keeping go to the pickup shelf instead of the display.
-const KEPT_RARITIES: { [string]: true? } =
-	{ Rare = true, Epic = true, Legendary = true, Mythic = true }
 -- Seconds a worker walks and crafts for one part, and a carrier's whole trip.
 const WALK_SECONDS = 4.8
 const CRAFT_SECONDS = 3.2
@@ -101,6 +118,15 @@ const PLAYER_CRAFT_SECONDS = 1.5
 const BELT_SPEED = 10
 -- How often each place in a floor's pool comes out, first the most common.
 const POOL_WEIGHTS = { 60, 25, 10, 4, 1 }
+-- An ultra roll picks from the last two of the pool, Epic and the best.
+const ULTRA_WEIGHTS = { 65, 35 }
+-- Chances that a reel lands a luck tile or a Bonus instead of a brainrot. A
+-- tile in a row of the same tile is likelier: four Bonuses come about once in
+-- 1,300 rolls, and x128 luck once in 80,000.
+const LUCK_TILE_CHANCE = 0.05
+const LUCK_STREAK_CHANCE = 0.25
+const BONUS_TILE_CHANCE = 0.05
+const BONUS_STREAK_CHANCE = 0.25
 const GOLD_CHANCE = 0.05
 const DIAMOND_CHANCE = 0.02
 const MAX_MUTATION_CHANCE = 0.5
@@ -116,6 +142,8 @@ Module.FirstFloor = 2
 Module.MaxFloor = Module.FirstFloor + #Module.FloorPools - 1
 Module.SlotsPerUpgrade = 6
 -- Podiums open from the start, and in all.
+-- Seconds one reel of a roll spins.
+Module.RollSeconds = 2.5
 Module.StartPodiums = 3
 Module.MaxPodiums = Module.StartPodiums + #PODIUM_PRICES
 Module.PodiumIncomeShare = PODIUM_INCOME_SHARE
@@ -172,6 +200,49 @@ end
 	The brainrot a floor makes for a roll from 0 to 1, or nil for a floor that
 	makes none.
 ]]
+--[[
+	What the next reel of a roll lands on, for a roll from 0 to 1. A chain at
+	full luck lands no more luck tiles.
+]]
+function Module.getRollTile(chain: RollChain, roll: number): RollTile
+	const luckChance = if chain.Luck >= Module.MaxRollLuck
+		then 0
+		elseif chain.Luck > 1 then LUCK_STREAK_CHANCE
+		else LUCK_TILE_CHANCE
+	const bonusChance = if chain.Bonuses > 0 then BONUS_STREAK_CHANCE else BONUS_TILE_CHANCE
+	if roll < luckChance then
+		return "Luck"
+	elseif roll < luckChance + bonusChance then
+		return "Bonus"
+	end
+	return "Brainrot"
+end
+
+--[[
+	The chain after a reel lands on a tile: luck doubles, and a Bonus adds to
+	the Bonuses in a row, which anything else ends.
+]]
+function Module.addRollTile(chain: RollChain, tile: RollTile): RollChain
+	return {
+		Luck = if tile == "Luck" then math.min(chain.Luck * 2, Module.MaxRollLuck) else chain.Luck,
+		Bonuses = if tile == "Bonus" then chain.Bonuses + 1 else 0,
+	}
+end
+
+--[[
+	The brainrot an ultra roll gives, for a roll from 0 to 1: Epic or the best
+	of the floor's pool, luck favoring the best.
+]]
+function Module.rollUltra(floor: number, roll: number, luck: number): string?
+	const pool = Module.getPool(floor)
+	if not pool then
+		return nil
+	end
+	const epic = ULTRA_WEIGHTS[1]
+	const best = ULTRA_WEIGHTS[2] * luck
+	return if roll < epic / (epic + best) then pool[#pool - 1] else pool[#pool]
+end
+
 function Module.rollBrainrot(floor: number, roll: number, luck: number): string?
 	const pool = Module.getPool(floor)
 	if not pool then
@@ -243,15 +314,6 @@ function Module.getPodiumPrice(open: number): number?
 end
 
 --[[
-	Whether a brainrot is a pull worth keeping: rare or mutated. Whether it
-	goes to the shelf also depends on the player's podiums.
-]]
-function Module.isKeeper(key: string): boolean
-	const entry = BrainrotCatalog.getEntry(key)
-	return entry ~= nil and (KEPT_RARITIES[entry.Rarity] == true or entry.Mutation ~= "Normal")
-end
-
---[[
 	Seconds a worker needs for one part. A floor finishes one brainrot in that
 	time, because its four workers run side by side.
 ]]
@@ -307,13 +369,6 @@ function Module.getBrowseShare(shipRate: number, slots: number): number
 		return 1
 	end
 	return math.clamp(slots / (shipRate * BROWSE_SECONDS), MIN_BROWSE_SHARE, 1)
-end
-
---[[
-	The most brainrots a second the belt and the display let through.
-]]
-function Module.getThroughput(beltSpeed: number, slots: number): number
-	return math.min(beltSpeed / Module.BeltSpacing, slots / (BROWSE_SECONDS * MIN_BROWSE_SHARE))
 end
 
 return Module
