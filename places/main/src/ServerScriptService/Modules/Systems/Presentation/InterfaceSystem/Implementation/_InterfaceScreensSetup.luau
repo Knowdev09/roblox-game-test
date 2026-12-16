@@ -7,9 +7,6 @@ const Players = game:GetService("Players")
 
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
-const BoostClientService = require(
-	"@game/ServerScriptService/Modules/Systems/Economy/BoostSystem/SystemPackage/BoostClientService"
-)
 const DataClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Core/DataSystem/SystemPackage/DataClientService"
 )
@@ -28,54 +25,96 @@ const MachineWindows = require("./MachineWindows")
 const ManagerReveal = require("./ManagerReveal")
 const PlayerList = require("./PlayerList")
 const ProfileWindow = require("./ProfileWindow")
+const RollScreens = require("./RollScreens")
 
 const source = Vide.source
 
 -- The loading screen stops waiting for images after this long.
 const IMAGES_TIMEOUT_SECONDS = 10
-const INCOME_SECONDS = 1
--- Admin boosts show in these rows of the boost list.
-const SERVER_BOOST_ROWS: { [string]: string } = {
-	Cash = "Cash",
-	Luck = "Luck",
-	MutationLuck = "Luck",
-}
+-- Auto roll checks this often for a token to spend.
+const AUTO_ROLL_SECONDS = 0.3
 
 local Module = {}
 
 const cash = source(0)
-const income = source(0)
-const diamonds = source(0)
+const tokens = source(0)
+const rollFloor = source(0)
+const floors = source(FactoryClientService.FirstFloor)
 const luck = source({} :: { [string]: number })
-const boosts = source({} :: { [string]: number })
-const serverBoostEnds = source({} :: { [string]: number })
-const now = source(os.time())
-
--- The player's own boosts and the admin ones, by seconds left.
-local function shownBoosts(): { [string]: number }
-	const shown = table.clone(boosts())
-	for key, endsAt in serverBoostEnds() do
-		const row = SERVER_BOOST_ROWS[key]
-		if row then
-			shown[row] = math.max(shown[row] or 0, endsAt - now())
-		end
-	end
-	return shown
-end
 const isDataLoaded = source(false)
 const isLoadingShown = source(true)
 local areImagesLoaded = false
 
+-- The floor the player rolls: the one they picked, or their highest.
+local function poolFloor(): number
+	const highest = math.min(floors(), FactoryClientService.MaxFloor)
+	const picked = rollFloor()
+	return if picked >= FactoryClientService.FirstFloor and picked <= highest
+		then picked
+		else highest
+end
+
+local isRequesting = false
+local function requestRoll()
+	if isRequesting or RollScreens.isRolling() then
+		return
+	end
+	isRequesting = true
+	task.spawn(function()
+		FactoryClientService:ActAsync("Roll")
+		isRequesting = false
+	end)
+end
+
 function Module:Start()
 	InterfaceClientService:MountScreen(function()
-		return InterfaceScreens.hud({
+		return RollScreens.hud({
 			Cash = cash,
-			Income = income,
-			Diamonds = diamonds,
-			Luck = luck,
-			Boosts = shownBoosts,
-			HasIndexReward = InterfaceWindowBindings.hasIndexReward,
+			Tokens = tokens,
+			Luck = function()
+				local total = 1
+				for _, multiplier in luck() do
+					total *= multiplier
+				end
+				return total
+			end,
+			PoolNumber = function()
+				return poolFloor() - FactoryClientService.FirstFloor + 1
+			end,
+			UpgradeCount = function()
+				return 0
+			end,
+			Roll = requestRoll,
+			-- shortcut: steps through the open floors until the pool picker is wired.
+			OpenPool = function()
+				const next = poolFloor() + 1
+				task.spawn(function()
+					FactoryClientService:ActAsync(
+						"SetRollFloor",
+						if next > math.min(floors(), FactoryClientService.MaxFloor)
+							then FactoryClientService.FirstFloor
+							else next
+					)
+				end)
+			end,
+			OpenUpgrades = function()
+				InterfaceClientService:ToggleWindow("Upgrades")
+			end,
 		})
+	end)
+	InterfaceClientService:MountScreen(RollScreens.overlay)
+	InterfaceClientService:MountScreen(RollScreens.ultra)
+	InterfaceClientService:MountScreen(RollScreens.mini)
+	FactoryClientService.Rolled:Connect(function(result)
+		RollScreens.play(result, function() end)
+	end)
+	task.spawn(function()
+		while true do
+			if RollScreens.isAuto() and tokens() > 0 then
+				requestRoll()
+			end
+			task.wait(AUTO_ROLL_SECONDS)
+		end
 	end)
 	InterfaceClientService:MountScreen(InterfaceScreens.playerList)
 	PlayerList.ShowProfile = ProfileWindow.open
@@ -140,16 +179,6 @@ function Module:Start()
 		areImagesLoaded = true
 	end)
 
-	task.spawn(function()
-		while true do
-			const factory = FactoryClientService:GetOwnState()
-			income(if factory then factory:GetAttribute("Income") :: number? or 0 else 0)
-			now(os.time())
-			serverBoostEnds(BoostClientService:GetServerBoostEnds())
-			task.wait(INCOME_SECONDS)
-		end
-	end)
-
 	-- The server publishes the luck breakdown as JSON (see _LuckDisplaySetup).
 	const player = Players.LocalPlayer
 	local function readLuck()
@@ -169,13 +198,13 @@ function Module:Start()
 		data.Coins.Changed(function(coins: number)
 			cash(coins)
 		end)
-		diamonds(data.Diamonds())
-		data.Diamonds.Changed(function(amount: number)
-			diamonds(amount)
-		end)
-		boosts(data.Boosts())
-		data.Boosts.Changed(function()
-			boosts(data.Boosts())
+		tokens(data.Factory.RollTokens())
+		rollFloor(data.Factory.RollFloor())
+		floors(data.Factory.Floors())
+		data.Factory.Changed(function()
+			tokens(data.Factory.RollTokens())
+			rollFloor(data.Factory.RollFloor())
+			floors(data.Factory.Floors())
 		end)
 		InterfaceClientService:SetNotificationsEnabled(data.Settings.Notifications())
 		data.Settings.Changed(function()
