@@ -20,12 +20,14 @@ const TopbarClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Presentation/TopbarSystem/SystemPackage/TopbarClientService"
 )
 
+const EditProfileWindow = require("./EditProfileWindow")
 const InterfaceClientService = require("../SystemPackage/InterfaceClientService")
 const InterfaceScreens = require("./InterfaceScreens")
 const InterfaceWindowBindings = require("./InterfaceWindowBindings")
 const MachineWindows = require("./MachineWindows")
 const ManagerReveal = require("./ManagerReveal")
 const PlayerList = require("./PlayerList")
+const ProfileWindow = require("./ProfileWindow")
 
 const source = Vide.source
 
@@ -76,6 +78,11 @@ function Module:Start()
 		})
 	end)
 	InterfaceClientService:MountScreen(InterfaceScreens.playerList)
+	PlayerList.ShowProfile = ProfileWindow.open
+	InterfaceClientService:MountScreen(function()
+		return ProfileWindow.build(EditProfileWindow.open)
+	end)
+	InterfaceClientService:MountScreen(EditProfileWindow.build)
 	task.spawn(PlayerList.hideRobloxListAsync)
 	for _, name in InterfaceScreens.WindowNames do
 		InterfaceClientService:MountScreen(function()

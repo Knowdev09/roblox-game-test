@@ -166,13 +166,14 @@ function Module:Start()
 	for order, window in TOPBAR_WINDOWS do
 		addIcon(order, window)
 	end
+	-- On the right, above the list it opens.
 	createIcon(
 		"PlayerList",
 		"Players",
 		#TOPBAR_WINDOWS + 1,
 		InterfaceLayout.find(PlayerList.Layout, "Players/Header/Icon"),
 		PlayerList.toggle
-	)
+	):setRight()
 	-- Roblox's own key for its list.
 	UserInputService.InputBegan:Connect(function(input: InputObject, isHandled: boolean)
 		if input.KeyCode == Enum.KeyCode.Tab and not isHandled then

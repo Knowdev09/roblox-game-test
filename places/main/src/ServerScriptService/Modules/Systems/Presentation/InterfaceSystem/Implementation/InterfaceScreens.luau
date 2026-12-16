@@ -25,6 +25,8 @@ const LoadingScreen = require("./LoadingScreen")
 const MachineWindows = require("./MachineWindows")
 const ManagerReveal = require("./ManagerReveal")
 const PlayerList = require("./PlayerList")
+const PlayerPopover = require("./PlayerPopover")
+const ProfileWindow = require("./ProfileWindow")
 const PlotClientService = require(
 	"@game/ServerScriptService/Modules/Systems/Gameplay/PlotSystem/SystemPackage/PlotClientService"
 )
@@ -815,8 +817,10 @@ function Module.images(): { string }
 		table.insert(layouts, layout)
 	end
 	const images = BrainrotCatalog.sheetImages()
-	for _, image in HudExtras.Images do
-		table.insert(images, image)
+	for _, list in { HudExtras.Images, PlayerPopover.Images, ProfileWindow.Images } do
+		for _, image in list do
+			table.insert(images, image)
+		end
 	end
 	for _, image in Module.imagesOf(layouts) do
 		if not table.find(images, image) then

@@ -6,11 +6,11 @@
 	screen; each part grows with InterfaceScreen.partScale.
 ]]
 
-const TweenService = game:GetService("TweenService")
 const UserInputService = game:GetService("UserInputService")
 
 const Vide = require("@game/ReplicatedStorage/Packages/vide")
 
+const DrawnParts = require("./DrawnParts")
 const InterfaceFormat = require("../SystemPackage/InterfaceFormat")
 const InterfaceLayout = require("../SystemPackage/InterfaceLayout")
 const InterfaceScreen = require("../SystemPackage/InterfaceScreen")
@@ -18,14 +18,13 @@ const InterfaceScreen = require("../SystemPackage/InterfaceScreen")
 type Node = InterfaceLayout.Node
 
 const create = Vide.create
-const effect = Vide.effect
 const indexes = Vide.indexes
 const source = Vide.source
 
-const ATLAS = "rbxassetid://136487131119989"
+const ATLAS = DrawnParts.Atlas
+const ATLAS_TILE = Vector2.new(128, 128)
 const CASH_ICON_OFFSET = Vector2.new(0, 130)
 const PLUS_OFFSET = Vector2.new(130, 130)
-const ATLAS_TILE = Vector2.new(128, 128)
 const DIAMOND_IMAGE = "rbxassetid://72345172148354"
 const HOME_IMAGE = "rbxassetid://91139005551177"
 const CLOVER_IMAGE = "rbxassetid://121359141726701"
@@ -48,20 +47,16 @@ const LUCK_SOURCES: { [string]: { Label: string, Image: string } } = {
 }
 const OTHER_SOURCE_IMAGE = CLOVER_IMAGE
 
-const FONT = Font.new(
-	"rbxasset://fonts/families/GothamSSm.json",
-	Enum.FontWeight.Heavy,
-	Enum.FontStyle.Normal
-)
+const FONT = DrawnParts.Font
 const CASH_COLOR = Color3.fromRGB(91, 230, 91)
 const DIAMOND_COLOR = Color3.fromRGB(95, 212, 255)
-const OUTLINE_COLOR = Color3.fromRGB(20, 14, 30)
+const OUTLINE_COLOR = DrawnParts.OutlineColor
 const HOME_COLOR = Color3.fromRGB(70, 205, 80)
 const HOME_EDGE_COLOR = Color3.fromRGB(20, 95, 35)
 const LUCK_COLOR = Color3.fromRGB(124, 240, 124)
 const TOTAL_COLOR = Color3.fromRGB(255, 210, 78)
-const CARD_COLOR = Color3.fromRGB(30, 22, 48)
-const INACTIVE_TINT = Color3.fromRGB(120, 120, 120)
+const CARD_COLOR = DrawnParts.PanelColor
+const INACTIVE_TINT = DrawnParts.InactiveTint
 
 const CASH_ROW_HEIGHT = 80
 const DIAMOND_ROW_HEIGHT = 64
@@ -73,11 +68,6 @@ const TILE_ICON_SIZE = 80
 const TILE_TEXT_HEIGHT = 30
 const TILE_TEXT_SIZE = 28
 const CARD_ICON_SIZE = 40
-
--- A changed number grows to this, then settles back.
-const POP_SCALE = 1.2
-const POP_IN = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-const POP_OUT = TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 
 local Module = {}
 
@@ -95,95 +85,12 @@ for _, luckSource in LUCK_SOURCES do
 	end
 end
 
--- "x2.25": two decimals at most, no trailing zeros.
-local function formatMultiplier(multiplier: number): string
-	const text = string.format("%.2f", multiplier):gsub("%.?0+$", "")
-	return `x{text}`
-end
-
--- A UIScale that pops whenever value() changes, after its first value.
-local function popScale(value: () -> any): UIScale
-	const scale = create("UIScale")({}) :: UIScale
-	local isFirst = true
-	effect(function()
-		value()
-		if isFirst then
-			isFirst = false
-			return
-		end
-		const grow = TweenService:Create(scale, POP_IN, { Scale = POP_SCALE })
-		grow.Completed:Once(function()
-			TweenService:Create(scale, POP_OUT, { Scale = 1 }):Play()
-		end)
-		grow:Play()
-	end)
-	return scale
-end
-
-local function outlined(props: { [any]: any }): TextLabel
-	props.BackgroundTransparency = 1
-	props.FontFace = FONT
-	props.AutomaticSize = Enum.AutomaticSize.X
-	props.TextColor3 = props.TextColor3 or Color3.new(1, 1, 1)
-	table.insert(props, create("UIStroke")({ Thickness = 3, Color = OUTLINE_COLOR }))
-	return create("TextLabel")(props) :: TextLabel
-end
-
-local function icon(image: string | () -> string, size: number, offset: Vector2?): ImageLabel
-	return create("ImageLabel")({
-		BackgroundTransparency = 1,
-		Image = image,
-		ImageRectOffset = offset or Vector2.zero,
-		ImageRectSize = if offset then ATLAS_TILE else Vector2.zero,
-		ScaleType = Enum.ScaleType.Fit,
-		Size = UDim2.fromOffset(size, size),
-		LayoutOrder = 1,
-	}) :: ImageLabel
-end
-
-local function row(height: number, order: number, children: { Instance }): Frame
-	const props: { [any]: any } = {
-		BackgroundTransparency = 1,
-		AutomaticSize = Enum.AutomaticSize.X,
-		Size = UDim2.fromOffset(0, height),
-		LayoutOrder = order,
-		create("UIListLayout")({
-			FillDirection = Enum.FillDirection.Horizontal,
-			VerticalAlignment = Enum.VerticalAlignment.Center,
-			Padding = UDim.new(0, ICON_GAP),
-		}),
-	}
-	for _, child in children do
-		table.insert(props, child)
-	end
-	return create("Frame")(props) :: Frame
-end
-
--- An animated button from a layout node, so it sounds and moves like the rest.
-local function button(
-	holder: { [any]: any },
-	design: { [string]: any },
-	children: { Node },
-	activated: () -> ()
-): Instance
-	const properties = table.clone(design)
-	properties.Size = UDim2.fromScale(1, 1)
-	const holderProperties = table.clone(holder)
-	holderProperties.BackgroundTransparency = 1
-	return InterfaceLayout.render({
-		ClassName = "Frame",
-		Name = holder.Name or "Holder",
-		Properties = holderProperties,
-		Children = {
-			{
-				ClassName = "ImageButton",
-				Name = "Button",
-				Properties = properties,
-				Children = children,
-			},
-		},
-	}, { Button = { Activated = activated } })
-end
+const formatMultiplier = DrawnParts.formatMultiplier
+const popScale = DrawnParts.popScale
+const outlined = DrawnParts.outlined
+const icon = DrawnParts.icon
+const row = DrawnParts.row
+const button = DrawnParts.button
 
 export type CurrenciesProps = {
 	Cash: () -> number,

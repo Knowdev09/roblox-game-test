@@ -125,6 +125,15 @@ local Module = {
 	-- next one. A rebirth keeps both.
 	Level = 1,
 	Experience = 0,
+
+	-- ProfileSystem: what the player chose to show on their profile. The bio
+	-- is stored already filtered for everyone to read. BannerColor indexes
+	-- ProfileSharedService.BannerColors; Showcase holds item keys, "" empty.
+	Profile = {
+		Bio = "",
+		BannerColor = 1,
+		Showcase = { "", "", "" },
+	},
 }
 
 export type Data = typeof(Module)
